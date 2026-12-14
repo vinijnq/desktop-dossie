@@ -1,0 +1,11 @@
+{
+  "name": "desktop-dossie",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "electrobun dev",
+    "build": "electrobun build",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": { "electrobun": "2.0.8" }
+}
