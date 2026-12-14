@@ -1,1 +1,4 @@
-{"extends":"./.hutch/devkit/tsconfig.json"}
+{
+  "extends": "./.hutch/devkit/tsconfig.json",
+  "compilerOptions": { "jsx": "react-jsx" }
+}

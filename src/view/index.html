@@ -5,69 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' views:; style-src 'self' views: 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self' views:; style-src 'self' views: 'unsafe-inline'; font-src 'self' views:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Desktop Dossiê</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <svg
-      id="coast"
-      viewBox="0 0 1200 720"
-      preserveAspectRatio="xMidYMax slice"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="fog" x2="0" y2="1">
-          <stop stop-color="#102733" />
-          <stop offset=".76" stop-color="#518583" />
-          <stop offset="1" stop-color="#193642" />
-        </linearGradient>
-        <pattern
-          id="waves"
-          width="130"
-          height="23"
-          patternUnits="userSpaceOnUse"
-        >
-          <path d="M0 6h42m11 12h64" stroke="#7bc0b8" opacity=".18" />
-        </pattern>
-      </defs>
-      <path fill="url(#fog)" d="M0 0h1200v720H0z" />
-      <circle cx="990" cy="315" r="85" fill="#f6d59e" />
-      <path fill="#396a71" d="M0 360Q200 285 420 450T820 435T1200 369V600H0" />
-      <path
-        fill="#224c57"
-        d="M0 462L190 366 400 485 650 416 900 508 1200 403V590H0"
-      />
-      <g fill="#152f3a">
-        <path
-          d="M0 506h90v-40h60v22h56v-71h52v82h91v-36h120v70h380v-35h64v-27h83v36h204v48H0"
-        />
-        <path d="M1020 532l14-160h23l14 160M1021 370h49l-25-26" />
-        <path
-          stroke="#152f3a"
-          stroke-width="6"
-          fill="none"
-          d="M820 530V370l95 49H784L820 370M900 420v57M745 530V400l83 47H712L745 400"
-        />
-      </g>
-      <path
-        fill="#ffd397"
-        d="M1036 374h19v15h-19zM864 510h17v6h-17zM914 510h17v6h-17z"
-      />
-      <path fill="url(#waves)" d="M0 555h1200v165H0z" />
-    </svg>
-    <header>
-      <b>◈ &nbsp; SANTA BRUMA</b
-      ><span>ESTAÇÃO DE INVESTIGAÇÃO &nbsp; / &nbsp; 01</span>
-    </header>
-    <nav></nav>
-    <main></main>
-    <footer>
-      <strong>◈</strong>
-      <div id="tasks"></div>
-      <small id="status"></small>
-    </footer>
+    <div id="root"></div>
     <script type="module" src="./index.js"></script>
   </body>
 </html>
