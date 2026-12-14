@@ -197,7 +197,7 @@ export default function Frame({
                 <path
                   d={
                     [
-                      "M2 12h12",
+                      "M2 9h12",
                       max ? "M3 6h8v8H3zM5 3h9v8" : "M3 3h10v10H3z",
                       "M3 3l10 10M3 13L13 3",
                     ][i]

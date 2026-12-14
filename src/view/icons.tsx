@@ -38,7 +38,8 @@ const shapes = {
   Máquinas: (
     <>
       <rect x="2" y="4" width="36" height="26" rx="4" fill="#b6a1ff" />
-      <path d="M20 30v6m-9 0h18M9 11h22v12H9z" fill="#484c85" />
+      <path d="M9 11h22v12H9z" fill="#484c85" />
+      <path stroke="#b6a1ff" strokeWidth="3" d="M20 31v5m-8 0h16" />
       <path stroke="white" d="M13 15h6" />
     </>
   ),
@@ -76,6 +77,13 @@ const shapes = {
     </>
   ),
 };
+// Offsets in artwork units only. The screen and bubble carry most of
+// their weight above the thin foot and the tail. The folder is bottom-heavy.
+const opticalShift: Partial<Record<App, string>> = {
+  Máquinas: "translate(0 1)",
+  Mensagens: "translate(0 1)",
+  Arquivos: "translate(0 -1)",
+};
 export function Icon({ app }: { app: App }) {
   return (
     <svg
@@ -89,7 +97,7 @@ export function Icon({ app }: { app: App }) {
       strokeLinejoin="round"
       strokeLinecap="round"
     >
-      {shapes[app]}
+      <g transform={opticalShift[app]}>{shapes[app]}</g>
     </svg>
   );
 }

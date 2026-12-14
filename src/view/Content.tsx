@@ -80,7 +80,10 @@ export function Content(props: Props) {
         <div className="paper">
           <div className="mast">
             <Waves />
-            Jornal da Volta<small>Caso 01</small>
+            <div className="byline">
+              <b>Jornal da Volta</b>
+              <small>Caso 01</small>
+            </div>
           </div>
           <h1>O arquivo que sumiu</h1>
           <p>
@@ -182,8 +185,10 @@ export function Content(props: Props) {
         ) : (
           <>
             <div className="paper evidence">
-              <b>Chuva / {proof.file?.proof}</b>
-              <small>PID {proof.pid}</small>
+              <div className="byline">
+                <b>Chuva / {proof.file?.proof}</b>
+                <small>PID {proof.pid}</small>
+              </div>
               <p>{proof.file?.body}</p>
               <small>Extraída às {clock(proof.time)}</small>
             </div>

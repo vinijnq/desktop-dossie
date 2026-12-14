@@ -9,6 +9,11 @@
   font-weight: 400 700;
 }
 :root {
+  --detail: 4px;
+  --pair: 8px;
+  --related: 12px;
+  --group: 24px;
+  --sheet-gutter: 32px;
   --foam: #83ead7;
   --mist: #bbc6e0;
   --night: #182039;
@@ -165,7 +170,7 @@ time {
   max-height: calc(100vh - 52px);
   overflow: auto;
   padding: 8px;
-  background: #1c2440fa;
+  background: #1c2440;
   border: 1px solid var(--line);
   border-radius: 13px;
   box-shadow: 0 20px 50px #0b132b80;
@@ -173,7 +178,7 @@ time {
 .dropdown button,
 .dropdown p {
   width: 100%;
-  padding: 9px 10px;
+  padding: 9px var(--related) 9px var(--pair);
   margin: 0;
   display: flex;
   align-items: center;
@@ -205,14 +210,17 @@ nav button {
   align-items: center;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: var(--detail);
   width: min(88px, 12vw);
   height: 70px;
   font-size: 12px;
   font-weight: 600;
   position: relative;
   border-radius: 16px;
-  padding-bottom: 6px;
+  padding: 1px 0 7px;
+}
+nav button span {
+  line-height: 16px;
 }
 nav svg {
   height: 36px;
@@ -293,7 +301,7 @@ nav [aria-pressed="true"]:after {
 .title {
   height: 46px;
   flex: none;
-  padding: 0 9px 0 17px;
+  padding: 0 10px 0 16px;
   cursor: grab;
   touch-action: none;
   background: #283049;
@@ -308,7 +316,7 @@ nav [aria-pressed="true"]:after {
   color: white;
 }
 .title b {
-  margin: 0 auto 0 10px;
+  margin: 0 auto 0 var(--pair);
   font-size: 14px;
 }
 .title button {
@@ -428,7 +436,7 @@ small {
   flex-direction: column;
 }
 .contract footer {
-  padding: 15px 24px;
+  padding: 15px var(--sheet-gutter);
   margin: 0;
   max-width: none;
 }
@@ -446,7 +454,7 @@ small {
     serif;
 }
 .contract .paper {
-  padding: 25px 32px;
+  padding: 36px var(--sheet-gutter) var(--group);
   flex: auto;
   max-width: none;
   margin: 0;
@@ -467,17 +475,22 @@ small {
 .paper small {
   color: #5e5760;
 }
-.mast small {
-  margin-left: auto;
+.byline {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--pair);
 }
 h1 {
   font-size: clamp(25px, 3vw, 36px);
   line-height: 1.18;
   letter-spacing: -0.045em;
-  margin-block: 22px 14px;
+  margin-block: 28px var(--related);
 }
 .paper p {
-  margin-block: 0 16px;
+  margin-block: 0 var(--group);
 }
 .paper strong {
   background: #ffdf8a;
@@ -485,7 +498,8 @@ h1 {
 }
 blockquote {
   margin-block: 0;
-  padding-left: 15px;
+  padding-left: 20px;
+  text-indent: -0.4em;
   border-left: 3px solid #53847d;
   color: #3c4d53;
   font-size: 16px;
@@ -529,16 +543,17 @@ blockquote {
     #202941;
 }
 .evidence {
-  padding: 21px 24px;
+  padding: 28px var(--group) 20px;
   border-radius: 3px;
   box-shadow: 0 6px 14px #0003;
   position: relative;
-  margin-block: 6px 24px;
+  margin-block: var(--related) 32px;
 }
 .evidence:before {
   content: "";
   position: absolute;
   left: 50%;
+  transform: translateX(-50%);
   top: -7px;
   border-radius: 50%;
   width: 15px;
@@ -548,11 +563,11 @@ blockquote {
     inset 0 -3px 2px #ae4145,
     0 4px 4px #0004;
 }
-.evidence b + small {
-  float: right;
+.board > p {
+  margin-block: 0 var(--related);
 }
 .evidence p {
-  margin-block: 10px;
+  margin-block: var(--pair) 16px;
 }
 .toolbar {
   margin-bottom: 18px;
@@ -581,7 +596,7 @@ blockquote {
 }
 .files button {
   gap: 5px;
-  padding: 8px 10px;
+  padding: var(--pair) var(--related) var(--pair) var(--pair);
   font-size: 13px;
 }
 .files svg {
@@ -696,6 +711,9 @@ h3 + p {
   .brand {
     font-size: 0;
     gap: 0;
+  }
+  .contract {
+    --sheet-gutter: 18px;
   }
   article,
   .contract .paper {
