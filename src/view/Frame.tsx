@@ -30,10 +30,10 @@ function layout(name: App) {
     Contrato: [left, top, 506, 480],
     Mensagens: [innerWidth * 0.5, top + 24, 485, 440],
     Máquinas: [left + 45, top + 35, 495, 420],
-    Arquivos: [left - 36, top - 44, 514, 430],
-    Terminal: [left + 18, top + 154, 495, 341],
-    Processos: [innerWidth * 0.51, top - 10, 516, 368],
-    Logs: [left - 20, top, 510, 412],
+    Arquivos: [left - 36, top - 44, 682, 480],
+    Terminal: [left + 18, top + 70, 660, 495],
+    Processos: [innerWidth * 0.46, top - 10, 664, 472],
+    Logs: [left - 20, top, 706, 488],
     Mural: [innerWidth * 0.51, top + 42, 508, 453],
   };
   const [x, y, w, h] = presets[name];

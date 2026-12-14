@@ -1,62 +1,19 @@
-import React, { useLayoutEffect, useRef } from "react";
-import { clock, hosts, type Host, type Case } from "../kernel";
-import { Icon, Waves, type App } from "./icons";
-
-interface Props {
-  app: App;
-  game: Case;
-  host: Host;
-  switchHost: (h: Host) => void;
-  file: string;
-  select: (file: string) => void;
-  run: (cmd: string, terminal?: boolean) => void;
-  open: (name: App) => void;
-  history: string;
+import React from "react";
+import { clock, hosts } from "../kernel";
+import { Waves, type App } from "./icons";
+import { Tools, type ToolProps } from "./Tools";
+interface Props extends ToolProps {
   notice: string;
   verdict: string;
   setVerdict: (v: string) => void;
 }
-function Console({ host, history, run }: Props) {
-  const output = useRef<HTMLPreElement>(null);
-  useLayoutEffect(() => {
-    const el = output.current!;
-    el.scrollTop = el.scrollHeight;
-  }, [history, host]);
-  return (
-    <form
-      className="console"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const input = e.currentTarget.querySelector("input")!;
-        if (input.value.trim()) run(input.value.trim(), true);
-        input.value = "";
-      }}
-    >
-      <pre ref={output}>
-        Console de {host} · Digite ajuda.
-        {"\n\n"}
-        {history.trimEnd()}
-      </pre>
-      <label>
-        ›{" "}
-        <input
-          key={host}
-          autoComplete="off"
-          aria-label="Comando"
-          placeholder="Digite um comando"
-        />
-      </label>
-    </form>
-  );
-}
-
 export function Content(props: Props) {
   const {
     app,
     game,
     host,
     switchHost,
-    file,
+
     select,
     run,
     open,
@@ -67,7 +24,7 @@ export function Content(props: Props) {
   const m = game.machines[host],
     s = m.state;
   const job = s.processes.find((p) => p.due);
-  const selected = s.disk.find((f) => f.name === file);
+
   const proof = game.board[0];
   const link = (a: App, label: string = a) => (
     <button className="primary" onClick={() => open(a)}>
@@ -154,6 +111,15 @@ export function Content(props: Props) {
               </div>
             </div>
             <footer>
+              <button
+                onClick={() => {
+                  switchHost("Redação");
+                  select("revisao.txt");
+                  open("Arquivos");
+                }}
+              >
+                Ver revisão
+              </button>
               <button onClick={() => open("Máquinas")}>Máquinas</button>
               <button
                 className="primary"
@@ -180,7 +146,23 @@ export function Content(props: Props) {
               Recupere a cópia da página na estação Chuva e fixe o arquivo no
               mural.
             </p>
-            {link(game.accepted ? "Arquivos" : "Contrato")}
+            {game.accepted ? (
+              <button
+                className="primary"
+                onClick={() => {
+                  switchHost("Chuva");
+                  select(
+                    game.machines.Chuva.state.disk.find((f) => f.proof)?.name ??
+                      "indice.txt",
+                  );
+                  open("Arquivos");
+                }}
+              >
+                Abrir Chuva
+              </button>
+            ) : (
+              link("Contrato")
+            )}
           </>
         ) : (
           <>
@@ -232,6 +214,7 @@ export function Content(props: Props) {
         )}
       </article>
     );
+  if (app !== "Máquinas") return <Tools {...props} />;
   const tick = (
     <footer>
       {job?.due ? (
@@ -261,112 +244,25 @@ export function Content(props: Props) {
           {s.online ? clock(s.time) : "Desligada"}
         </time>
       </div>
-      {app === "Terminal" ? (
-        <Console {...props} />
-      ) : app === "Máquinas" ? (
-        <>
-          <div className="row">
-            <button onClick={() => run(s.online ? "desligar" : "ligar")}>
-              {s.online ? "Desligar" : "Ligar"}
-            </button>
-            <button onClick={() => run("reiniciar")}>Reiniciar</button>
-            {link("Terminal", "Abrir console")}
-          </div>
-          <h3>Snapshot de {host}</h3>
-          <p>
-            {clock(m.snapshot.time)} ·{" "}
-            {m.snapshot.online ? "Ligada" : "Desligada"} ·{" "}
-            {m.snapshot.disk.length} arquivos. Restaurar substitui o estado
-            desta máquina e preserva o mural.
-          </p>
-          <div className="row">
-            <button onClick={() => run("salvar")}>Salvar snapshot</button>
-            <button onClick={() => run("restaurar")}>Restaurar</button>
-          </div>
-        </>
-      ) : !s.online ? (
-        <button className="primary" onClick={() => run("ligar")}>
-          Ligar
+      <div className="row">
+        <button onClick={() => run(s.online ? "desligar" : "ligar")}>
+          {s.online ? "Desligar" : "Ligar"}
         </button>
-      ) : app === "Arquivos" ? (
-        <>
-          <div className="row files">
-            {s.disk.map((f) => (
-              <button
-                key={f.name}
-                aria-pressed={file === f.name}
-                onClick={() => select(f.name)}
-              >
-                <Icon app="Logs" />
-                {f.name}
-              </button>
-            ))}
-          </div>
-          {selected ? (
-            <div className="reader">
-              <small>Leitura · {selected.access}</small>
-              <div>{game.execute(host, "ler " + file)}</div>
-            </div>
-          ) : (
-            <p>Escolha um arquivo para abrir.</p>
-          )}
-          {selected?.proof ? (
-            <button className="primary" onClick={() => run("fixar")}>
-              Fixar no mural
-            </button>
-          ) : (
-            host === "Chuva" &&
-            !s.disk.some((f) => f.proof) &&
-            !job && (
-              <button className="primary" onClick={() => run("recuperar")}>
-                Recuperar cópia
-              </button>
-            )
-          )}
-        </>
-      ) : app === "Processos" ? (
-        <table>
-          <thead>
-            <tr>
-              <th>PID</th>
-              <th>Processo</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.processes.map((p) => (
-              <tr key={p.pid}>
-                <td>{p.pid}</td>
-                <td>{p.name}</td>
-                <td>
-                  {p.status}
-                  {p.due ? " até " + clock(p.due) : ""}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <div className="log">
-          {s.log
-            .slice()
-            .reverse()
-            .map((e, i) => (
-              <div key={i}>
-                <time>{clock(e.time)}</time>
-                <small>PID {e.pid}</small>
-                <b>{e.text}</b>
-                {e.file && (
-                  <p>
-                    {e.file.name} · {e.file.body}
-                  </p>
-                )}
-              </div>
-            ))}
-        </div>
-      )}
-      {notice && app !== "Terminal" && <aside role="status">{notice}</aside>}
-      {s.online && app !== "Terminal" && tick}
+        <button onClick={() => run("reiniciar")}>Reiniciar</button>
+        {link("Terminal", "Abrir console")}
+      </div>
+      <h3>Snapshot de {host}</h3>
+      <p>
+        {clock(m.snapshot.time)} · {m.snapshot.online ? "Ligada" : "Desligada"}{" "}
+        · {m.snapshot.disk.length} arquivos. Restaurar substitui o estado desta
+        máquina e preserva o mural.
+      </p>
+      <div className="row">
+        <button onClick={() => run("salvar")}>Salvar snapshot</button>
+        <button onClick={() => run("restaurar")}>Restaurar</button>
+      </div>
+      {notice && <aside role="status">{notice}</aside>}
+      {s.online && tick}
     </article>
   );
 }

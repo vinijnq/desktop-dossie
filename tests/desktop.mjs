@@ -46,7 +46,11 @@ try {
   const open = (name) => click(name, page.locator("nav"));
   const key = (name) => page.keyboard.press(name);
   const check = (text) =>
-    front.getByText(text, { exact: false }).first().waitFor();
+    front
+      .getByText(text, { exact: false })
+      .filter({ visible: true })
+      .first()
+      .waitFor();
   const drag = async (x, y, dx, dy) => {
     await page.mouse.move(x, y);
     await page.mouse.down();
@@ -103,6 +107,113 @@ try {
     .locator('section[aria-label="Mural"]')
     .waitFor({ state: "detached" });
   await open("Mural");
+  await check("CH-07");
+
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await page.reload();
+  const find = front.getByRole("searchbox");
+  const prompt = front.getByRole("textbox");
+  const filter = front.getByRole("combobox");
+  await open("Arquivos");
+  await check("Aceite o contrato primeiro");
+  await click("Abrir contrato");
+  await click("Aceitar contrato");
+  await click("Ver revisão");
+  await check("22h36");
+  await open("Mensagens");
+  await click("Abrir Chuva");
+  await find.fill("ausente");
+  await check("Nenhum resultado");
+  await click("Limpar filtros");
+  await key("ArrowDown");
+  await key("ArrowDown");
+  await check("Leitura reservada");
+  assert.ok(!(await front.innerText()).includes("22h53"));
+  await key("Control+f");
+  assert.ok(await find.evaluate((el) => el === document.activeElement));
+  await find.fill("índice");
+  await check("Acervo da noite");
+  await click("Recuperar cópia");
+  await click("Acompanhar extração");
+  await find.fill("nucleo");
+  await check("1 processo");
+  await filter.selectOption("aguardando");
+  await check("Nenhum resultado");
+  await click("Limpar filtros");
+  await filter.selectOption("aguardando");
+  await check("PID 3 · extrator");
+  await click("Ver registros");
+  assert.equal(await filter.inputValue(), "3");
+  await check("Extração agendada");
+  await open("Terminal");
+  await click("Ajuda");
+  await front.getByRole("button", { name: /avancar/ }).click();
+  assert.equal(await prompt.inputValue(), "avancar");
+  await check("23:24:00");
+  await key("Enter");
+  await check("Extração em curso · 1 s");
+  await prompt.fill("rascunho");
+  await key("ArrowUp");
+  assert.equal(await prompt.inputValue(), "avancar");
+  await key("ArrowDown");
+  assert.equal(await prompt.inputValue(), "rascunho");
+  await key("Enter");
+  await check("Comando desconhecido");
+  await click("Redação");
+  await check("Console de Redação");
+  assert.ok(!(await front.innerText()).includes("rascunho"));
+  await click("Chuva");
+  await check("Comando desconhecido");
+  await click("Limpar histórico");
+  await check("Console de Chuva");
+  await click("+1 segundo");
+  await open("Processos");
+  await filter.selectOption("encerrado");
+  await click("Ver registros");
+  await check("2 eventos");
+  await find.fill("porto-07");
+  await check("1 evento");
+  await check("22h53");
+  await key("Escape");
+  await click("↓ Recentes");
+  await check("Evento sem arquivo");
+  await filter.selectOption("2");
+  await check("Nenhum resultado");
+  await click("Limpar filtros");
+  await key("ArrowDown");
+  await key("End");
+  await click("Abrir copia.txt");
+  await check("Extração às 23:24:02 · PID 3");
+  await click("Fixar no mural");
+  await check("CH-07");
+  await open("Máquinas");
+  await click("Desligar");
+  await open("Logs");
+  await check("Chuva está desligada");
+  await click("Ligar");
+  await check("Inicialização");
+  await open("Arquivos");
+  await click("Ver no mural");
+  await check("CH-07");
+  console.log(
+    "Chromium OK · permissões, buscas, histórico, PID, logs e documento",
+  );
+
+  await page.setViewportSize({ width: 390, height: 790 });
+  for (const app of ["Terminal", "Processos", "Logs", "Arquivos"]) {
+    await open(app);
+    if (app === "Terminal") await click("Ajuda");
+    const dimensions = await front.locator("article").evaluate((el) => ({
+      width: el.scrollWidth - el.clientWidth,
+      height: el.scrollHeight - el.clientHeight,
+    }));
+    assert.deepEqual(
+      dimensions,
+      { width: 0, height: 0 },
+      app + " deve rolar o conteúdo sem cobrir o rodapé",
+    );
+  }
+  await click("Ver no mural");
   await check("CH-07");
   assert.deepEqual(errors, []);
   console.log("Chromium OK · investigação, snapshot, mural e janelas");

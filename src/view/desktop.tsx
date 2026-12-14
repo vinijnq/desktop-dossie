@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Case, clock, type Host } from "../kernel";
 import Frame, { type Action, type Panel } from "./Frame";
 import { apps, Icon, Waves, type App } from "./icons";
+import type { Entry } from "./Tools";
 import { Content } from "./Content";
 import { Harbor } from "./Harbor";
 
@@ -17,11 +18,27 @@ function Desktop() {
   const [verdict, setVerdict] = useState("");
   const [notice, setNotice] = useState("");
   const [, render] = useState(0);
-  const history = useRef({ Chuva: "", Redação: "" });
+  const history = useRef<Record<Host, Entry[]>>({ Chuva: [], Redação: [] });
+  const [logTarget, setLogTarget] = useState<{ pid: number } | null>(null);
+  const [processRequest, refreshProcesses] = useState(0);
+  function followJob() {
+    refreshProcesses((n) => n + 1);
+    action("Processos");
+  }
+  const [fileRequest, refreshFiles] = useState(0);
+  function openFile(name: string) {
+    setFile(name);
+    refreshFiles((n) => n + 1);
+  }
+  function showLogs(pid: number) {
+    setLogTarget({ pid });
+    action("Logs");
+  }
   const active = panels.filter((p) => !p.min).at(-1);
   const system = game.machines[host].state;
   function action(name: App, op: Action = "focus") {
     setMenu("");
+    if (name === "Logs" && op === "close") setLogTarget(null);
     setPanels((all) => {
       const panel = all.find((p) => p.name === name) ?? {
         name,
@@ -38,26 +55,34 @@ function Desktop() {
     });
   }
   function switchHost(h: Host) {
+    if (h === host) return;
     setHost(h);
+    setLogTarget(null);
     setFile("");
     setNotice("");
   }
   function run(cmd: string, terminal = false) {
+    const time = clock(system.time);
+    const hadProof = system.disk.some((f) => f.proof);
     const result = game.execute(host, cmd);
     if (terminal)
-      history.current[host] = (
-        history.current[host] + `› ${cmd}\n${result}\n\n`
-      ).slice(-5000);
-    if (cmd === "restaurar") setFile("");
-    if (cmd === "avancar" && system.disk.some((f) => f.proof))
-      setFile("copia.txt");
-    if (cmd === "fixar" && result === "Prova fixada") action("Mural");
+      history.current[host] = [
+        ...history.current[host].slice(-99),
+        { cmd, time, result },
+      ];
+    const verb = cmd.split(/\s+/)[0];
+    if (verb === "restaurar" || !system.online || verb === "reiniciar") {
+      refreshProcesses((n) => n + 1);
+      setLogTarget(null);
+    }
+    if (verb === "restaurar") openFile("");
+    const proof = system.disk.find((f) => f.proof);
+    if (!hadProof && proof) openFile(proof.name);
+    if (verb === "fixar" && result === "Prova fixada") action("Mural");
     setNotice(
-      terminal ||
-        (["avancar", "recuperar", "fixar"].includes(cmd) &&
-          !result.includes("contrato"))
-        ? ""
-        : result,
+      !terminal && active?.name === "Máquinas" && verb !== "avancar"
+        ? result
+        : "",
     );
     render((n) => n + 1);
   }
@@ -194,7 +219,17 @@ function Desktop() {
                 host={host}
                 switchHost={switchHost}
                 file={file}
-                select={setFile}
+                select={openFile}
+                choose={setFile}
+                fileRequest={fileRequest}
+                logTarget={logTarget}
+                processRequest={processRequest}
+                followJob={followJob}
+                showLogs={showLogs}
+                clearHistory={() => {
+                  history.current[host] = [];
+                  render((n) => n + 1);
+                }}
                 run={run}
                 open={action}
                 history={history.current[host]}
