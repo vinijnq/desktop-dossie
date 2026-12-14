@@ -16,7 +16,7 @@ Jogo de detetive inteiro dentro de um desktop fictício. O jogador aceita contra
 4. [Caso piloto: O arquivo que sumiu](docs/04-caso-piloto.md) (spoilers de design)
 5. [Escopo e testes do protótipo](docs/05-prototipo.md)
 
-A primeira entrega é um caso de 15–20 minutos com duas rotas de investigação e a mesma verdade por trás delas. Nomes e cenário são provisórios. O recorte jogável usa Electrobun e TypeScript.
+A primeira entrega é um caso de 15–20 minutos com duas rotas de investigação e a mesma verdade por trás delas. Nomes e cenário são provisórios. O recorte jogável usa Electrobun, React e TypeScript.
 
 Dispositivos, identidades, serviços, dados e ferramentas de investigação existem apenas dentro da simulação. O desktop do jogo não acessa sites, contas ou máquinas reais.
 
@@ -31,6 +31,28 @@ npm run dev
 ```
 
 O primeiro build precisa de internet para o [Hutch](https://docs.electrobun.dev/electrobun/guides/hutch/) obter o SDK e o Bun. Para apenas compilar, use `npm run build`. A janela abre os [recursos empacotados](https://docs.electrobun.dev/electrobun/apis/bundled-assets/) em `views://desktop/index.html`. O jogo não depende de servidor. O terminal aceita somente verbos fictícios locais. Não há integração com contas, rede, arquivos do usuário ou comandos do sistema.
+
+### Desktop de Santa Bruma
+
+![Contrato do Jornal da Volta no Chromium](screenshots/bruma-contrato.png)
+
+Clique em **Santa Bruma** para abrir os aplicativos e em **Janela** para consultar os atalhos. Arraste pelo título, redimensione pelas bordas e dê dois cliques no título para maximizar ou restaurar. Na barra inferior, clique no aplicativo ativo para minimizá-lo e clique de novo para voltar.
+
+| Atalho | Ação |
+| --- | --- |
+| Alt + B / Esc | Abrir ou fechar o menu de aplicativos / dispensar um menu |
+| Alt + 1 a 8 | Abrir ou ativar o aplicativo na ordem da barra |
+| Alt + J | Alternar entre janelas visíveis |
+| Alt + Enter | Maximizar ou restaurar |
+| Alt + M / Alt + Q | Minimizar / fechar |
+| Alt + setas | Mover |
+| Alt + Shift + setas | Redimensionar |
+
+A interface React usa o empacotador TSX do Bun. O papel de parede, os ícones e as fontes Manrope e Lora fazem parte do aplicativo. O ponteiro atualiza apenas a geometria da janela manipulada a cada quadro e registra sua posição final no React ao soltar. A animação respeita a preferência do sistema por movimento reduzido.
+
+### Verificação no Chromium
+
+Com Bun disponível no PATH, execute `npx playwright install chromium` uma vez e depois `npm run test:ui`. Para usar um Chromium já instalado, defina `CHROMIUM_PATH` com o caminho do executável. O teste usa a entrada e os arquivos locais declarados na configuração do Electrobun, intercepta as requisições no Playwright e dispensa servidor. A validação da janela nativa exige executar `npm run dev` em uma sessão gráfica.
 
 ### Roteiro de verificação
 

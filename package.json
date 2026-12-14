@@ -5,7 +5,19 @@
   "scripts": {
     "dev": "electrobun dev",
     "build": "electrobun build",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "node tests/desktop.mjs"
   },
-  "devDependencies": { "electrobun": "2.0.8" }
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "electrobun": "2.0.8",
+    "playwright": "^1.66.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/lora": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
 }
