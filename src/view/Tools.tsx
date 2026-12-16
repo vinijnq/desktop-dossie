@@ -36,28 +36,6 @@ function count(n: number, what: string) {
   return n + " " + what + (n === 1 ? "" : "s");
 }
 
-function navigate(e: React.KeyboardEvent) {
-  if (e.altKey || e.ctrlKey || e.metaKey) return;
-  const list = e.currentTarget;
-  const rows = Array.from(
-    list.querySelectorAll<HTMLButtonElement>("[aria-pressed]"),
-  );
-  const current = rows.findIndex((row) => row === e.target);
-  if (current < 0) return;
-  const to = (
-    {
-      ArrowDown: current + 1,
-      ArrowUp: current - 1,
-      Home: 0,
-      End: rows.length - 1,
-    } as Record<string, number>
-  )[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  rows[to]?.focus();
-  rows[to]?.click();
-}
-
 function Empty({ clear }: { clear: () => void }) {
   return (
     <div className="empty">
@@ -71,11 +49,11 @@ function Empty({ clear }: { clear: () => void }) {
 const hints: Record<string, string> = {
   Arquivos: "Buscar por nome",
   Processos: "Nome ou PID",
-  Logs: "Buscar nos eventos",
+  Logs: "Buscar eventos",
 };
 export function Tools(props: ToolProps) {
   return (
-    <Station
+    <ToolsBody
       key={
         props.app === "Processos"
           ? props.host + props.processRequest
@@ -85,107 +63,172 @@ export function Tools(props: ToolProps) {
     />
   );
 }
-function Station(props: ToolProps) {
+
+function ToolsBody(props: ToolProps) {
   const { app, game, host, switchHost, run, open, fileRequest, logTarget } =
     props;
   const s = game.machines[host].state;
   const job = s.processes.find((p) => p.due);
+  const terminal = app === "Terminal",
+    files = app === "Arquivos",
+    logs = app === "Logs";
   const [query, search] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const terminal = app === "Terminal";
   const [help, toggle] = useState(false);
+  const [visible, show] = useState(true);
+  const [limit, filter] = useState("");
+  const [latest, newest] = useState(true);
   const station = useRef<HTMLElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const request = files ? fileRequest : logs ? logTarget : null;
   useLayoutEffect(() => {
-    const element = station.current;
-    if (element?.closest(".active"))
-      element.querySelector("input")?.focus({ preventScroll: true });
+    if (station.current?.closest(".active"))
+      station.current.querySelector("input")?.focus({ preventScroll: true });
   }, [s.online]);
-
-  const filter = {
-    query: normalized(query.trim()),
-    clear: () => {
-      search("");
-      input.current?.focus();
-    },
-  };
   useLayoutEffect(() => {
     search("");
-  }, [app === "Arquivos" ? fileRequest : app === "Logs" ? logTarget : s]);
+    filter(logs && logTarget ? String(logTarget.pid) : "");
+    newest(true);
+    show(true);
+  }, [request, s, s.online]);
+  function clear() {
+    search("");
+    filter("");
+    input.current?.focus();
+  }
   function keys(e: React.KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key === "f" && input.current) {
       e.preventDefault();
       input.current.select();
+    }
+    if (e.key === "F9") {
+      e.preventDefault();
+      if (terminal) toggle(!help);
+      else show(!visible);
     }
     if (e.key === "Escape") {
       if (help) {
         toggle(false);
         station.current?.querySelector("input")?.focus();
       }
-      if (query) filter.clear();
+      if (query) search("");
     }
     if (
       !e.altKey &&
       e.target === input.current &&
-      (e.key === "ArrowDown" || e.key === "Enter")
+      ["ArrowDown", "Enter"].includes(e.key)
     ) {
       e.preventDefault();
-      e.currentTarget
-        .querySelector<HTMLButtonElement>(".listing [aria-pressed=true]")
+      station.current
+        ?.querySelector<HTMLElement>("tr[aria-selected=true]")
         ?.focus();
     }
   }
+  const view = {
+    ...props,
+    query: normalized(query.trim()),
+    clear,
+    limit,
+    latest,
+    visible,
+    reveal: () => show(true),
+  };
+  const stations = (
+    <div className="tabs">
+      {hosts.map((h) => (
+        <button key={h} aria-pressed={host === h} onClick={() => switchHost(h)}>
+          <Icon app="Máquinas" />
+          {h}
+        </button>
+      ))}
+    </div>
+  );
   return (
-    <article ref={station} className="station" onKeyDown={keys}>
+    <article
+      ref={station}
+      className={"station " + (terminal ? "shell" : files ? "finder" : "")}
+      onKeyDown={keys}
+    >
       <div className="toolbar">
-        <div className="tabs">
-          {hosts.map((h) => (
-            <button
-              key={h}
-              aria-pressed={host === h}
-              onClick={() => switchHost(h)}
-            >
-              {h}
-            </button>
-          ))}
-        </div>
+        {files && s.online ? (
+          <div className="location">
+            <Icon app="Arquivos" />
+            {host}
+            <span>/</span>Disco local
+          </div>
+        ) : (
+          stations
+        )}
         {terminal ? (
           <div className="row">
             <button
-              className="subtle"
               disabled={!props.history.length}
               onClick={props.clearHistory}
             >
               Limpar histórico
             </button>
-            <button aria-expanded={help} onClick={() => toggle(!help)}>
+            <button
+              aria-expanded={help}
+              title="Ajuda (F9)"
+              onClick={() => toggle(!help)}
+            >
               {help ? "Ocultar ajuda" : "Ajuda"}
             </button>
           </div>
         ) : (
           s.online && (
-            <label className="search">
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 20 20"
-                stroke="currentColor"
-                fill="none"
-                strokeWidth="1.7"
+            <>
+              {!files && (
+                <select
+                  aria-label={logs ? "Filtrar por PID" : "Estado"}
+                  value={limit}
+                  onChange={(e) => filter(e.target.value)}
+                >
+                  {logs ? (
+                    <>
+                      <option value="">Todos os PIDs</option>
+                      {s.processes.map((p) => (
+                        <option key={p.pid} value={p.pid}>
+                          PID {p.pid} · {p.name}
+                        </option>
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <option value="">Todos os estados</option>
+                      <option value="ativo">Ativos</option>
+                      <option value="aguardando">Aguardando</option>
+                      <option value="encerrado">Encerrados</option>
+                    </>
+                  )}
+                </select>
+              )}
+              {logs && (
+                <button className="order" onClick={() => newest(!latest)}>
+                  {latest ? "↓ Recentes" : "↑ Antigos"}
+                </button>
+              )}
+              <label className="search">
+                <Icon app="busca" />
+                <input
+                  ref={input}
+                  type="search"
+                  aria-label={hints[app]}
+                  placeholder={hints[app]}
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {!query && <kbd>Ctrl F</kbd>}
+              </label>
+              <button
+                className="toggle"
+                aria-label="Inspetor"
+                title="Inspetor (F9)"
+                aria-pressed={visible}
+                onClick={() => show(!visible)}
               >
-                <circle cx="8" cy="8" r="5.6" />
-                <path d="m12 12 5 5" />
-              </svg>
-              <input
-                ref={input}
-                type="search"
-                aria-label={hints[app]}
-                placeholder={hints[app]}
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              {!query && <kbd>Ctrl F</kbd>}
-            </label>
+                <Icon app="painel" />
+              </button>
+            </>
           )
         )}
       </div>
@@ -200,12 +243,25 @@ function Station(props: ToolProps) {
             Ligar
           </button>
         </div>
-      ) : app === "Arquivos" ? (
-        <Files {...props} {...filter} />
-      ) : app === "Processos" ? (
-        <Processes {...props} {...filter} />
+      ) : files ? (
+        <div className="browser">
+          <div className="places">
+            <h4>Estações</h4>
+            {stations}
+            <h4>Investigação</h4>
+            {(["Mensagens", "Mural"] as const).map((a) => (
+              <button key={a} onClick={() => open(a)}>
+                <Icon app={a} />
+                {a}
+              </button>
+            ))}
+          </div>
+          <Files {...view} />
+        </div>
+      ) : logs ? (
+        <Logs {...view} />
       ) : (
-        <Logs {...props} {...filter} />
+        <Processes {...view} />
       )}
       <footer>
         <time>
@@ -228,97 +284,248 @@ function Station(props: ToolProps) {
     </article>
   );
 }
-type Filtered = ToolProps & { query: string; clear: () => void };
+
+type View = ToolProps & {
+  query: string;
+  clear: () => void;
+  limit: string;
+  latest: boolean;
+  visible: boolean;
+  reveal: () => void;
+};
+
+function Split({
+  visible,
+  children,
+  inspector,
+}: {
+  visible: boolean;
+  children: React.ReactNode;
+  inspector: React.ReactNode;
+}) {
+  const node = useRef<HTMLDivElement>(null);
+  const [percent, resize] = useState(44);
+  const clamp = (v: number) => Math.max(31, Math.min(57, Math.round(v)));
+  return (
+    <div
+      ref={node}
+      className="split"
+      style={{ "--pane": percent + "%" } as React.CSSProperties}
+    >
+      {children}
+      {visible && (
+        <>
+          <div
+            role="separator"
+            aria-label="Largura do inspetor"
+            aria-orientation="vertical"
+            aria-valuemin={31}
+            aria-valuemax={57}
+            aria-valuenow={percent}
+            tabIndex={0}
+            className="divider"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const b = node.current!.getBoundingClientRect();
+              resize(clamp((100 * (b.right - e.clientX)) / b.width));
+            }}
+            onDoubleClick={() => resize(44)}
+            onKeyDown={(e) => {
+              if (
+                !e.altKey &&
+                ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
+              ) {
+                e.preventDefault();
+                resize(
+                  clamp(
+                    e.key === "Home"
+                      ? 31
+                      : e.key === "End"
+                        ? 57
+                        : percent + (e.key === "ArrowLeft" ? 3 : -3),
+                  ),
+                );
+              }
+            }}
+          />
+          <div className="inspector">{inspector}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function RecordRow({
+  active,
+  select,
+  reveal,
+  children,
+}: {
+  active: boolean;
+  select: () => void;
+  reveal: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <tr
+      tabIndex={active ? 0 : -1}
+      aria-selected={active}
+      onClick={select}
+      onDoubleClick={reveal}
+      onKeyDown={(e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          select();
+          reveal();
+          return;
+        }
+        const row = e.currentTarget;
+        const tbody = row.parentElement!;
+        const next = (
+          {
+            Home: tbody.firstElementChild,
+            End: tbody.lastElementChild,
+            ArrowUp: row.previousElementSibling,
+            ArrowDown: row.nextElementSibling,
+          } as Record<string, Element | null>
+        )[e.key];
+        if (next instanceof HTMLTableRowElement) {
+          e.preventDefault();
+          next.focus();
+          next.click();
+        }
+      }}
+    >
+      {children}
+    </tr>
+  );
+}
+
+function useSort() {
+  const [sort, set] = useState({ key: 0, dir: 1 });
+  function header(labels: string[]) {
+    return (
+      <thead>
+        <tr>
+          {labels.map((label, key) => (
+            <th
+              key={label}
+              aria-sort={
+                key !== sort.key
+                  ? "none"
+                  : sort.dir === 1
+                    ? "ascending"
+                    : "descending"
+              }
+            >
+              <button
+                onClick={() =>
+                  set({ key, dir: key === sort.key ? -sort.dir : 1 })
+                }
+              >
+                {label}
+                {key === sort.key && (
+                  <span aria-hidden="true">{sort.dir === 1 ? "⌃" : "⌄"}</span>
+                )}
+              </button>
+            </th>
+          ))}
+        </tr>
+      </thead>
+    );
+  }
+  function ordered<T>(list: T[], values: (x: T) => (string | number)[]) {
+    return list.sort(
+      (a, b) =>
+        sort.dir *
+        String(values(a)[sort.key]).localeCompare(
+          String(values(b)[sort.key]),
+          "pt-BR",
+          { numeric: true },
+        ),
+    );
+  }
+  return { header, ordered };
+}
+
 function Files({
   game,
   host,
+  query,
   file,
-  followJob,
   select,
   choose,
   open,
-  query,
   clear,
   run,
+  visible,
+  reveal,
   showLogs,
-}: Filtered) {
+  followJob,
+}: View) {
   const s = game.machines[host].state;
-  const files = s.disk.filter((f) => normalized(f.name).includes(query));
-  const doc = files.find((f) => f.name === file) ?? files[0];
+  const { ordered, header } = useSort();
+  const rights = { livre: "Livre", sistema: "Sistema", contrato: "Contrato" };
+  const rows = ordered(
+    s.disk.filter((f) => normalized(f.name).includes(query)),
+    (f) => [f.name, rights[f.access]],
+  );
+  const doc = rows.find((f) => f.name === file) ?? rows[0];
+  if (!doc) return <Empty clear={clear} />;
   const event = s.log.find((e) => e.file === doc);
-  const needsContract = doc?.access === "contrato" && !game.accepted;
-  const task = s.processes.find((p) => p.due);
   const proof = s.disk.find((f) => f.proof);
   const pinned =
-    doc?.proof && game.board.some((e) => e.file?.proof === doc.proof);
-  if (!doc) return <Empty clear={clear} />;
+    doc.proof && game.board.some((e) => e.file?.proof === doc.proof);
+  const job = s.processes.some((p) => p.due);
+  const action = () => {
+    if (!game.accepted && (host === "Chuva" || doc.access === "contrato"))
+      return <button onClick={() => open("Contrato")}>Abrir contrato</button>;
+    if (doc.proof)
+      return (
+        <button
+          className="primary"
+          onClick={() => (pinned ? open("Mural") : run("fixar"))}
+        >
+          {pinned ? "Ver no mural" : "Fixar no mural"}
+        </button>
+      );
+    if (host !== "Chuva") return null;
+    if (proof)
+      return <button onClick={() => select(proof.name)}>Abrir cópia</button>;
+    return job ? (
+      <button onClick={followJob}>Acompanhar extração</button>
+    ) : (
+      <button className="primary" onClick={() => run("recuperar")}>
+        Recuperar cópia
+      </button>
+    );
+  };
   return (
-    <div className="split archive">
-      <div className="listing" onKeyDown={navigate}>
-        <div className="caption">
-          <Icon app="Arquivos" />
-          Disco de {host}
-        </div>
-        {files.map((f) => (
-          <button
-            key={f.name}
-            aria-pressed={doc === f}
-            onClick={() => choose(f.name)}
-          >
-            <svg
-              aria-hidden="true"
-              width="26"
-              height="32"
-              viewBox="0 0 26 32"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-              stroke="#28304b"
-            >
-              <path
-                fill={
-                  f.proof
-                    ? "#ffcf79"
-                    : f.access === "sistema"
-                      ? "#adb5d3"
-                      : "#c0dbff"
-                }
-                d="M3 2H16L23 9V30H3Z"
-              />
-              <path fill="#fff8e7" d="M16 2V9H23" />
-              {f.access === "sistema" ? (
-                <path
-                  d="M9 17H17V23H9ZM11 17V15a2 2 0 0 1 4 0V17"
-                  fill="none"
-                />
-              ) : (
-                <path d="M7 14H19M7 18H19M7 22H14" />
-              )}
-            </svg>
-            <span>
-              {f.name}
-              <small>
-                {f.proof
-                  ? "Prova · " + f.proof
-                  : {
-                      livre: "Acesso livre",
-                      contrato: "Sob contrato",
-                      sistema: "Só o sistema",
-                    }[f.access]}
-              </small>
-            </span>
-          </button>
-        ))}
-        <small className="total">
-          {count(files.length, "arquivo")} {query && "de " + s.disk.length}
-        </small>
-      </div>
-      <div className="preview">
-        <div className="paper">
-          <div className="byline">
-            <b>{doc.name}</b>
-            <small>{doc.proof || "Leitura"}</small>
-          </div>
-          <p>{game.execute(host, "ler " + doc.name)}</p>
+    <Split
+      visible={visible}
+      inspector={
+        <>
+          <h3>
+            <Icon app={doc.proof ? "anexo" : "Contrato"} />
+            {doc.name}
+          </h3>
+          <dl>
+            <dt>Acesso</dt>
+            <dd>{rights[doc.access]}</dd>
+            {doc.proof && (
+              <>
+                <dt>Prova</dt>
+                <dd>{doc.proof}</dd>
+              </>
+            )}
+          </dl>
+          <h4>Prévia</h4>
+          <p className="document">{game.execute(host, "ler " + doc.name)}</p>
           {event ? (
             <small>
               Extração às {clock(event.time)} · PID {event.pid}
@@ -326,222 +533,254 @@ function Files({
           ) : doc.access === "sistema" ? (
             <small>Abra indice.txt para recuperar uma cópia legível.</small>
           ) : null}
-        </div>
-        <div className="row">
-          {event && (
-            <button onClick={() => showLogs(event.pid)}>Ver registros</button>
-          )}
-          {needsContract ? (
-            <button className="primary" onClick={() => open("Contrato")}>
-              Abrir contrato
-            </button>
-          ) : doc.proof ? (
-            <button
-              className="primary"
-              onClick={() => (pinned ? open("Mural") : run("fixar"))}
-            >
-              {pinned ? "Ver no mural" : "Fixar no mural"}
-            </button>
-          ) : (
-            host === "Chuva" &&
-            (proof ? (
-              <button onClick={() => select(proof.name)}>Abrir cópia</button>
-            ) : task ? (
-              <button onClick={followJob}>Acompanhar extração</button>
-            ) : game.accepted ? (
-              <button className="primary" onClick={() => run("recuperar")}>
-                Recuperar cópia
-              </button>
-            ) : (
-              <button onClick={() => open("Contrato")}>Abrir contrato</button>
-            ))
-          )}
-        </div>
+          <div className="row">
+            {event && (
+              <button onClick={() => showLogs(event.pid)}>Ver registros</button>
+            )}
+            {action()}
+          </div>
+        </>
+      }
+    >
+      <div className="records">
+        <table aria-label="Disco local">
+          {header(["Nome", "Acesso"])}
+          <tbody>
+            {rows.map((f) => (
+              <RecordRow
+                key={f.name}
+                active={doc === f}
+                select={() => choose(f.name)}
+                reveal={reveal}
+              >
+                <td>
+                  <span className="doc">
+                    <Icon
+                      app={
+                        f.proof
+                          ? "anexo"
+                          : f.access === "sistema"
+                            ? "cadeado"
+                            : "Contrato"
+                      }
+                    />
+                    {f.name}
+                  </span>
+                </td>
+                <td>{rights[f.access]}</td>
+              </RecordRow>
+            ))}
+          </tbody>
+        </table>
+        <small className="total">
+          {count(rows.length, "arquivo")}
+          {query && " de " + s.disk.length}
+        </small>
       </div>
-    </div>
+    </Split>
   );
 }
 
-function Processes({ game, host, query, clear, showLogs }: Filtered) {
+function Processes({
+  game,
+  host,
+  query,
+  limit,
+  clear,
+  showLogs,
+  visible,
+  reveal,
+}: View) {
   const s = game.machines[host].state;
-  const [status, setStatus] = useState("");
   const [pid, select] = useState<number>();
-  const rows = s.processes.filter(
+  const { ordered, header } = useSort();
+  const matches = s.processes.filter(
     (p) =>
-      (!status || p.status === status) &&
+      (!limit || p.status === limit) &&
       normalized(p.name + " " + p.pid).includes(query),
   );
   const current =
-    rows.find((p) => p.pid === pid) ??
-    rows.find((p) => p.due) ??
-    rows
+    matches.find((p) => p.pid === pid) ??
+    matches.find((p) => p.due) ??
+    matches
       .slice()
       .reverse()
       .find((p) => p.name === "extrator") ??
-    rows[0];
-  const last = s.log.filter((e) => e.pid === current?.pid).at(-1);
+    matches[0];
+  if (!current) return <Empty clear={clear} />;
+  const events = s.log.filter((e) => e.pid === current.pid);
+  const rows = ordered(matches, (p) => [p.pid, p.name, p.status, p.due ?? 0]);
   return (
-    <div className="monitor">
-      <div className="controls">
-        <strong>{count(rows.length, "processo")}</strong>
-        <select
-          aria-label="Estado"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">Todos os estados</option>
-          <option value="ativo">Ativos</option>
-          <option value="aguardando">Aguardando</option>
-          <option value="encerrado">Encerrados</option>
-        </select>
-      </div>
-      {!current ? (
-        <Empty
-          clear={() => {
-            setStatus("");
-            clear();
-          }}
-        />
-      ) : (
+    <Split
+      visible={visible}
+      inspector={
         <>
-          <div className="listing" onKeyDown={navigate}>
-            <div className="columns caption">
-              <span>PID</span>
-              <span>Processo</span>
-              <span>Estado</span>
-              <span>Prazo</span>
-            </div>
-            {rows.map((p) => (
-              <button
-                className="columns"
-                key={p.pid}
-                aria-pressed={current === p}
-                onClick={() => select(p.pid)}
-              >
-                <code>{p.pid}</code>
-                <b>{p.name}</b>
-                <span className={"state " + p.status}>{p.status}</span>
-                <time>{p.due ? clock(p.due) : "—"}</time>
-              </button>
-            ))}
-          </div>
-          <div className="inspector">
-            <div>
-              <strong>
-                PID {current.pid} · {current.name}
-              </strong>
-              <p>
-                {last
-                  ? last.text + " às " + clock(last.time)
-                  : "Nenhum evento deste processo."}
-              </p>
-            </div>
-            {last && (
-              <button onClick={() => showLogs(current.pid)}>
-                Ver registros
-              </button>
+          <h3>
+            <Icon app="Processos" />
+            PID {current.pid} · {current.name}
+          </h3>
+          <dl>
+            <dt>Estação</dt>
+            <dd>{host}</dd>
+            <dt>Estado</dt>
+            <dd>{current.status}</dd>
+            {current.due && (
+              <>
+                <dt>Prazo</dt>
+                <dd>{clock(current.due)}</dd>
+              </>
             )}
-          </div>
+          </dl>
+          <h4>Atividade</h4>
+          {!events.length ? (
+            <p>Nenhum evento deste processo.</p>
+          ) : (
+            <>
+              {events.map((e, i) => (
+                <div className="event" key={i}>
+                  <time>{clock(e.time)}</time>
+                  {e.text}
+                </div>
+              ))}
+              <div className="row">
+                <button onClick={() => showLogs(current.pid)}>
+                  Ver registros
+                </button>
+              </div>
+            </>
+          )}
         </>
-      )}
-    </div>
+      }
+    >
+      <div className="records">
+        <table className="process" aria-label="Processos">
+          {header(["PID", "Processo", "Estado", "Prazo"])}
+          <tbody>
+            {rows.map((p) => (
+              <RecordRow
+                key={p.pid}
+                active={p === current}
+                select={() => select(p.pid)}
+                reveal={reveal}
+              >
+                <td>{p.pid}</td>
+                <td>{p.name}</td>
+                <td>
+                  <span className={"state " + p.status}>{p.status}</span>
+                </td>
+                <td>{p.due ? clock(p.due) : "—"}</td>
+              </RecordRow>
+            ))}
+          </tbody>
+        </table>
+        <small className="total">{count(rows.length, "processo")}</small>
+      </div>
+    </Split>
   );
 }
 
-function Logs({ game, host, query, clear, open, select, logTarget }: Filtered) {
+function Logs({
+  game,
+  host,
+  query,
+  limit,
+  clear,
+  open,
+  select,
+  visible,
+  reveal,
+  latest,
+  logTarget,
+}: View) {
   const s = game.machines[host].state;
-  const [pid, filter] = useState("");
-  const [latest, reverse] = useState(true);
   const [index, inspect] = useState<number>();
   useLayoutEffect(() => {
-    filter(logTarget ? String(logTarget.pid) : "");
     inspect(undefined);
-    reverse(true);
-  }, [logTarget, s]);
+  }, [limit, logTarget, s]);
   const rows = s.log
     .map((event, i) => ({ event, i }))
     .filter(
       ({ event }) =>
-        (!pid || pid === String(event.pid)) &&
+        (!limit || limit === String(event.pid)) &&
         normalized(line(event)).includes(query),
     );
   if (latest) rows.reverse();
   const chosen = rows.find((row) => row.i === index) ?? rows[0];
-  const item = chosen?.event;
-  const source = s.processes.find((p) => p.pid === item?.pid);
+  if (!chosen) return <Empty clear={clear} />;
+  const item = chosen.event;
+  const source = s.processes.find((p) => p.pid === item.pid);
+  const file = item.file;
   return (
-    <div className="journal">
-      <div className="controls">
-        <strong>{count(rows.length, "evento")}</strong>
-        <select
-          aria-label="Filtrar por PID"
-          value={pid}
-          onChange={(e) => {
-            filter(e.target.value);
-            inspect(undefined);
-          }}
-        >
-          <option value="">Todos os PIDs</option>
-          {s.processes.map((p) => (
-            <option key={p.pid} value={p.pid}>
-              PID {p.pid} · {p.name}
-            </option>
-          ))}
-        </select>
-        <button className="subtle" onClick={() => reverse(!latest)}>
-          {latest ? "↓ Recentes" : "↑ Antigos"}
-        </button>
-      </div>
-      {!item ? (
-        <Empty
-          clear={() => {
-            filter("");
-            clear();
-          }}
-        />
-      ) : (
-        <div className="split">
-          <div className="listing" onKeyDown={navigate}>
-            {rows.map(({ event: e, i }) => (
+    <Split
+      visible={visible}
+      inspector={
+        <>
+          <h3>
+            <Icon app="Logs" />
+            {item.text}
+          </h3>
+          <dl>
+            <dt>Hora</dt>
+            <dd>{clock(item.time)}</dd>
+            <dt>Origem</dt>
+            <dd>
+              PID {item.pid} · {source?.name}
+            </dd>
+          </dl>
+          {file ? (
+            <>
+              <h4>Anexo</h4>
+              <p className="document">{file.body}</p>
               <button
-                key={i}
-                aria-pressed={chosen.i === i}
-                onClick={() => inspect(i)}
+                onClick={() => {
+                  select(file.name);
+                  open("Arquivos");
+                }}
               >
-                <time>{clock(e.time)}</time>
-                <small>PID {e.pid}</small>
-                <b>{e.text}</b>
+                <Icon app="Arquivos" />
+                Abrir {file.name}
               </button>
+            </>
+          ) : (
+            <p>Evento sem arquivo associado.</p>
+          )}
+        </>
+      }
+    >
+      <div className="records">
+        <table className="events" aria-label="Eventos">
+          <thead>
+            <tr>
+              <th aria-sort={latest ? "descending" : "ascending"}>
+                Hora {latest ? "↓" : "↑"}
+              </th>
+              <th>PID</th>
+              <th>Evento</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ event: e, i }) => (
+              <RecordRow
+                key={i}
+                active={chosen.i === i}
+                select={() => inspect(i)}
+                reveal={reveal}
+              >
+                <td>{clock(e.time)}</td>
+                <td>{e.pid}</td>
+                <td>
+                  {e.text}
+                  {e.file && <Icon app="anexo" />}
+                </td>
+              </RecordRow>
             ))}
-          </div>
-          <div className="detail">
-            <small>
-              {clock(item.time)} &nbsp; / &nbsp; PID {item.pid} · {source?.name}
-            </small>
-            <h2>{item.text}</h2>
-            {item.file ? (
-              <>
-                <p>{item.file.body}</p>
-                <button
-                  onClick={() => {
-                    select(item.file!.name);
-                    open("Arquivos");
-                  }}
-                >
-                  <Icon app="Arquivos" />
-                  Abrir {item.file.name}
-                </button>
-              </>
-            ) : (
-              <p>Evento sem arquivo associado.</p>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+          </tbody>
+        </table>
+        <small className="total">{count(rows.length, "evento")}</small>
+      </div>
+    </Split>
   );
 }
-
 const commands = [
   ["listar", "Arquivos e permissões"],
   ["ler", "Abrir pelo nome"],
@@ -604,10 +843,7 @@ function ConsoleView({
             <div className="intro">
               <Icon app="Terminal" />
               <b>Console de {host}</b>
-              <p>
-                Digite ajuda para listar os comandos ou abra a ajuda para
-                escolher um.
-              </p>
+              <p>Digite ajuda ou use F9 para inserir um comando.</p>
             </div>
           )}
           {history.map(({ cmd, time, result }, i) => (

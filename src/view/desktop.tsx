@@ -13,6 +13,7 @@ function Desktop() {
   const [panels, setPanels] = useState<Panel[]>([
     { name: "Contrato", min: false, max: false },
   ]);
+  const menuList = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState("");
   const [file, setFile] = useState("");
   const [verdict, setVerdict] = useState("");
@@ -101,8 +102,40 @@ function Desktop() {
     ["Fechar", "Alt + Q", () => active && action(active.name, "close")],
   ];
   useEffect(() => {
+    if (menu)
+      menuList.current
+        ?.querySelector<HTMLButtonElement>("button:enabled")
+        ?.focus();
+  }, [menu]);
+  useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (menu && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+        const items = Array.from(
+          menuList.current!.querySelectorAll<HTMLButtonElement>(
+            "button:enabled",
+          ),
+        );
+        if (!items.length) return;
+        const i = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next =
+          e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? items.length - 1
+              : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) %
+                items.length;
+        items[next]?.focus();
+        e.preventDefault();
+        return;
+      }
+      if (menu && e.key === "Tab") setMenu("");
       if (e.key === "Escape") {
+        if (menu)
+          document
+            .querySelector<HTMLButtonElement>(
+              "header button[aria-expanded=true]",
+            )
+            ?.focus();
         setMenu("");
         return;
       }
@@ -162,7 +195,7 @@ function Desktop() {
         </button>
         <time>{clock(system.time)}</time>
         {menu && (
-          <div className="dropdown">
+          <div ref={menuList} className={"dropdown " + menu}>
             {menu === "apps" ? (
               apps.map((a, i) => (
                 <button key={a} onClick={() => action(a)}>
@@ -186,6 +219,21 @@ function Desktop() {
                   </button>
                 ))}
                 <hr />
+                {panels.map((p) => (
+                  <button
+                    key={p.name}
+                    aria-pressed={p === active}
+                    onClick={() => action(p.name)}
+                  >
+                    <Icon app={p.name} />
+                    {p.name}
+                    <kbd>{p.min ? "Minimizada" : p === active ? "✓" : ""}</kbd>
+                  </button>
+                ))}
+                <hr />
+                <p>
+                  Ocupar metade <kbd>Alt + [ ou ]</kbd>
+                </p>
                 <p>
                   Mover <kbd>Alt + setas</kbd>
                 </p>

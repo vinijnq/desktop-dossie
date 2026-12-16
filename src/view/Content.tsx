@@ -1,6 +1,6 @@
 import React from "react";
 import { clock, hosts } from "../kernel";
-import { Waves, type App } from "./icons";
+import { Icon, Waves, type App } from "./icons";
 import { Tools, type ToolProps } from "./Tools";
 interface Props extends ToolProps {
   notice: string;
@@ -87,7 +87,7 @@ export function Content(props: Props) {
         ) : (
           <>
             <div className="message">
-              <i>L</i>
+              <Icon app="Mensagens" />
               <div>
                 <b>Lia</b>
                 <time>23h19</time>
@@ -99,7 +99,7 @@ export function Content(props: Props) {
               </div>
             </div>
             <div className="message">
-              <i>N</i>
+              <Icon app="Mensagens" />
               <div>
                 <b>Nina</b>
                 <time>23h22</time>

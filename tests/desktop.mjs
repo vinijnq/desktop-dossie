@@ -91,7 +91,7 @@ try {
   assert.equal((await front.boundingBox()).width, 1340);
   await key("Alt+Enter");
   await page.locator(".active:not(.max)").waitFor();
-  await drag(r.x + 30, r.y + 20, -65, -35);
+  await drag(r.x + r.width / 2, r.y + 16, -65, -35);
   const moved = await front.boundingBox();
   assert.ok(Math.abs(moved.x - r.x + 65) < 1);
   await drag(moved.x + moved.width - 6, moved.y + moved.height - 6, 42, 32);
@@ -215,6 +215,55 @@ try {
   }
   await click("Ver no mural");
   await check("CH-07");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await click("Aceitar contrato");
+  await click("Abrir Chuva");
+  const divider = front.getByRole("separator");
+  const cell = front.getByRole("row").nth(1);
+  await click("Nome");
+  assert.match(await cell.innerText(), /lote.sb/);
+  await click("Nome");
+  assert.match(await cell.innerText(), /indice.txt/);
+  await click("Inspetor");
+  assert.equal(await divider.count(), 0);
+  await key("F9");
+  await divider.focus();
+  await key("ArrowLeft");
+  assert.equal(await divider.getAttribute("aria-valuenow"), "47");
+  const handle = await divider.boundingBox();
+  await drag(handle.x, handle.y + 60, 48, 0);
+  assert.ok(Number(await divider.getAttribute("aria-valuenow")) < 47);
+  await click("Recuperar cópia");
+  await click("Acompanhar extração");
+  await click("PID");
+  assert.match(await cell.innerText(), /extrator/);
+  await key("Alt+]");
+  const right = await front.boundingBox();
+  await click("Ver registros");
+  await key("Alt+[");
+  const left = await front.boundingBox();
+  assert.ok(left.x + left.width < right.x);
+  assert.equal(await filter.inputValue(), "3");
+  await click("+1 segundo");
+  await click("+1 segundo");
+  await check("22h53");
+  await key("Alt+b");
+  await key("End");
+  assert.equal(
+    await page
+      .locator(".dropdown button:focus")
+      .innerText()
+      .then((s) => s.startsWith("Logs")),
+    true,
+  );
+  await key("Escape");
+  await click("Abrir copia.txt");
+  await click("Fixar no mural");
+  await check("CH-07");
+  console.log(
+    "Chromium OK · menus, ordenação, divisória e janelas lado a lado",
+  );
   assert.deepEqual(errors, []);
   console.log("Chromium OK · investigação, snapshot, mural e janelas");
 } finally {
