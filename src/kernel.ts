@@ -43,6 +43,7 @@ export const commands = [
   ["ajuda", "Listar comandos"],
 ] as const;
 const fold = (s: string) => s.normalize("NFC").toLowerCase();
+const validName = (name: string) => /^[\p{L}\d][\p{L}\d._-]{0,47}$/u.test(name);
 const folderByName = (name: string) =>
   folders.find((f) => fold(f) === fold(name));
 export const isJob = (p: Process) => p.status !== "encerrado" && !!p.duration;
@@ -141,6 +142,33 @@ function initial(host: Host): State {
 class Machine {
   state: State;
   snapshot: State;
+  // Each virtual desktop has its own clipboard. Never touch the host clipboard.
+  clipboard?: WorkFile;
+  commandLine = "";
+  copy(id: number) {
+    const f = this.working.find((x) => x.id === id);
+    if (!this.state.online || !f) return false;
+    this.clipboard = { ...f };
+    return true;
+  }
+  paste(name = this.clipboard?.name): Outcome {
+    const clip = this.clipboard;
+    if (!clip || !name) return { error: "Nada para colar" };
+    const result = this.change({ op: "criar", name, body: clip.body });
+    if (result.file) {
+      const event = this.state.log.at(-1)!;
+      event.text =
+        "Colagem · " +
+        clip.folder +
+        "/" +
+        clip.name +
+        " → " +
+        result.file.folder +
+        "/" +
+        result.file.name;
+    }
+    return result;
+  }
   constructor(host: Host) {
     this.state = initial(host);
     this.power("ligar");
@@ -167,6 +195,7 @@ class Machine {
       return "Snapshot salvo";
     }
     if (op === "restaurar") {
+      this.clipboard = undefined;
       this.state = structuredClone(this.snapshot);
       return "Snapshot restaurado";
     }
@@ -226,7 +255,7 @@ class Machine {
     const dest = (
       op === "copiar" || op === "renomear" ? target : (source?.name ?? name)
     ).normalize("NFC");
-    if (!/^[\p{L}\d][\p{L}\d._-]{0,47}$/u.test(dest))
+    if (!validName(dest))
       return {
         error:
           "Use até 48 letras ou números, ponto, hífen ou sublinhado. Comece com letra ou número.",
@@ -377,6 +406,110 @@ class Machine {
   }
 }
 
+// Saved stations contain game data only. Rebuild protected sources and the
+// shared event/file identity instead of trusting the serialized disk.
+function restoreState(h: Host, s: State): State {
+  function check(ok: unknown) {
+    if (!ok) throw Error("Estação inválida");
+  }
+  const clean = initial(h);
+  check(
+    typeof s.online === "boolean" &&
+      Number.isSafeInteger(s.time) &&
+      s.time >= clean.time,
+  );
+  check(folders.includes(s.folder));
+  for (const list of [s.back, s.forward])
+    check(
+      Array.isArray(list) &&
+        list.length <= 32 &&
+        list.every((f) => folders.includes(f)),
+    );
+  check(
+    Array.isArray(s.work) &&
+      s.work.length <= 120 &&
+      s.nextFile === s.work.length + 1,
+  );
+  const names = new Set<string>();
+  for (const [i, f] of s.work.entries()) {
+    check(
+      f.id === i + 1 &&
+        (f.folder === "Trabalho" || f.folder === "Arquivo") &&
+        typeof f.name === "string" &&
+        validName(f.name) &&
+        typeof f.body === "string" &&
+        f.body.length <= 4000,
+    );
+    const key = f.folder + "/" + fold(f.name);
+    check(!names.has(key));
+    names.add(key);
+  }
+  check(Array.isArray(s.processes) && s.next === s.processes.length + 1);
+  for (const [i, p] of s.processes.entries()) {
+    const service = p.name === "núcleo" || p.name === "console";
+    check(
+      p.pid === i + 1 &&
+        (service ||
+          p.name === "catálogo" ||
+          (p.name === "extrator" && h === "Chuva")),
+    );
+    check(p.duration === (service ? undefined : p.name === "catálogo" ? 3 : 2));
+    if (p.status === "encerrado" || p.status === "ativo") {
+      check(!p.due && !p.left && (p.status !== "ativo" || service));
+    } else {
+      check(s.online && !service);
+      const remaining = p.status === "pausado" ? p.left : p.due! - s.time;
+      check(
+        Number.isSafeInteger(remaining) &&
+          remaining! > 0 &&
+          remaining! <= p.duration!,
+      );
+      check(
+        p.status === "pausado"
+          ? p.due === undefined
+          : p.status === "aguardando" &&
+              p.left === undefined &&
+              Number.isSafeInteger(p.due),
+      );
+    }
+  }
+  for (const name of ["núcleo", "console"])
+    check(
+      s.processes.filter((p) => p.name === name && p.status === "ativo")
+        .length === Number(s.online),
+    );
+  check(Array.isArray(s.log));
+  for (const e of s.log) {
+    check(
+      Number.isInteger(e.pid) &&
+        s.processes[e.pid - 1] &&
+        Number.isSafeInteger(e.time) &&
+        e.time >= clean.time &&
+        e.time <= s.time &&
+        typeof e.text === "string",
+    );
+    if (e.workId !== undefined)
+      check(Number.isInteger(e.workId) && s.work[e.workId - 1]);
+    if (e.file) {
+      check(
+        h === "Chuva" &&
+          clean.disk.length === 2 &&
+          e.text === "Extração CH-07" &&
+          s.processes[e.pid - 1].name === "extrator" &&
+          s.processes[e.pid - 1].status === "encerrado",
+      );
+      e.file = {
+        name: "copia.txt",
+        body: clean.disk.find((f) => f.name === "lote.sb")!.body,
+        access: "contrato",
+        proof: "CH-07",
+      };
+      clean.disk.push(e.file);
+    }
+  }
+  s.disk = clean.disk;
+  return s;
+}
 export type Reader = "Lia" | "Nina";
 export type Finding = "revisao.txt" | "plantao.txt";
 export const decisions = {
@@ -396,12 +529,46 @@ export class Case {
   read: Record<Reader, boolean> = { Lia: false, Nina: false };
   findings: Finding[] = [];
   decision: Decision = "";
-  // Save only canonical case milestones. User-entered notes, names and commands
-  // stay in memory. Station snapshots never belong to the editorial record.
-  checkpoint() {
+  drafts: Record<Reader, string> = { Lia: "", Nina: "" };
+  notes: { host: Host; name: string; body: string }[] = [];
+  pinNote(host: Host, file: WorkFile) {
+    if (!this.accepted) return;
+    if (
+      !this.notes.some(
+        (n) => n.host === host && n.name === file.name && n.body === file.body,
+      )
+    )
+      this.notes.push({ host, name: file.name, body: file.body });
+  }
+  includeStations = false;
+  // Standard saves never include typed text. Extended saves require explicit opt-in.
+  checkpoint(include = this.includeStations) {
     const proof = this.board[0];
     return JSON.stringify({
-      version: 1,
+      version: include ? 2 : 1,
+      ...(include
+        ? {
+            drafts: this.drafts,
+            notes: this.notes,
+            stations: Object.fromEntries(
+              hosts.map((h) => {
+                const m = this.machines[h];
+                const pack = (state: State) => ({
+                  ...state,
+                  disk: undefined,
+                  log: state.log.map((e) => ({
+                    ...e,
+                    file: e.file ? true : undefined,
+                  })),
+                });
+                return [
+                  h,
+                  { state: pack(m.state), snapshot: pack(m.snapshot) },
+                ];
+              }),
+            ),
+          }
+        : {}),
       accepted: this.accepted,
       read: this.read,
       findings: this.findings,
@@ -413,7 +580,7 @@ export class Case {
     try {
       const data = JSON.parse(raw);
       if (
-        data.version !== 1 ||
+        ![1, 2].includes(data.version) ||
         data.accepted !== true ||
         typeof data.read.Lia !== "boolean" ||
         typeof data.read.Nina !== "boolean" ||
@@ -454,6 +621,35 @@ export class Case {
         });
         game.decision = data.decision;
       } else if (data.decision) return null;
+      if (data.version === 2) {
+        for (const h of hosts) {
+          const m = game.machines[h];
+          m.state = restoreState(h, data.stations[h].state);
+          m.snapshot = restoreState(h, data.stations[h].snapshot);
+        }
+        for (const reader of ["Lia", "Nina"] as const) {
+          if (
+            typeof data.drafts[reader] !== "string" ||
+            data.drafts[reader].length > 2000
+          )
+            return null;
+          game.drafts[reader] = data.drafts[reader];
+        }
+        if (
+          !Array.isArray(data.notes) ||
+          !data.notes.every(
+            (n: Case["notes"][number]) =>
+              hosts.includes(n.host) &&
+              typeof n.name === "string" &&
+              validName(n.name) &&
+              typeof n.body === "string" &&
+              n.body.length <= 4000,
+          )
+        )
+          return null;
+        game.notes = data.notes;
+        game.includeStations = true;
+      }
       return game;
     } catch {
       return null;

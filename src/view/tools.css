@@ -738,7 +738,7 @@ dd {
   background: #3a526c;
   outline: none;
 }
-.popup button:last-child {
+.popup button.separate {
   margin-top: 4px;
   border-top: 1px solid var(--line);
 }
@@ -1019,4 +1019,229 @@ dd {
 .inspector:focus {
   outline: 1px solid var(--focus);
   outline-offset: -1px;
+}
+
+.station {
+  position: relative;
+}
+.station .popup {
+  width: min(220px, calc(100% - 8px));
+  min-width: 0;
+  max-height: calc(100% - 8px);
+  box-shadow:
+    0 9px 22px #0007,
+    0 0 0 1px #0005;
+  gap: 1px;
+}
+.popup button {
+  justify-content: space-between;
+  min-height: 26px;
+  padding-inline: 9px;
+}
+.popup kbd {
+  font-size: 11px;
+  color: #c0c4c9;
+}
+.popup button.separate {
+  border-radius: 0 0 4px 4px;
+  padding-top: 6px;
+}
+td:last-child {
+  position: relative;
+  padding-right: 38px;
+}
+.station button.more {
+  width: 27px;
+  height: 23px;
+  min-height: 23px;
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  letter-spacing: 1px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  color: #ecf1f6;
+  padding: 0 0 2px 1px;
+}
+.station .more:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: #ffffff20;
+}
+.station .inline {
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  color: #b7d7f2;
+  min-height: 20px;
+}
+.work .commands {
+  flex-wrap: nowrap;
+}
+.work .commands button {
+  flex: none;
+}
+.work .commands small {
+  min-width: 0;
+}
+@container (max-width:490px) {
+  .work .commands button {
+    padding-inline: 4px;
+  }
+}
+
+.mailbox {
+  padding: 0 18px;
+}
+.mailbox .toolbar {
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  padding: 10px 0;
+  background: var(--base);
+  border-bottom: 1px solid var(--line);
+}
+.mailbox input,
+.draft textarea,
+.historySearch input {
+  background: var(--desk);
+  border: 1px solid #ffffff29;
+  border-radius: 5px;
+  font: inherit;
+  padding: 5px 8px;
+  color: var(--fg);
+}
+.mailbox input {
+  flex: 1;
+  min-width: 125px;
+}
+.mailbox .message {
+  padding: 15px 3px;
+  gap: 10px;
+}
+.mailbox .message > div {
+  flex: 1;
+  min-width: 0;
+}
+.message i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 10px;
+  border-radius: 100%;
+}
+.unread {
+  background: var(--focus);
+}
+.message .row button {
+  gap: 6px;
+  min-height: 26px;
+}
+.message .row svg {
+  margin: 0;
+}
+article button.inline {
+  background: none;
+  color: #afcfe7;
+  border-color: transparent;
+  padding-inline: 4px;
+}
+.draft {
+  margin-top: 9px;
+}
+.draft textarea {
+  width: 100%;
+  min-height: 74px;
+  resize: vertical;
+}
+.draft button {
+  margin-left: 8px;
+}
+.phase {
+  display: block;
+  margin-bottom: 8px;
+}
+.milestones {
+  margin-bottom: 6px;
+}
+.milestones button {
+  justify-content: space-between;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 8px 2px;
+  gap: 12px;
+  text-align: left;
+}
+.milestones span {
+  font-weight: 500;
+  color: #bdd0e2;
+  text-align: right;
+}
+.saveOption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #cbd1d5;
+}
+.saveOption input {
+  margin: 0;
+  accent-color: var(--focus);
+}
+.board .row.save {
+  margin-top: 4px;
+}
+.board .sequence {
+  flex: none;
+  max-width: 110px;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+.finding p {
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow: auto;
+}
+.snap {
+  margin-block: 16px;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.snap :is(th, td) {
+  padding: 4px 8px;
+  height: 29px;
+}
+.snap :is(td, th):not(:first-child) {
+  text-align: right;
+}
+.restore .row {
+  margin-top: 7px;
+}
+.historySearch {
+  display: grid;
+  padding: 8px 13px;
+  gap: 4px;
+  max-height: 45%;
+  overflow: auto;
+  background: var(--side);
+  flex: none;
+}
+.historySearch button {
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+}
+
+.historySearch input:focus-visible {
+  outline: 1px solid var(--focus);
+}
+.snap tr:hover {
+  background: none;
 }

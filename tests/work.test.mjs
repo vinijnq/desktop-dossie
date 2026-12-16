@@ -147,3 +147,64 @@ test("Catálogo e extração concorrentes, links estáveis e limite de exportaç
   assert.equal(m.state.log.length, before);
   assert.match(m.exportLog([0]).body, /Inicialização/);
 });
+
+test("Colagem entre pastas é independente, recusa sobrescrita e respeita Fontes", () => {
+  const g = new Case(),
+    h = g.machines.Chuva;
+  const run = (c) => g.execute("Chuva", c);
+  run("pasta Arquivo");
+  run("criar caderno.txt Ponte");
+  assert.equal(h.copy(1), true);
+  assert.match(h.paste().error, /Já existe/);
+  run("editar caderno.txt cais");
+  run("pasta Fontes");
+  assert.match(h.paste().error, /somente para leitura/);
+  assert.equal(h.copy(1), false);
+  run("pasta Trabalho");
+  assert.equal(h.paste().file.body, "Ponte");
+  assert.equal(run("ler caderno.txt"), "Ponte");
+  assert.match(
+    h.state.log.at(-1).text,
+    /Arquivo\/caderno.txt → Trabalho\/caderno.txt/,
+  );
+  assert.equal(g.machines.Redação.clipboard, undefined);
+  run("restaurar");
+  assert.equal(h.clipboard, undefined);
+});
+test("Estações opcionais retomam prova canônica, tarefa pausada, notas e snapshot", () => {
+  const g = new Case();
+  g.accepted = true;
+  const run = (c) => g.execute("Chuva", c);
+  run("recuperar");
+  run("avancar");
+  run("avancar");
+  run("pasta Trabalho");
+  run("criar papel.txt primeira");
+  run("salvar");
+  run("editar papel.txt segunda");
+  run("catalogar");
+  run("pausar 4");
+  const m = g.machines.Chuva;
+  g.pinNote("Chuva", m.working[0]);
+  g.pinNote("Chuva", m.working[0]);
+  g.drafts.Nina = "Caderno do porto";
+  m.commandLine = "rascunho do terminal";
+  assert.doesNotMatch(g.checkpoint(), /Caderno|papel.txt|segunda/);
+  const raw = g.checkpoint(true);
+  assert.doesNotMatch(raw, /rascunho do terminal|porto-07.ods/);
+  const next = Case.resume(raw);
+  assert.equal(next.drafts.Nina, "Caderno do porto");
+  assert.equal(next.notes.length, 1);
+  assert.equal(next.execute("Chuva", "ler papel.txt"), "segunda");
+  assert.equal(next.execute("Chuva", "fixar"), "Prova fixada");
+  assert.equal(next.execute("Chuva", "retomar 4"), "Tarefa retomada");
+  next.execute("Chuva", "restaurar");
+  assert.equal(next.execute("Chuva", "ler papel.txt"), "primeira");
+  assert.equal(next.board.length, 1);
+  const data = JSON.parse(raw);
+  data.stations.Chuva.state.work[0].folder = "Fontes";
+  assert.equal(Case.resume(JSON.stringify(data)), null);
+  data.stations.Chuva.state.work[0].folder = "Trabalho";
+  data.stations.Chuva.snapshot.processes = [];
+  assert.equal(Case.resume(JSON.stringify(data)), null);
+});

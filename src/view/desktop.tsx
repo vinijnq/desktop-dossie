@@ -18,8 +18,6 @@ function Desktop() {
   });
   const [feedback, message] = useState("");
   function update() {
-    if (saved && game.accepted && saved.checkpoint() !== game.checkpoint())
-      message("Alterações não salvas");
     render((n) => n + 1);
   }
   function checkpoint() {
@@ -35,6 +33,8 @@ function Desktop() {
   function resume() {
     if (!saved) return;
     setGame(saved);
+    targetPid(undefined);
+    setNotice("");
     setHost("Redação");
     setFile("");
     setLogTarget(null);
@@ -47,7 +47,11 @@ function Desktop() {
       },
     ]);
     history.current = { Chuva: [], Redação: [] };
-    message("Progresso retomado. Estações reiniciadas.");
+    message(
+      saved.includeStations
+        ? "Progresso e estações retomados."
+        : "Progresso retomado. Estações reiniciadas.",
+    );
   }
   function restart() {
     try {
@@ -94,6 +98,13 @@ function Desktop() {
     setLogTarget({ pid, index });
     action("Logs");
   }
+  const saveStatus =
+    saved &&
+    game.accepted &&
+    feedback.startsWith("Progresso") &&
+    saved.checkpoint() !== game.checkpoint()
+      ? "Alterações não salvas"
+      : feedback;
   const active = panels.filter((p) => !p.min).at(-1);
   const system = game.machines[host].state;
   function action(name: App, op: Action = "focus") {
@@ -358,7 +369,7 @@ function Desktop() {
                 notice={notice}
                 update={update}
                 saved={saved}
-                feedback={feedback}
+                feedback={saveStatus}
                 checkpoint={checkpoint}
                 resume={resume}
                 restart={restart}

@@ -44,6 +44,8 @@ try {
   const click = (name, root = front) =>
     root.getByRole("button", { name, exact: true }).click();
   const open = (name) => click(name, page.locator("nav"));
+  const menuItem = (name) =>
+    front.getByRole("menuitem", { name, exact: true }).click();
   const key = (name) => page.keyboard.press(name);
   const check = (text) =>
     front
@@ -80,6 +82,7 @@ try {
   await check("Dossiê parcial");
   await open("Máquinas");
   await click("Restaurar");
+  await click("Confirmar restauração");
   await open("Arquivos");
   await check("Recuperar cópia");
   await open("Mural");
@@ -374,10 +377,11 @@ try {
     await front.getByLabel("Conteúdo").fill("Barca da noite");
     await click("Salvar");
     await workRow.click({ button: "right" });
-    await click("Copiar", front.locator(".popup"));
+    await menuItem("Duplicar");
     await click("Salvar");
+    await workRow.click({ button: "right" });
+    await menuItem("Mover");
     await click("Mover");
-    await click("Salvar");
     await check("copia-nota.txt");
     await click("Voltar");
     await check("nota.txt");
@@ -389,7 +393,8 @@ try {
     await check("Barca da noite");
     await click("Catalogar");
     await click("Ver tarefa");
-    await click("Cancelar tarefa");
+    await front.locator("tr[aria-selected=true]").click({ button: "right" });
+    await menuItem("Cancelar tarefa");
     await check("Tarefa cancelada");
     await click("Ver registros");
     await find.fill("cancelada");
@@ -429,13 +434,189 @@ try {
   await check("Arquivo alterado no Terminal");
   await click("Cancelar");
   await check("nova versão");
-  await click("Ver registros");
+  await workRow.click({ button: "right" });
+  await menuItem("Ver registros");
   await check("Edição · Trabalho/carta.txt");
   await click("Abrir carta.txt");
   await check("nova versão");
   console.log(
     "Chromium OK · dois PIDs simultâneos, conflito de edição e registro",
   );
+  // Free exploration starts in Arquivo on Redação, before accepting the case.
+  const rowBy = (name) =>
+    front.getByRole("row").filter({ hasText: name }).first();
+  const rightClick = async (name) => rowBy(name).click({ button: "right" });
+  const send = async (text) => {
+    await front.getByLabel("Comando", { exact: true }).fill(text);
+    await key("Enter");
+  };
+  for (const width of [1280, 430]) {
+    await page.setViewportSize({ width, height: 790 });
+    await page.reload();
+    await open("Mensagens");
+    await check("Aceite o contrato");
+    await open("Mural");
+    await check("Nenhuma prova");
+    await open("Terminal");
+    await send("pasta Arquivo");
+    await send("criar nevoa.txt Baixa na serra");
+    await send("criar ponte.txt Maré de maio");
+    await prompt.fill("ler ponte.txt");
+    await key("Alt+q");
+    await open("Terminal");
+    assert.equal(await prompt.inputValue(), "ler ponte.txt");
+    await key("Enter");
+    await check("Maré de maio");
+    await key("Control+r");
+    await find.fill("sem comando");
+    await check("Nenhum comando");
+    await find.fill("ler pon");
+    await key("Enter");
+    assert.equal(await prompt.inputValue(), "ler ponte.txt");
+    await key("Escape");
+    await open("Arquivos");
+    await rowBy("nevoa.txt").click();
+    await rightClick("ponte.txt");
+    assert.match(await workRow.innerText(), /ponte.txt/);
+    assert.equal(await front.locator(".inspector button").count(), 0);
+    await key("End");
+    await key("Home");
+    assert.equal(
+      await front.locator(".popup :focus").getAttribute("aria-label"),
+      "Editar",
+    );
+    await key("Escape");
+    await front.locator("tr[aria-selected=true]:focus").waitFor();
+    await key("ContextMenu");
+    await menuItem("Renomear");
+    await command("vazante.txt");
+    await front.locator("tr[aria-selected=true]:focus").waitFor();
+    await key("Control+c");
+    await click("Trabalho");
+    await key("Control+v");
+    await check("Maré de maio");
+    await click("Colar");
+    await check("Já existe");
+    await key("Escape");
+    await front.locator("tr[aria-selected=true]:focus").waitFor();
+    assert.equal(await front.locator("tbody tr").count(), 1);
+    await click("Colar");
+    await command("lua.txt");
+    await click("Ações de lua.txt");
+    await menuItem("Editar");
+    await front.getByLabel("Conteúdo").fill("Maré de junho");
+    await click("Salvar");
+    await click("Fontes");
+    await rightClick("revisao.txt");
+    assert.equal(await front.getByRole("menuitem").count(), 1);
+    await key("Escape");
+    await check("Somente leitura");
+    await open("Terminal");
+    await send("editar revisao.txt texto");
+    await check("somente para leitura");
+    await send("pasta Trabalho");
+    await send("ler lua.txt");
+    await check("Maré de junho");
+    await send("catalogar");
+    await open("Processos");
+    await rightClick("núcleo");
+    assert.equal(
+      await front.getByRole("menuitem", { name: "Cancelar tarefa" }).count(),
+      0,
+    );
+    await key("Escape");
+    await check("Processo protegido");
+    await rightClick("catálogo");
+    await menuItem("Pausar");
+    await check("Pausada");
+    await open("Logs");
+    await find.fill("Colagem");
+    await rightClick("lua.txt");
+    await menuItem("Ver PID 2");
+    await check("PID 2 · console");
+    await open("Logs");
+    await rowBy("lua.txt").click();
+    await key("Enter");
+    await check("Maré de junho");
+    await open("Contrato");
+    await click("Aceitar contrato");
+    await front
+      .getByRole("button", { name: "Rascunho", exact: true })
+      .first()
+      .click();
+    await front.getByLabel("Rascunho de Lia").fill("Verificar barca");
+    await click("Ver revisão");
+    await open("Mensagens");
+    await key("Alt+q");
+    await open("Mensagens");
+    await click("Rascunhos");
+    await click("Continuar rascunho");
+    assert.equal(
+      await front.getByLabel("Rascunho de Lia").inputValue(),
+      "Verificar barca",
+    );
+    await key("Escape");
+    await click("Não lidas");
+    await click("Marcar como lida");
+    await check("Nenhuma mensagem");
+    await click("Mostrar todas");
+    await open("Arquivos");
+    await click("Trabalho");
+    for (const n of ["lua.txt", "vazante.txt", "lua.txt"]) {
+      await rightClick(n);
+      await menuItem("Fixar nota no mural");
+      await check("Nenhuma prova");
+      await open("Arquivos");
+    }
+    await open("Mural");
+    await click("Organizar");
+    assert.equal(await front.locator(".finding").count(), 2);
+    await click("Subir vazante.txt");
+    assert.match(
+      await front.locator(".finding").first().innerText(),
+      /vazante/,
+    );
+    await front.locator(".finding").first().getByText("Desafixar").click();
+    await open("Máquinas");
+    await click("Restaurar");
+    await key("Escape");
+    await click("Salvar snapshot");
+    await open("Contrato");
+    await check("Em apuração");
+    await check("2 de 2 lidas");
+    await front.getByRole("checkbox").check();
+    await click("Salvar progresso");
+    await check("Progresso salvo");
+    await page.reload();
+    await click("Retomar progresso");
+    await click("Rascunhos");
+    await check("Continuar rascunho");
+    await open("Arquivos");
+    await check("Maré de junho");
+    await click("Voltar");
+    await check("Somente leitura");
+    await click("Avançar pasta");
+    await check("Maré de junho");
+    await open("Processos");
+    await check("Pausada");
+    await click("Retomar");
+    for (let i = 0; i < 3; i++) await click("+1 segundo");
+    await check("Relatório");
+    await open("Mensagens");
+    await click("Todas");
+    await click("Abrir Chuva");
+    await click("Recuperar cópia");
+    await click("+1 segundo");
+    await click("+1 segundo");
+    await click("Fixar no mural");
+    await click("O anexo já era público");
+    await open("Contrato");
+    await check("Entregue");
+    console.log(
+      "Chromium OK · oito apps, percurso livre, menu, colagem, rascunho, recarga e entrega · " +
+        width,
+    );
+  }
   assert.deepEqual(errors, []);
   console.log("Chromium OK · investigação, snapshot, mural e janelas");
 } finally {

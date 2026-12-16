@@ -28,13 +28,13 @@ function layout(name: App) {
     top = 29 + Math.max(0, (innerHeight - 74 - 480) / 2);
   const presets: Record<App, number[]> = {
     Contrato: [left, top, 506, 439],
-    Mensagens: [innerWidth * 0.5, top + 24, 500, 355],
-    Máquinas: [left + 45, top + 35, 490, 395],
+    Mensagens: [innerWidth * 0.5, top + 24, 560, 433],
+    Máquinas: [left + 45, top + 35, 505, 449],
     Arquivos: [left - 74, top - 32, 846, 448],
     Terminal: [left + 18, top + 70, 700, 448],
     Processos: [innerWidth * 0.45, top + 12, 676, 414],
     Logs: [left - 65, top - 28, 764, 426],
-    Mural: [innerWidth * 0.51, top + 42, 508, 434],
+    Mural: [innerWidth * 0.51, top + 42, 536, 535],
   };
   const [x, y, w, h] = presets[name];
   const compact =
@@ -80,7 +80,7 @@ export default function Frame({
     if (active && !node.contains(document.activeElement))
       (
         node.querySelector<HTMLElement>(".editor :is(input,textarea,select)") ||
-        node.querySelector("input") ||
+        node.querySelector<HTMLInputElement>("input:not([type=checkbox])") ||
         node
       ).focus({ preventScroll: true });
   }, [active]);

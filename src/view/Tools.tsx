@@ -1,3 +1,4 @@
+import { RecordRow } from "./RecordRow";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   clock,
@@ -126,6 +127,18 @@ function ToolsBody(props: ToolProps) {
           ?.click();
         e.stopPropagation();
       }
+      return;
+    }
+    if (
+      files &&
+      (e.ctrlKey || e.metaKey) &&
+      e.key === "v" &&
+      !(e.target instanceof HTMLInputElement)
+    ) {
+      e.preventDefault();
+      station.current
+        ?.querySelector<HTMLButtonElement>(".work .paste")
+        ?.click();
       return;
     }
     if (files && s.folder !== "Fontes" && e.ctrlKey && e.key === "n") {
@@ -480,63 +493,6 @@ function Split({
   );
 }
 
-function RecordRow({
-  active,
-  select,
-  reveal,
-  context,
-  children,
-}: {
-  active: boolean;
-  context?: (e: React.KeyboardEvent | React.MouseEvent) => void;
-  select: () => void;
-  reveal: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <tr
-      tabIndex={active ? 0 : -1}
-      aria-selected={active}
-      onClick={select}
-      onContextMenu={context}
-      onDoubleClick={reveal}
-      onKeyDown={(e) => {
-        if (
-          context &&
-          ((e.shiftKey && e.key === "F10") || e.key === "ContextMenu")
-        ) {
-          context(e);
-          return;
-        }
-        if (e.altKey || e.ctrlKey || e.metaKey) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          select();
-          reveal();
-          return;
-        }
-        const row = e.currentTarget;
-        const tbody = row.parentElement!;
-        const next = (
-          {
-            Home: tbody.firstElementChild,
-            End: tbody.lastElementChild,
-            ArrowUp: row.previousElementSibling,
-            ArrowDown: row.nextElementSibling,
-          } as Record<string, Element | null>
-        )[e.key];
-        if (next instanceof HTMLTableRowElement) {
-          e.preventDefault();
-          next.focus();
-          next.click();
-        }
-      }}
-    >
-      {children}
-    </tr>
-  );
-}
-
 function useSort() {
   const [sort, set] = useState({ key: 0, dir: 1 });
   function header(labels: string[]) {
@@ -589,10 +545,13 @@ const labels = {
   editar: "Editar",
   renomear: "Renomear",
   mover: "Mover",
-  copiar: "Copiar",
+  copiar: "Duplicar",
+  colar: "Colar como",
 };
-type Edit = Change["op"];
+type Edit = Change["op"] | "colar";
 function Work({
+  update,
+  open,
   setEditing,
   game,
   host,
@@ -622,20 +581,19 @@ function Work({
   }, [edit, setEditing]);
   const [error, fail] = useState("");
   const [status, notify] = useState("");
-  const [menu, place] = useState<{ x: number; y: number }>();
+
   const area = useRef<HTMLDivElement>(null);
-  const popup = useRef<HTMLDivElement>(null);
+
   const field = useRef<HTMLFormElement>(null);
   const source = m.working.find((f) => f.id === edit?.id);
-  const current = doc && s.log.filter((e) => e.workId === doc.id).at(-1);
+
   const inventory = s.processes.find((p) => isJob(p) && p.name === "catálogo");
   useLayoutEffect(() => {
-    if (menu) popup.current?.querySelector("button")?.focus();
     if (edit)
       field.current
         ?.querySelector("input,textarea,select")
         ?.scrollIntoView({ block: "nearest" });
-  }, [menu, edit]);
+  }, [edit]);
   useLayoutEffect(() => {
     if (!status) return;
     const t = setTimeout(() => notify(""), 2600);
@@ -651,19 +609,18 @@ function Work({
     });
   }
   function start(op: Edit, target = doc) {
-    place(undefined);
     notify("");
     fail("");
-    if (op !== "criar" && !target) return;
+    if (op !== "criar" && op !== "colar" && !target) return;
     mode({
       op,
-      id: op === "criar" ? undefined : target.id,
+      id: op === "criar" || op === "colar" ? undefined : target.id,
       body: op === "editar" ? target.body : undefined,
     });
   }
   function cancel() {
     mode(undefined);
-    place(undefined);
+
     fail("");
     restoreFocus();
   }
@@ -680,12 +637,15 @@ function Work({
     }
     const form = new FormData(e.currentTarget);
     const name = String(form.get("dest") ?? "").trim();
-    const result = m.change({
-      op: edit.op,
-      name: source?.name ?? name,
-      target: name,
-      body: String(form.get("body") ?? ""),
-    });
+    const result =
+      edit.op === "colar"
+        ? m.paste(name)
+        : m.change({
+            op: edit.op,
+            name: source?.name ?? name,
+            target: name,
+            body: String(form.get("body") ?? ""),
+          });
     if (!result.file) {
       fail(result.error);
       return;
@@ -695,26 +655,49 @@ function Work({
     select(result.file.name, result.file.folder);
     restoreFocus();
   }
-  function actions() {
-    return (["editar", "renomear", "copiar", "mover"] as const).map((op) => (
-      <button key={op} onClick={() => start(op)}>
-        {labels[op]}
-      </button>
-    ));
+  function copy(f: WorkFile) {
+    if (m.copy(f.id)) {
+      notify("Copiado · " + f.name);
+      update();
+    }
   }
-  function showMenu(e: React.MouseEvent | React.KeyboardEvent, f: WorkFile) {
-    e.preventDefault();
-    if (edit) return;
-    notify("");
-    choose(f.name);
-    const b = area.current!.getBoundingClientRect();
-    const row = e.currentTarget.getBoundingClientRect();
-    const x = "clientX" in e && e.clientX ? e.clientX : row.left + 20;
-    const y = "clientY" in e && e.clientY ? e.clientY : row.bottom;
-    place({
-      x: Math.max(0, Math.min(b.width - 148, x - b.left)),
-      y: Math.max(0, Math.min(b.height - 164, y - b.top)),
-    });
+  function paste() {
+    const result = m.paste();
+    if (result.file) {
+      select(result.file.name, result.file.folder);
+      notify("Colado · " + result.file.name);
+      restoreFocus();
+    } else if (m.clipboard) {
+      start("colar");
+      fail(result.error);
+    } else notify(result.error);
+  }
+  function actions(f: WorkFile) {
+    const i = s.log.map((e) => e.workId).lastIndexOf(f.id);
+    const event = s.log[i];
+    return [
+      { label: "Editar", key: "Enter", run: () => start("editar", f) },
+      { label: "Renomear", key: "F2", run: () => start("renomear", f) },
+      { label: "Copiar", key: "Ctrl C", group: true, run: () => copy(f) },
+      { label: "Duplicar", key: "Ctrl D", run: () => start("copiar", f) },
+      { label: "Mover", run: () => start("mover", f) },
+      { label: "Exibir detalhes", group: true, run: reveal },
+      ...(event
+        ? [{ label: "Ver registros", run: () => showLogs(event.pid, i) }]
+        : []),
+      ...(game.accepted
+        ? [
+            {
+              label: "Fixar nota no mural",
+              run: () => {
+                game.pinNote(host, f);
+                update();
+                open("Mural");
+              },
+            },
+          ]
+        : []),
+    ];
   }
   const editor = edit ? (
     <form ref={field} className="editor" onSubmit={save}>
@@ -722,12 +705,16 @@ function Work({
         {labels[edit.op]} {source?.name}
       </h3>
       {edit.op === "mover" ? (
-        <label>
-          Destino
-          <select name="dest" autoFocus>
-            <option>{s.folder === "Trabalho" ? "Arquivo" : "Trabalho"}</option>
-          </select>
-        </label>
+        <>
+          <input
+            type="hidden"
+            name="dest"
+            value={s.folder === "Trabalho" ? "Arquivo" : "Trabalho"}
+          />
+          <span>
+            {s.folder} → {s.folder === "Trabalho" ? "Arquivo" : "Trabalho"}
+          </span>
+        </>
       ) : (
         edit.op !== "editar" && (
           <label>
@@ -738,9 +725,11 @@ function Work({
               maxLength={48}
               autoFocus
               defaultValue={
-                edit.op === "copiar"
-                  ? "copia-" + source?.name
-                  : (source?.name ?? "")
+                edit.op === "colar"
+                  ? m.clipboard?.name
+                  : edit.op === "copiar"
+                    ? ("copia-" + source?.name).slice(0, 48)
+                    : (source?.name ?? "")
               }
               onFocus={(e) => e.target.select()}
               placeholder="nota.txt"
@@ -767,7 +756,13 @@ function Work({
         <button type="button" onClick={cancel}>
           Cancelar
         </button>
-        <button className="primary">Salvar</button>
+        <button className="primary" autoFocus={edit.op === "mover"}>
+          {edit.op === "mover"
+            ? "Mover"
+            : edit.op === "colar"
+              ? "Colar"
+              : "Salvar"}
+        </button>
       </div>
     </form>
   ) : null;
@@ -776,12 +771,22 @@ function Work({
       ref={area}
       className="work"
       onKeyDown={(e) => {
-        if (e.key === "Escape" && (edit || menu)) {
+        if (e.key === "Escape" && edit) {
           e.stopPropagation();
           cancel();
           return;
         }
         if (edit) return;
+        if (
+          (e.ctrlKey || e.metaKey) &&
+          doc &&
+          ["c", "d"].includes(e.key) &&
+          !window.getSelection()?.toString()
+        ) {
+          e.preventDefault();
+          if (e.key === "c") copy(doc);
+          else start("copiar");
+        }
         if (e.key === "F2" && doc) {
           e.preventDefault();
           start("renomear");
@@ -812,6 +817,20 @@ function Work({
         >
           {inventory ? "Ver tarefa" : "Catalogar"}
         </button>
+        <button
+          className="paste"
+          disabled={!!edit || !m.clipboard}
+          title={
+            edit
+              ? "Termine a edição"
+              : m.clipboard
+                ? "Colar " + m.clipboard.name + " (Ctrl+V)"
+                : "Copie um arquivo nesta estação"
+          }
+          onClick={paste}
+        >
+          Colar
+        </button>
         <small role="status" title={status}>
           {status || count(rows.length, "arquivo")}
         </small>
@@ -841,18 +860,6 @@ function Work({
                   {doc.body.length} caracteres · {s.folder}
                 </small>
                 <pre className="note">{doc.body || "Arquivo vazio"}</pre>
-                <div className="row">
-                  {actions()}
-                  {current && (
-                    <button
-                      onClick={() =>
-                        showLogs(current.pid, s.log.indexOf(current))
-                      }
-                    >
-                      Ver registros
-                    </button>
-                  )}
-                </div>
               </>
             )
           }
@@ -867,7 +874,8 @@ function Work({
                     active={doc === f}
                     select={() => choose(f.name)}
                     reveal={() => start("editar", f)}
-                    context={(e) => showMenu(e, f)}
+                    label={f.name}
+                    actions={actions(f)}
                   >
                     <td>
                       <span className="doc">
@@ -882,42 +890,6 @@ function Work({
             </table>
           </div>
         </Split>
-      )}
-      {menu && (
-        <div
-          className="popup"
-          ref={popup}
-          style={{ left: menu.x, top: menu.y }}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node))
-              place(undefined);
-          }}
-          onKeyDown={(e) => {
-            const buttons = Array.from(
-              e.currentTarget.querySelectorAll("button"),
-            );
-            const i = buttons.indexOf(
-              document.activeElement as HTMLButtonElement,
-            );
-            if (["ArrowDown", "ArrowUp"].includes(e.key)) {
-              e.preventDefault();
-              buttons[
-                (i + (e.key === "ArrowDown" ? 1 : buttons.length - 1)) %
-                  buttons.length
-              ].focus();
-            }
-          }}
-        >
-          {actions()}
-          <button
-            onClick={() => {
-              place(undefined);
-              reveal();
-            }}
-          >
-            Exibir detalhes
-          </button>
-        </div>
       )}
     </div>
   );
@@ -1007,7 +979,7 @@ function Files({
           </h3>
           <dl>
             <dt>Acesso</dt>
-            <dd>{rights[doc.access]}</dd>
+            <dd>{rights[doc.access]} · Somente leitura</dd>
             {doc.proof && (
               <>
                 <dt>Prova</dt>
@@ -1040,6 +1012,19 @@ function Files({
             {rows.map((f) => (
               <RecordRow
                 key={f.name}
+                label={f.name}
+                actions={[
+                  { label: "Exibir detalhes", run: reveal },
+                  ...(f.proof
+                    ? [
+                        {
+                          label: "Ver registros",
+                          run: () =>
+                            showLogs(s.log.find((e) => e.file === f)!.pid),
+                        },
+                      ]
+                    : []),
+                ]}
                 active={doc === f}
                 select={() => choose(f.name)}
                 reveal={reveal}
@@ -1141,9 +1126,6 @@ function Processes({
                 >
                   {current.left ? "Retomar" : "Pausar"}
                 </button>
-                <button onClick={() => run("cancelar " + current.pid)}>
-                  Cancelar tarefa
-                </button>
               </div>
             </div>
           )}
@@ -1178,6 +1160,33 @@ function Processes({
             {rows.map((p) => (
               <RecordRow
                 key={p.pid}
+                label={"PID " + p.pid}
+                actions={[
+                  { label: "Inspecionar processo", run: reveal },
+                  ...(isJob(p)
+                    ? [
+                        {
+                          label: p.left ? "Retomar" : "Pausar",
+                          group: true,
+                          run: () =>
+                            run((p.left ? "retomar " : "pausar ") + p.pid),
+                        },
+                        {
+                          label: "Cancelar tarefa",
+                          run: () => run("cancelar " + p.pid),
+                        },
+                      ]
+                    : []),
+                  ...(s.log.some((e) => e.pid === p.pid)
+                    ? [
+                        {
+                          label: "Ver registros",
+                          group: true,
+                          run: () => showLogs(p.pid),
+                        },
+                      ]
+                    : []),
+                ]}
                 active={p === current}
                 select={() => select(p.pid)}
                 reveal={reveal}
@@ -1199,6 +1208,7 @@ function Processes({
 }
 
 function Logs({
+  followJob,
   update,
   game,
   host,
@@ -1280,6 +1290,18 @@ function Logs({
         />
       </div>
     );
+  function destination(e: (typeof s.log)[number]) {
+    const f = s.work.find((f) => f.id === e.workId);
+    const name = e.file?.name ?? f?.name;
+    if (!name) return;
+    return {
+      label: "Abrir " + name,
+      run: () => {
+        select(name, f?.folder ?? "Fontes");
+        open("Arquivos");
+      },
+    };
+  }
   const item = chosen.event;
   const source = s.processes.find((p) => p.pid === item.pid);
   const file = item.file;
@@ -1298,7 +1320,9 @@ function Logs({
             <dd>{clock(item.time)}</dd>
             <dt>Origem</dt>
             <dd>
-              PID {item.pid} · {source?.name}
+              <button className="inline" onClick={() => followJob(item.pid)}>
+                PID {item.pid} · {source?.name}
+              </button>
             </dd>
           </dl>
           {file ? (
@@ -1357,9 +1381,19 @@ function Logs({
             {rows.map(({ event: e, i }) => (
               <RecordRow
                 key={i}
+                label={"evento " + (i + 1)}
+                actions={[
+                  ...(destination(e) ? [destination(e)!] : []),
+                  { label: "Inspecionar evento", run: reveal },
+                  {
+                    label: "Ver PID " + e.pid,
+                    group: true,
+                    run: () => followJob(e.pid),
+                  },
+                ]}
                 active={chosen.i === i}
                 select={() => inspect(i)}
-                reveal={reveal}
+                reveal={destination(e)?.run ?? reveal}
               >
                 <td>{clock(e.time)}</td>
                 <td>{e.pid}</td>
@@ -1384,6 +1418,12 @@ function ConsoleView({
   hide,
   game,
 }: ToolProps & { help: boolean; hide: () => void }) {
+  const machine = game.machines[host];
+  const [recents, showRecents] = useState(false);
+  const [term, search] = useState("");
+  const hits = history
+    .filter((x) => normalized(x.cmd).includes(normalized(term)))
+    .reverse();
   const output = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cursor = useRef(history.length);
@@ -1398,8 +1438,14 @@ function ConsoleView({
   const [suggestions, hint] = useState("");
   function recall(e: React.KeyboardEvent<HTMLInputElement>) {
     const field = e.currentTarget;
+    if (e.ctrlKey && e.key === "r") {
+      e.preventDefault();
+      showRecents(true);
+      search("");
+      return;
+    }
     if (e.key === "Escape") {
-      field.value = "";
+      field.value = machine.commandLine = "";
       hint("");
       cursor.current = history.length;
       return;
@@ -1428,6 +1474,7 @@ function ConsoleView({
         if (hits.length === 1)
           field.value =
             field.value.slice(0, field.value.length - prefix.length) + hits[0];
+        machine.commandLine = field.value;
         hint(hits.length > 1 ? hits.join("   ") : "");
       }
       return;
@@ -1441,7 +1488,8 @@ function ConsoleView({
       0,
       Math.min(history.length, cursor.current + (e.key === "ArrowUp" ? -1 : 1)),
     );
-    e.currentTarget.value = history[cursor.current]?.cmd ?? draft.current;
+    machine.commandLine = e.currentTarget.value =
+      history[cursor.current]?.cmd ?? draft.current;
   }
   return (
     <div className="terminal">
@@ -1450,12 +1498,62 @@ function ConsoleView({
           e.preventDefault();
           const cmd = input.current!.value.trim();
           if (!cmd) return;
-          input.current!.value = "";
+          input.current!.value = machine.commandLine = "";
           input.current!.focus();
           hint("");
           run(cmd, true);
         }}
       >
+        {recents && (
+          <div
+            className="historySearch"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                showRecents(false);
+                input.current!.focus();
+              }
+              if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+                e.preventDefault();
+                if (hits.length)
+                  e.currentTarget.querySelector("button")?.click();
+              }
+            }}
+          >
+            <input
+              autoFocus
+              type="search"
+              aria-label="Pesquisar histórico"
+              placeholder="Pesquisar comandos desta estação"
+              value={term}
+              onChange={(e) => search(e.target.value)}
+            />
+            {hits.map((h, i) => (
+              <button
+                type="button"
+                key={i}
+                onClick={() => {
+                  machine.commandLine = input.current!.value = h.cmd;
+                  showRecents(false);
+                  input.current!.focus();
+                }}
+              >
+                {h.cmd}
+              </button>
+            ))}
+            {!hits.length && <small>Nenhum comando encontrado</small>}
+            <button
+              type="button"
+              onClick={() => {
+                showRecents(false);
+                input.current!.focus();
+              }}
+            >
+              Fechar pesquisa
+            </button>
+          </div>
+        )}
         <div
           ref={output}
           role="log"
@@ -1490,12 +1588,25 @@ function ConsoleView({
           <input
             ref={input}
             aria-label="Comando"
+            defaultValue={machine.commandLine}
+            onChange={(e) => (machine.commandLine = e.currentTarget.value)}
             placeholder={s.online ? "Digite um comando" : "Digite ligar"}
             maxLength={160}
             spellCheck={false}
             autoComplete="off"
             onKeyDown={recall}
           />
+          <button
+            type="button"
+            aria-label="Histórico"
+            title="Pesquisar histórico (Ctrl+R)"
+            onClick={() => {
+              search("");
+              showRecents(!recents);
+            }}
+          >
+            <Icon app="busca" />
+          </button>
           <button aria-label="Executar comando">↵</button>
         </label>
       </form>
@@ -1506,7 +1617,7 @@ function ConsoleView({
             <button
               key={cmd}
               onClick={() => {
-                input.current!.value =
+                machine.commandLine = input.current!.value =
                   cmd === "ler"
                     ? "ler " +
                       (s.online
