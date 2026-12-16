@@ -6,9 +6,9 @@ export type Action = "focus" | "close" | "min" | "max";
 export type Panel = { name: App; min: boolean; max: boolean };
 export const workspace = () => ({
   x: 0,
-  y: 42,
+  y: 29,
   w: innerWidth,
-  h: Math.max(110, innerHeight - 136),
+  h: Math.max(110, innerHeight - 74),
 });
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(n, max));
@@ -25,19 +25,22 @@ function fit(r: Rect) {
 }
 function layout(name: App) {
   const left = innerWidth * 0.115,
-    top = 42 + Math.max(0, (innerHeight - 136 - 480) / 2);
+    top = 29 + Math.max(0, (innerHeight - 74 - 480) / 2);
   const presets: Record<App, number[]> = {
-    Contrato: [left, top, 506, 480],
-    Mensagens: [innerWidth * 0.5, top + 24, 485, 440],
-    Máquinas: [left + 45, top + 35, 495, 420],
-    Arquivos: [left - 36, top - 44, 682, 480],
-    Terminal: [left + 18, top + 70, 660, 495],
-    Processos: [innerWidth * 0.46, top - 10, 664, 472],
-    Logs: [left - 20, top, 706, 488],
-    Mural: [innerWidth * 0.51, top + 42, 508, 453],
+    Contrato: [left, top, 506, 439],
+    Mensagens: [innerWidth * 0.5, top + 24, 560, 433],
+    Máquinas: [left + 45, top + 35, 505, 449],
+    Arquivos: [left - 74, top - 32, 846, 448],
+    Terminal: [left + 18, top + 70, 700, 448],
+    Processos: [innerWidth * 0.45, top + 12, 676, 414],
+    Logs: [left - 65, top - 28, 764, 426],
+    Mural: [innerWidth * 0.51, top + 42, 536, 535],
   };
   const [x, y, w, h] = presets[name];
-  return fit({ x, y, w, h });
+  const compact =
+    innerWidth < 600 &&
+    ["Arquivos", "Logs", "Processos", "Terminal"].includes(name);
+  return fit({ x, y, w, h: compact ? Math.max(h, 540) : h });
 }
 function style(r: Rect) {
   return {
@@ -75,7 +78,11 @@ export default function Frame({
   useLayoutEffect(() => {
     const node = ref.current!;
     if (active && !node.contains(document.activeElement))
-      (node.querySelector("input") || node).focus({ preventScroll: true });
+      (
+        node.querySelector<HTMLElement>(".editor :is(input,textarea,select)") ||
+        node.querySelector<HTMLInputElement>("input:not([type=checkbox])") ||
+        node
+      ).focus({ preventScroll: true });
   }, [active]);
   function gesture(e: React.PointerEvent, edge = "") {
     if (max || e.button !== 0 || (e.target as Element).closest("button"))
@@ -126,6 +133,24 @@ export default function Frame({
     };
   }
   function keyboard(e: KeyboardEvent) {
+    if (
+      e.altKey &&
+      !max &&
+      (e.code === "BracketLeft" || e.code === "BracketRight")
+    ) {
+      e.preventDefault();
+      const b = workspace();
+      const w = Math.floor((b.w - 18) / 2);
+      setRect(
+        fit({
+          x: e.code === "BracketLeft" ? 6 : b.w - w - 6,
+          y: b.y + 6,
+          w,
+          h: b.h - 12,
+        }),
+      );
+      return;
+    }
     if (!e.altKey || max || !e.key.startsWith("Arrow")) return;
     e.preventDefault();
     const dx = e.key === "ArrowLeft" ? -24 : e.key === "ArrowRight" ? 24 : 0;
@@ -153,7 +178,6 @@ export default function Frame({
       tabIndex={-1}
       aria-label={name}
       hidden={min}
-
       onPointerDownCapture={() => {
         if (!active) action("focus");
       }}
@@ -170,43 +194,47 @@ export default function Frame({
           if (!(e.target as Element).closest("button")) action("max");
         }}
       >
-        <Icon app={name} />
-        <b>{name}</b>
-        {(["min", "max", "close"] as const).map((a, i) => {
-          const label = [
-            "Minimizar",
-            max ? "Restaurar janela" : "Maximizar",
-            "Fechar",
-          ][i];
-          return (
-            <button
-              key={a}
-              className={a}
-              title={label}
-              aria-label={label}
-              onClick={() => action(a)}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                fill="none"
+        <div className="caption-title">
+          <Icon app={name} />
+          <b>{name}</b>
+        </div>
+        <div className="lights">
+          {(["min", "max", "close"] as const).map((a, i) => {
+            const label = [
+              "Minimizar",
+              max ? "Restaurar janela" : "Maximizar",
+              "Fechar",
+            ][i];
+            return (
+              <button
+                key={a}
+                className={a}
+                title={label}
+                aria-label={label}
+                onClick={() => action(a)}
               >
-                <path
-                  d={
-                    [
-                      "M2 9h12",
-                      max ? "M3 6h8v8H3zM5 3h9v8" : "M3 3h10v10H3z",
-                      "M3 3l10 10M3 13L13 3",
-                    ][i]
-                  }
-                />
-              </svg>
-            </button>
-          );
-        })}
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  fill="none"
+                >
+                  <path
+                    d={
+                      [
+                        "M2 9h12",
+                        max ? "M3 6h8v8H3zM5 3h9v8" : "M3 3h10v10H3z",
+                        "M3 3l10 10M3 13L13 3",
+                      ][i]
+                    }
+                  />
+                </svg>
+              </button>
+            );
+          })}
+        </div>
       </div>
       {children}
       {!max &&

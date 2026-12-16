@@ -1,5 +1,18 @@
+import { RecordRow } from "./RecordRow";
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { clock, hosts, line, type Host, type Case } from "../kernel";
+import {
+  clock,
+  hosts,
+  line,
+  folders,
+  commands,
+  isJob,
+  type Change,
+  type WorkFile,
+  type Folder,
+  type Host,
+  type Case,
+} from "../kernel";
 import { Icon, type App } from "./icons";
 
 export interface Entry {
@@ -13,17 +26,19 @@ export interface ToolProps {
   host: Host;
   switchHost: (h: Host) => void;
   file: string;
-  select: (file: string) => void;
+  select: (file: string, folder?: Folder, station?: Host) => void;
+  update: () => void;
   choose: (file: string) => void;
   fileRequest: number;
   processRequest: number;
-  followJob: () => void;
-  run: (cmd: string, terminal?: boolean) => void;
+  processPid?: number;
+  followJob: (pid: number) => void;
+  run: (cmd: string, terminal?: boolean) => string;
   open: (name: App) => void;
   history: Entry[];
   clearHistory: () => void;
-  logTarget: { pid: number } | null;
-  showLogs: (pid: number) => void;
+  logTarget: { pid: number; index?: number } | null;
+  showLogs: (pid: number, index?: number) => void;
 }
 
 function normalized(value: string) {
@@ -34,28 +49,6 @@ function normalized(value: string) {
 }
 function count(n: number, what: string) {
   return n + " " + what + (n === 1 ? "" : "s");
-}
-
-function navigate(e: React.KeyboardEvent) {
-  if (e.altKey || e.ctrlKey || e.metaKey) return;
-  const list = e.currentTarget;
-  const rows = Array.from(
-    list.querySelectorAll<HTMLButtonElement>("[aria-pressed]"),
-  );
-  const current = rows.findIndex((row) => row === e.target);
-  if (current < 0) return;
-  const to = (
-    {
-      ArrowDown: current + 1,
-      ArrowUp: current - 1,
-      Home: 0,
-      End: rows.length - 1,
-    } as Record<string, number>
-  )[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  rows[to]?.focus();
-  rows[to]?.click();
 }
 
 function Empty({ clear }: { clear: () => void }) {
@@ -71,11 +64,11 @@ function Empty({ clear }: { clear: () => void }) {
 const hints: Record<string, string> = {
   Arquivos: "Buscar por nome",
   Processos: "Nome ou PID",
-  Logs: "Buscar nos eventos",
+  Logs: "Buscar eventos",
 };
 export function Tools(props: ToolProps) {
   return (
-    <Station
+    <ToolsBody
       key={
         props.app === "Processos"
           ? props.host + props.processRequest
@@ -85,107 +78,262 @@ export function Tools(props: ToolProps) {
     />
   );
 }
-function Station(props: ToolProps) {
+
+function ToolsBody(props: ToolProps) {
   const { app, game, host, switchHost, run, open, fileRequest, logTarget } =
     props;
   const s = game.machines[host].state;
   const job = s.processes.find((p) => p.due);
+  const m = game.machines[host];
+  function navigate(folder: Folder) {
+    props.select("", folder);
+  }
+  function step(forward: boolean) {
+    m.history(forward);
+    navigate(s.folder);
+  }
+  const terminal = app === "Terminal",
+    files = app === "Arquivos",
+    logs = app === "Logs";
   const [query, search] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const terminal = app === "Terminal";
+  const [editing, setEditing] = useState(false);
   const [help, toggle] = useState(false);
+  const [visible, show] = useState(true);
+  const [limit, filter] = useState("");
+  const [latest, newest] = useState(true);
   const station = useRef<HTMLElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const request = files ? fileRequest : logs ? logTarget : null;
   useLayoutEffect(() => {
-    const element = station.current;
-    if (element?.closest(".active"))
-      element.querySelector("input")?.focus({ preventScroll: true });
+    if (station.current?.closest(".active"))
+      station.current.querySelector("input")?.focus({ preventScroll: true });
   }, [s.online]);
-
-  const filter = {
-    query: normalized(query.trim()),
-    clear: () => {
-      search("");
-      input.current?.focus();
-    },
-  };
   useLayoutEffect(() => {
     search("");
-  }, [app === "Arquivos" ? fileRequest : app === "Logs" ? logTarget : s]);
+    filter(logs && logTarget ? String(logTarget.pid) : "");
+    newest(true);
+    show(true);
+  }, [request, s, s.online]);
+  function clear() {
+    search("");
+    filter("");
+    input.current?.focus();
+  }
   function keys(e: React.KeyboardEvent) {
+    if (files && station.current?.querySelector(".editor")) {
+      if (e.key === "Escape") {
+        station.current
+          .querySelector<HTMLButtonElement>(".editor button[type=button]")
+          ?.click();
+        e.stopPropagation();
+      }
+      return;
+    }
+    if (
+      files &&
+      (e.ctrlKey || e.metaKey) &&
+      e.key === "v" &&
+      !(e.target instanceof HTMLInputElement)
+    ) {
+      e.preventDefault();
+      station.current
+        ?.querySelector<HTMLButtonElement>(".work .paste")
+        ?.click();
+      return;
+    }
+    if (files && s.folder !== "Fontes" && e.ctrlKey && e.key === "n") {
+      e.preventDefault();
+      station.current
+        ?.querySelector<HTMLButtonElement>(".work .commands button")
+        ?.click();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key === "f" && input.current) {
       e.preventDefault();
       input.current.select();
+    }
+    if (
+      files &&
+      s.online &&
+      e.ctrlKey &&
+      ["ArrowLeft", "ArrowRight"].includes(e.key) &&
+      !(
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
+    ) {
+      e.preventDefault();
+      step(e.key === "ArrowRight");
+    }
+    if (e.key === "F9") {
+      e.preventDefault();
+      if (terminal) toggle(!help);
+      else show(!visible);
     }
     if (e.key === "Escape") {
       if (help) {
         toggle(false);
         station.current?.querySelector("input")?.focus();
       }
-      if (query) filter.clear();
+      if (query) search("");
     }
     if (
       !e.altKey &&
       e.target === input.current &&
-      (e.key === "ArrowDown" || e.key === "Enter")
+      ["ArrowDown", "Enter"].includes(e.key)
     ) {
       e.preventDefault();
-      e.currentTarget
-        .querySelector<HTMLButtonElement>(".listing [aria-pressed=true]")
+      station.current
+        ?.querySelector<HTMLElement>("tr[aria-selected=true]")
         ?.focus();
     }
   }
+  const view = {
+    ...props,
+    setEditing,
+    query: normalized(query.trim()),
+    clear,
+    limit,
+    latest,
+    visible,
+    reveal: () => {
+      show(true);
+      requestAnimationFrame(() => {
+        if (!station.current?.closest(".active")) return;
+        const inspector =
+          station.current.querySelector<HTMLElement>(".inspector");
+        inspector?.focus({ preventScroll: true });
+        inspector?.scrollTo(0, 0);
+      });
+    },
+  };
+  const stations = (
+    <div className="tabs">
+      {hosts.map((h) => (
+        <button key={h} aria-pressed={host === h} onClick={() => switchHost(h)}>
+          <Icon app="Máquinas" />
+          {h}
+        </button>
+      ))}
+    </div>
+  );
   return (
-    <article ref={station} className="station" onKeyDown={keys}>
-      <div className="toolbar">
-        <div className="tabs">
-          {hosts.map((h) => (
+    <article
+      ref={station}
+      className={"station " + (terminal ? "shell" : files ? "finder" : "")}
+      onKeyDown={keys}
+    >
+      <div
+        className="toolbar"
+        inert={editing}
+        title={editing ? "Salve ou cancele a edição para navegar" : undefined}
+      >
+        {files && s.online ? (
+          <div className="location">
             <button
-              key={h}
-              aria-pressed={host === h}
-              onClick={() => switchHost(h)}
+              title={
+                s.back.length ? "Pasta anterior" : "Nenhuma pasta anterior"
+              }
+              aria-label="Voltar"
+              disabled={!s.back.length}
+              onClick={() => step(false)}
             >
-              {h}
+              ‹
             </button>
-          ))}
-        </div>
+            <button
+              title={
+                s.forward.length ? "Próxima pasta" : "Nenhuma pasta seguinte"
+              }
+              aria-label="Avançar pasta"
+              disabled={!s.forward.length}
+              onClick={() => step(true)}
+            >
+              ›
+            </button>
+            <Icon app="Arquivos" />
+            <span>{host} / </span>
+            {s.folder}
+          </div>
+        ) : (
+          stations
+        )}
         {terminal ? (
           <div className="row">
             <button
-              className="subtle"
               disabled={!props.history.length}
+              title={
+                props.history.length
+                  ? "Limpar comandos desta estação"
+                  : "Nenhum comando nesta estação"
+              }
               onClick={props.clearHistory}
             >
               Limpar histórico
             </button>
-            <button aria-expanded={help} onClick={() => toggle(!help)}>
+            <button
+              aria-expanded={help}
+              title="Ajuda (F9)"
+              onClick={() => toggle(!help)}
+            >
               {help ? "Ocultar ajuda" : "Ajuda"}
             </button>
           </div>
         ) : (
           s.online && (
-            <label className="search">
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 20 20"
-                stroke="currentColor"
-                fill="none"
-                strokeWidth="1.7"
+            <>
+              {!files && (
+                <select
+                  aria-label={logs ? "Filtrar por PID" : "Estado"}
+                  value={limit}
+                  onChange={(e) => filter(e.target.value)}
+                >
+                  {logs ? (
+                    <>
+                      <option value="">Todos os PIDs</option>
+                      {s.processes.map((p) => (
+                        <option key={p.pid} value={p.pid}>
+                          PID {p.pid} · {p.name}
+                        </option>
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <option value="">Todos os estados</option>
+                      <option value="ativo">Ativos</option>
+                      <option value="aguardando">Aguardando</option>
+                      <option value="pausado">Pausados</option>
+                      <option value="encerrado">Encerrados</option>
+                    </>
+                  )}
+                </select>
+              )}
+              {logs && (
+                <button className="order" onClick={() => newest(!latest)}>
+                  {latest ? "↓ Recentes" : "↑ Antigos"}
+                </button>
+              )}
+              <label className="search">
+                <Icon app="busca" />
+                <input
+                  ref={input}
+                  type="search"
+                  aria-label={hints[app]}
+                  placeholder={hints[app]}
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {!query && <kbd>Ctrl F</kbd>}
+              </label>
+              <button
+                className="toggle"
+                aria-label="Inspetor"
+                title="Inspetor (F9)"
+                aria-pressed={visible}
+                onClick={() => show(!visible)}
               >
-                <circle cx="8" cy="8" r="5.6" />
-                <path d="m12 12 5 5" />
-              </svg>
-              <input
-                ref={input}
-                type="search"
-                aria-label={hints[app]}
-                placeholder={hints[app]}
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              {!query && <kbd>Ctrl F</kbd>}
-            </label>
+                <Icon app="painel" />
+              </button>
+            </>
           )
         )}
       </div>
@@ -200,12 +348,48 @@ function Station(props: ToolProps) {
             Ligar
           </button>
         </div>
-      ) : app === "Arquivos" ? (
-        <Files {...props} {...filter} />
-      ) : app === "Processos" ? (
-        <Processes {...props} {...filter} />
+      ) : files ? (
+        <div className="browser">
+          <div
+            className="places"
+            inert={editing}
+            title={
+              editing ? "Salve ou cancele a edição para navegar" : undefined
+            }
+          >
+            <h4>Estações</h4>
+            {stations}
+            <h4>Disco local</h4>
+            <div className="folders">
+              {folders.map((f) => (
+                <button
+                  key={f}
+                  aria-pressed={s.folder === f}
+                  onClick={() => navigate(f)}
+                >
+                  <Icon app="Arquivos" />
+                  {f}
+                </button>
+              ))}
+            </div>
+            <h4>Investigação</h4>
+            {(["Mensagens", "Mural"] as const).map((a) => (
+              <button key={a} onClick={() => open(a)}>
+                <Icon app={a} />
+                {a}
+              </button>
+            ))}
+          </div>
+          {s.folder === "Fontes" ? (
+            <Files {...view} />
+          ) : (
+            <Work key={s.folder} {...view} />
+          )}
+        </div>
+      ) : logs ? (
+        <Logs {...view} />
       ) : (
-        <Logs {...props} {...filter} />
+        <Processes {...view} />
       )}
       <footer>
         <time>
@@ -213,7 +397,10 @@ function Station(props: ToolProps) {
           {s.online ? clock(s.time) : "Desligada"}
         </time>
         {job?.due ? (
-          <span role="status">Extração em curso · {job.due - s.time} s</span>
+          <span role="status">
+            {job.name === "extrator" ? "Extração" : "Catálogo"} em curso ·{" "}
+            {job.due - s.time} s
+          </span>
         ) : terminal ? (
           <span>↑ ↓ &nbsp; Histórico</span>
         ) : (
@@ -228,219 +415,77 @@ function Station(props: ToolProps) {
     </article>
   );
 }
-type Filtered = ToolProps & { query: string; clear: () => void };
-function Files({
-  game,
-  host,
-  file,
-  followJob,
-  select,
-  choose,
-  open,
-  query,
-  clear,
-  run,
-  showLogs,
-}: Filtered) {
-  const s = game.machines[host].state;
-  const files = s.disk.filter((f) => normalized(f.name).includes(query));
-  const doc = files.find((f) => f.name === file) ?? files[0];
-  const event = s.log.find((e) => e.file === doc);
-  const needsContract = doc?.access === "contrato" && !game.accepted;
-  const task = s.processes.find((p) => p.due);
-  const proof = s.disk.find((f) => f.proof);
-  const pinned =
-    doc?.proof && game.board.some((e) => e.file?.proof === doc.proof);
-  if (!doc) return <Empty clear={clear} />;
-  return (
-    <div className="split archive">
-      <div className="listing" onKeyDown={navigate}>
-        <div className="caption">
-          <Icon app="Arquivos" />
-          Disco de {host}
-        </div>
-        {files.map((f) => (
-          <button
-            key={f.name}
-            aria-pressed={doc === f}
-            onClick={() => choose(f.name)}
-          >
-            <svg
-              aria-hidden="true"
-              width="26"
-              height="32"
-              viewBox="0 0 26 32"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-              stroke="#28304b"
-            >
-              <path
-                fill={
-                  f.proof
-                    ? "#ffcf79"
-                    : f.access === "sistema"
-                      ? "#adb5d3"
-                      : "#c0dbff"
-                }
-                d="M3 2H16L23 9V30H3Z"
-              />
-              <path fill="#fff8e7" d="M16 2V9H23" />
-              {f.access === "sistema" ? (
-                <path
-                  d="M9 17H17V23H9ZM11 17V15a2 2 0 0 1 4 0V17"
-                  fill="none"
-                />
-              ) : (
-                <path d="M7 14H19M7 18H19M7 22H14" />
-              )}
-            </svg>
-            <span>
-              {f.name}
-              <small>
-                {f.proof
-                  ? "Prova · " + f.proof
-                  : {
-                      livre: "Acesso livre",
-                      contrato: "Sob contrato",
-                      sistema: "Só o sistema",
-                    }[f.access]}
-              </small>
-            </span>
-          </button>
-        ))}
-        <small className="total">
-          {count(files.length, "arquivo")} {query && "de " + s.disk.length}
-        </small>
-      </div>
-      <div className="preview">
-        <div className="paper">
-          <div className="byline">
-            <b>{doc.name}</b>
-            <small>{doc.proof || "Leitura"}</small>
-          </div>
-          <p>{game.execute(host, "ler " + doc.name)}</p>
-          {event ? (
-            <small>
-              Extração às {clock(event.time)} · PID {event.pid}
-            </small>
-          ) : doc.access === "sistema" ? (
-            <small>Abra indice.txt para recuperar uma cópia legível.</small>
-          ) : null}
-        </div>
-        <div className="row">
-          {event && (
-            <button onClick={() => showLogs(event.pid)}>Ver registros</button>
-          )}
-          {needsContract ? (
-            <button className="primary" onClick={() => open("Contrato")}>
-              Abrir contrato
-            </button>
-          ) : doc.proof ? (
-            <button
-              className="primary"
-              onClick={() => (pinned ? open("Mural") : run("fixar"))}
-            >
-              {pinned ? "Ver no mural" : "Fixar no mural"}
-            </button>
-          ) : (
-            host === "Chuva" &&
-            (proof ? (
-              <button onClick={() => select(proof.name)}>Abrir cópia</button>
-            ) : task ? (
-              <button onClick={followJob}>Acompanhar extração</button>
-            ) : game.accepted ? (
-              <button className="primary" onClick={() => run("recuperar")}>
-                Recuperar cópia
-              </button>
-            ) : (
-              <button onClick={() => open("Contrato")}>Abrir contrato</button>
-            ))
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
-function Processes({ game, host, query, clear, showLogs }: Filtered) {
-  const s = game.machines[host].state;
-  const [status, setStatus] = useState("");
-  const [pid, select] = useState<number>();
-  const rows = s.processes.filter(
-    (p) =>
-      (!status || p.status === status) &&
-      normalized(p.name + " " + p.pid).includes(query),
-  );
-  const current =
-    rows.find((p) => p.pid === pid) ??
-    rows.find((p) => p.due) ??
-    rows
-      .slice()
-      .reverse()
-      .find((p) => p.name === "extrator") ??
-    rows[0];
-  const last = s.log.filter((e) => e.pid === current?.pid).at(-1);
+type View = ToolProps & {
+  setEditing: (active: boolean) => void;
+  query: string;
+  clear: () => void;
+  limit: string;
+  latest: boolean;
+  visible: boolean;
+  reveal: () => void;
+};
+
+function Split({
+  visible,
+  children,
+  inspector,
+}: {
+  visible: boolean;
+  children: React.ReactNode;
+  inspector: React.ReactNode;
+}) {
+  const node = useRef<HTMLDivElement>(null);
+  const [percent, resize] = useState(44);
+  const clamp = (v: number) => Math.max(31, Math.min(57, Math.round(v)));
   return (
-    <div className="monitor">
-      <div className="controls">
-        <strong>{count(rows.length, "processo")}</strong>
-        <select
-          aria-label="Estado"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">Todos os estados</option>
-          <option value="ativo">Ativos</option>
-          <option value="aguardando">Aguardando</option>
-          <option value="encerrado">Encerrados</option>
-        </select>
-      </div>
-      {!current ? (
-        <Empty
-          clear={() => {
-            setStatus("");
-            clear();
-          }}
-        />
-      ) : (
+    <div
+      ref={node}
+      className="split"
+      style={{ "--pane": percent + "%" } as React.CSSProperties}
+    >
+      {children}
+      {visible && (
         <>
-          <div className="listing" onKeyDown={navigate}>
-            <div className="columns caption">
-              <span>PID</span>
-              <span>Processo</span>
-              <span>Estado</span>
-              <span>Prazo</span>
-            </div>
-            {rows.map((p) => (
-              <button
-                className="columns"
-                key={p.pid}
-                aria-pressed={current === p}
-                onClick={() => select(p.pid)}
-              >
-                <code>{p.pid}</code>
-                <b>{p.name}</b>
-                <span className={"state " + p.status}>{p.status}</span>
-                <time>{p.due ? clock(p.due) : "—"}</time>
-              </button>
-            ))}
-          </div>
-          <div className="inspector">
-            <div>
-              <strong>
-                PID {current.pid} · {current.name}
-              </strong>
-              <p>
-                {last
-                  ? last.text + " às " + clock(last.time)
-                  : "Nenhum evento deste processo."}
-              </p>
-            </div>
-            {last && (
-              <button onClick={() => showLogs(current.pid)}>
-                Ver registros
-              </button>
-            )}
+          <div
+            role="separator"
+            aria-label="Largura do inspetor"
+            aria-orientation="vertical"
+            aria-valuemin={31}
+            aria-valuemax={57}
+            aria-valuenow={percent}
+            tabIndex={0}
+            className="divider"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const b = node.current!.getBoundingClientRect();
+              resize(clamp((100 * (b.right - e.clientX)) / b.width));
+            }}
+            onDoubleClick={() => resize(44)}
+            onKeyDown={(e) => {
+              if (
+                !e.altKey &&
+                ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
+              ) {
+                e.preventDefault();
+                resize(
+                  clamp(
+                    e.key === "Home"
+                      ? 31
+                      : e.key === "End"
+                        ? 57
+                        : percent + (e.key === "ArrowLeft" ? 3 : -3),
+                  ),
+                );
+              }
+            }}
+          />
+          <div className="inspector" tabIndex={-1}>
+            {inspector}
           </div>
         </>
       )}
@@ -448,115 +493,923 @@ function Processes({ game, host, query, clear, showLogs }: Filtered) {
   );
 }
 
-function Logs({ game, host, query, clear, open, select, logTarget }: Filtered) {
-  const s = game.machines[host].state;
-  const [pid, filter] = useState("");
-  const [latest, reverse] = useState(true);
-  const [index, inspect] = useState<number>();
-  useLayoutEffect(() => {
-    filter(logTarget ? String(logTarget.pid) : "");
-    inspect(undefined);
-    reverse(true);
-  }, [logTarget, s]);
-  const rows = s.log
-    .map((event, i) => ({ event, i }))
-    .filter(
-      ({ event }) =>
-        (!pid || pid === String(event.pid)) &&
-        normalized(line(event)).includes(query),
-    );
-  if (latest) rows.reverse();
-  const chosen = rows.find((row) => row.i === index) ?? rows[0];
-  const item = chosen?.event;
-  const source = s.processes.find((p) => p.pid === item?.pid);
-  return (
-    <div className="journal">
-      <div className="controls">
-        <strong>{count(rows.length, "evento")}</strong>
-        <select
-          aria-label="Filtrar por PID"
-          value={pid}
-          onChange={(e) => {
-            filter(e.target.value);
-            inspect(undefined);
-          }}
-        >
-          <option value="">Todos os PIDs</option>
-          {s.processes.map((p) => (
-            <option key={p.pid} value={p.pid}>
-              PID {p.pid} · {p.name}
-            </option>
+function useSort() {
+  const [sort, set] = useState({ key: 0, dir: 1 });
+  function header(labels: string[]) {
+    return (
+      <thead>
+        <tr>
+          {labels.map((label, key) => (
+            <th
+              key={label}
+              aria-sort={
+                key !== sort.key
+                  ? "none"
+                  : sort.dir === 1
+                    ? "ascending"
+                    : "descending"
+              }
+            >
+              <button
+                onClick={() =>
+                  set({ key, dir: key === sort.key ? -sort.dir : 1 })
+                }
+              >
+                {label}
+                {key === sort.key && (
+                  <span aria-hidden="true">{sort.dir === 1 ? "⌃" : "⌄"}</span>
+                )}
+              </button>
+            </th>
           ))}
-        </select>
-        <button className="subtle" onClick={() => reverse(!latest)}>
-          {latest ? "↓ Recentes" : "↑ Antigos"}
-        </button>
-      </div>
-      {!item ? (
-        <Empty
-          clear={() => {
-            filter("");
-            clear();
+        </tr>
+      </thead>
+    );
+  }
+  function ordered<T>(list: T[], values: (x: T) => (string | number)[]) {
+    return list.sort(
+      (a, b) =>
+        sort.dir *
+        String(values(a)[sort.key]).localeCompare(
+          String(values(b)[sort.key]),
+          "pt-BR",
+          { numeric: true },
+        ),
+    );
+  }
+  return { header, ordered };
+}
+
+const labels = {
+  criar: "Novo arquivo",
+  editar: "Editar",
+  renomear: "Renomear",
+  mover: "Mover",
+  copiar: "Duplicar",
+  colar: "Colar como",
+};
+type Edit = Change["op"] | "colar";
+function Work({
+  update,
+  open,
+  setEditing,
+  game,
+  host,
+  query,
+  clear,
+  select,
+  choose,
+  file,
+  visible,
+  reveal,
+  showLogs,
+  run,
+  followJob,
+}: View) {
+  const m = game.machines[host],
+    s = m.state;
+  const { ordered, header } = useSort();
+  const rows = ordered(
+    m.working.filter((f) => normalized(f.name + " " + f.body).includes(query)),
+    (f) => [f.name, f.body.length],
+  );
+  const doc = rows.find((f) => f.name === file) ?? rows[0];
+  const [edit, mode] = useState<{ op: Edit; id?: number; body?: string }>();
+  useLayoutEffect(() => {
+    setEditing(!!edit);
+    return () => setEditing(false);
+  }, [edit, setEditing]);
+  const [error, fail] = useState("");
+  const [status, notify] = useState("");
+
+  const area = useRef<HTMLDivElement>(null);
+
+  const field = useRef<HTMLFormElement>(null);
+  const source = m.working.find((f) => f.id === edit?.id);
+
+  const inventory = s.processes.find((p) => isJob(p) && p.name === "catálogo");
+  useLayoutEffect(() => {
+    if (edit)
+      field.current
+        ?.querySelector("input,textarea,select")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [edit]);
+  useLayoutEffect(() => {
+    if (!status) return;
+    const t = setTimeout(() => notify(""), 2600);
+    return () => clearTimeout(t);
+  }, [status]);
+  function restoreFocus() {
+    requestAnimationFrame(() => {
+      if (!area.current?.closest(".active")) return;
+      const target =
+        area.current.querySelector<HTMLElement>("tr[aria-selected=true]") ??
+        area.current.querySelector<HTMLElement>(".commands button:enabled");
+      target?.focus();
+    });
+  }
+  function start(op: Edit, target = doc) {
+    notify("");
+    fail("");
+    if (op !== "criar" && op !== "colar" && !target) return;
+    mode({
+      op,
+      id: op === "criar" || op === "colar" ? undefined : target.id,
+      body: op === "editar" ? target.body : undefined,
+    });
+  }
+  function cancel() {
+    mode(undefined);
+
+    fail("");
+    restoreFocus();
+  }
+  function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!edit) return;
+    if (edit.id && !source) {
+      fail("O arquivo mudou de pasta. Cancele para atualizar.");
+      return;
+    }
+    if (edit.op === "editar" && source?.body !== edit.body) {
+      fail("Arquivo alterado no Terminal. Copie seu texto antes de cancelar.");
+      return;
+    }
+    const form = new FormData(e.currentTarget);
+    const name = String(form.get("dest") ?? "").trim();
+    const result =
+      edit.op === "colar"
+        ? m.paste(name)
+        : m.change({
+            op: edit.op,
+            name: source?.name ?? name,
+            target: name,
+            body: String(form.get("body") ?? ""),
+          });
+    if (!result.file) {
+      fail(result.error);
+      return;
+    }
+    mode(undefined);
+    notify("Salvo em " + result.file.folder + " / " + result.file.name);
+    select(result.file.name, result.file.folder);
+    restoreFocus();
+  }
+  function copy(f: WorkFile) {
+    if (m.copy(f.id)) {
+      notify("Copiado · " + f.name);
+      update();
+    }
+  }
+  function paste() {
+    const result = m.paste();
+    if (result.file) {
+      select(result.file.name, result.file.folder);
+      notify("Colado · " + result.file.name);
+      restoreFocus();
+    } else if (m.clipboard) {
+      start("colar");
+      fail(result.error);
+    } else notify(result.error);
+  }
+  function actions(f: WorkFile) {
+    const i = s.log.map((e) => e.workId).lastIndexOf(f.id);
+    const event = s.log[i];
+    return [
+      { label: "Editar", key: "Enter", run: () => start("editar", f) },
+      { label: "Renomear", key: "F2", run: () => start("renomear", f) },
+      { label: "Copiar", key: "Ctrl C", group: true, run: () => copy(f) },
+      { label: "Duplicar", key: "Ctrl D", run: () => start("copiar", f) },
+      { label: "Mover", run: () => start("mover", f) },
+      { label: "Exibir detalhes", group: true, run: reveal },
+      ...(event
+        ? [{ label: "Ver registros", run: () => showLogs(event.pid, i) }]
+        : []),
+      ...(game.accepted
+        ? [
+            {
+              label: "Fixar nota no mural",
+              run: () => {
+                game.pinNote(host, f);
+                update();
+                open("Mural");
+              },
+            },
+          ]
+        : []),
+    ];
+  }
+  const editor = edit ? (
+    <form ref={field} className="editor" onSubmit={save}>
+      <h3>
+        {labels[edit.op]} {source?.name}
+      </h3>
+      {edit.op === "mover" ? (
+        <>
+          <input
+            type="hidden"
+            name="dest"
+            value={s.folder === "Trabalho" ? "Arquivo" : "Trabalho"}
+          />
+          <span>
+            {s.folder} → {s.folder === "Trabalho" ? "Arquivo" : "Trabalho"}
+          </span>
+        </>
+      ) : (
+        edit.op !== "editar" && (
+          <label>
+            Nome
+            <input
+              name="dest"
+              required
+              maxLength={48}
+              autoFocus
+              defaultValue={
+                edit.op === "colar"
+                  ? m.clipboard?.name
+                  : edit.op === "copiar"
+                    ? ("copia-" + source?.name).slice(0, 48)
+                    : (source?.name ?? "")
+              }
+              onFocus={(e) => e.target.select()}
+              placeholder="nota.txt"
+            />
+          </label>
+        )
+      )}
+      {["criar", "editar"].includes(edit.op) && (
+        <textarea
+          name="body"
+          aria-label="Conteúdo"
+          autoFocus={edit.op === "editar"}
+          maxLength={4000}
+          defaultValue={source?.body}
+          placeholder="Escreva uma nota do caso"
+          onKeyDown={(e) => {
+            if (e.ctrlKey && e.key === "Enter")
+              e.currentTarget.form?.requestSubmit();
           }}
         />
+      )}
+      {error && <span role="alert">{error}</span>}
+      <div className="row">
+        <button type="button" onClick={cancel}>
+          Cancelar
+        </button>
+        <button className="primary" autoFocus={edit.op === "mover"}>
+          {edit.op === "mover"
+            ? "Mover"
+            : edit.op === "colar"
+              ? "Colar"
+              : "Salvar"}
+        </button>
+      </div>
+    </form>
+  ) : null;
+  return (
+    <div
+      ref={area}
+      className="work"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && edit) {
+          e.stopPropagation();
+          cancel();
+          return;
+        }
+        if (edit) return;
+        if (
+          (e.ctrlKey || e.metaKey) &&
+          doc &&
+          ["c", "d"].includes(e.key) &&
+          !window.getSelection()?.toString()
+        ) {
+          e.preventDefault();
+          if (e.key === "c") copy(doc);
+          else start("copiar");
+        }
+        if (e.key === "F2" && doc) {
+          e.preventDefault();
+          start("renomear");
+        }
+      }}
+    >
+      <div className="commands">
+        <button
+          onClick={() => start("criar")}
+          disabled={!!edit}
+          title={edit ? "Salve ou cancele a edição" : "Novo arquivo (Ctrl+N)"}
+        >
+          ＋ Novo arquivo
+        </button>
+        <button
+          onClick={() => {
+            if (!inventory) notify(run("catalogar"));
+            else followJob(inventory.pid);
+          }}
+          disabled={!!edit || !s.work.length}
+          title={
+            edit
+              ? "Salve ou cancele a edição"
+              : !s.work.length
+                ? "Crie um arquivo primeiro"
+                : "Gera um índice de Trabalho e Arquivo"
+          }
+        >
+          {inventory ? "Ver tarefa" : "Catalogar"}
+        </button>
+        <button
+          className="paste"
+          disabled={!!edit || !m.clipboard}
+          title={
+            edit
+              ? "Termine a edição"
+              : m.clipboard
+                ? "Colar " + m.clipboard.name + " (Ctrl+V)"
+                : "Copie um arquivo nesta estação"
+          }
+          onClick={paste}
+        >
+          Colar
+        </button>
+        <small role="status" title={status}>
+          {status || count(rows.length, "arquivo")}
+        </small>
+      </div>
+      {!doc ? (
+        (editor ??
+        (query ? (
+          <Empty clear={clear} />
+        ) : (
+          <div className="empty">
+            <Icon app="Arquivos" />
+            <b>Pasta vazia</b>
+            <span>Crie uma nota ou mova um arquivo para cá.</span>
+          </div>
+        )))
       ) : (
-        <div className="split">
-          <div className="listing" onKeyDown={navigate}>
-            {rows.map(({ event: e, i }) => (
-              <button
-                key={i}
-                aria-pressed={chosen.i === i}
-                onClick={() => inspect(i)}
-              >
-                <time>{clock(e.time)}</time>
-                <small>PID {e.pid}</small>
-                <b>{e.text}</b>
-              </button>
-            ))}
-          </div>
-          <div className="detail">
-            <small>
-              {clock(item.time)} &nbsp; / &nbsp; PID {item.pid} · {source?.name}
-            </small>
-            <h2>{item.text}</h2>
-            {item.file ? (
+        <Split
+          visible={!!edit || visible}
+          inspector={
+            editor ?? (
               <>
-                <p>{item.file.body}</p>
-                <button
-                  onClick={() => {
-                    select(item.file!.name);
-                    open("Arquivos");
-                  }}
-                >
-                  <Icon app="Arquivos" />
-                  Abrir {item.file.name}
-                </button>
+                <h3>
+                  <Icon app="Contrato" />
+                  {doc.name}
+                </h3>
+                <small>
+                  {doc.body.length} caracteres · {s.folder}
+                </small>
+                <pre className="note">{doc.body || "Arquivo vazio"}</pre>
               </>
-            ) : (
-              <p>Evento sem arquivo associado.</p>
-            )}
+            )
+          }
+        >
+          <div className="records" inert={!!edit}>
+            <table aria-label={"Arquivos de " + s.folder}>
+              {header(["Nome", "Caracteres"])}
+              <tbody>
+                {rows.map((f) => (
+                  <RecordRow
+                    key={f.id}
+                    active={doc === f}
+                    select={() => choose(f.name)}
+                    reveal={() => start("editar", f)}
+                    label={f.name}
+                    actions={actions(f)}
+                  >
+                    <td>
+                      <span className="doc">
+                        <Icon app="Contrato" />
+                        {f.name}
+                      </span>
+                    </td>
+                    <td className="size">{f.body.length}</td>
+                  </RecordRow>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+        </Split>
       )}
     </div>
   );
 }
 
-const commands = [
-  ["listar", "Arquivos e permissões"],
-  ["ler", "Abrir pelo nome"],
-  ["processos", "Consultar estados"],
-  ["logs", "Consultar eventos"],
-  ["recuperar", "Extrair em Chuva"],
-  ["avancar", "Avançar um segundo"],
-  ["fixar", "Enviar ao mural"],
-  ["salvar", "Salvar snapshot"],
-  ["restaurar", "Repor snapshot"],
-  ["desligar", "Desligar estação"],
-  ["ligar", "Ligar estação"],
-  ["reiniciar", "Reiniciar estação"],
-  ["ajuda", "Listar comandos"],
-];
+function Files({
+  update,
+  game,
+  host,
+  query,
+  file,
+  select,
+  choose,
+  open,
+  clear,
+  run,
+  visible,
+  reveal,
+  showLogs,
+  followJob,
+}: View) {
+  const s = game.machines[host].state;
+  const { ordered, header } = useSort();
+  const rights = { livre: "Livre", sistema: "Sistema", contrato: "Contrato" };
+  const rows = ordered(
+    s.disk.filter(
+      (f) =>
+        normalized(f.name).includes(query) ||
+        ((f.access === "livre" || (f.access === "contrato" && game.accepted)) &&
+          normalized(f.body).includes(query)),
+    ),
+    (f) => [f.name, rights[f.access]],
+  );
+  const doc = rows.find((f) => f.name === file) ?? rows[0];
+  if (!doc) return <Empty clear={clear} />;
+  const event = s.log.find((e) => e.file === doc);
+  const proof = s.disk.find((f) => f.proof);
+  const pinned =
+    doc.proof && game.board.some((e) => e.file?.proof === doc.proof);
+  const job = s.processes.find((p) => p.name === "extrator" && isJob(p));
+  const action = () => {
+    if (!game.accepted && (host === "Chuva" || doc.access === "contrato"))
+      return <button onClick={() => open("Contrato")}>Abrir contrato</button>;
+    if (doc.proof)
+      return (
+        <button
+          className="primary"
+          onClick={() => (pinned ? open("Mural") : run("fixar"))}
+        >
+          {pinned ? "Ver no mural" : "Fixar no mural"}
+        </button>
+      );
+    if (host === "Redação") {
+      const name = doc.name;
+      if (name !== "revisao.txt" && name !== "plantao.txt") return null;
+      return game.findings.includes(name) ? (
+        <button onClick={() => open("Mural")}>Ver no mural</button>
+      ) : (
+        <button
+          onClick={() => {
+            game.findings.push(name);
+            update();
+          }}
+        >
+          Fixar referência
+        </button>
+      );
+    }
+    if (proof)
+      return <button onClick={() => select(proof.name)}>Abrir cópia</button>;
+    return job ? (
+      <button onClick={() => followJob(job.pid)}>Acompanhar extração</button>
+    ) : (
+      <button className="primary" onClick={() => run("recuperar")}>
+        Recuperar cópia
+      </button>
+    );
+  };
+  return (
+    <Split
+      visible={visible}
+      inspector={
+        <>
+          <h3>
+            <Icon app={doc.proof ? "anexo" : "Contrato"} />
+            {doc.name}
+          </h3>
+          <dl>
+            <dt>Acesso</dt>
+            <dd>{rights[doc.access]} · Somente leitura</dd>
+            {doc.proof && (
+              <>
+                <dt>Prova</dt>
+                <dd>{doc.proof}</dd>
+              </>
+            )}
+          </dl>
+          <h4>Prévia</h4>
+          <p className="document">{game.execute(host, "ler " + doc.name)}</p>
+          {event ? (
+            <small>
+              Extração às {clock(event.time)} · PID {event.pid}
+            </small>
+          ) : doc.access === "sistema" ? (
+            <small>Abra indice.txt para recuperar uma cópia legível.</small>
+          ) : null}
+          <div className="row">
+            {event && (
+              <button onClick={() => showLogs(event.pid)}>Ver registros</button>
+            )}
+            {action()}
+          </div>
+        </>
+      }
+    >
+      <div className="records">
+        <table aria-label="Disco local">
+          {header(["Nome", "Acesso"])}
+          <tbody>
+            {rows.map((f) => (
+              <RecordRow
+                key={f.name}
+                label={f.name}
+                actions={[
+                  { label: "Exibir detalhes", run: reveal },
+                  ...(f.proof
+                    ? [
+                        {
+                          label: "Ver registros",
+                          run: () =>
+                            showLogs(s.log.find((e) => e.file === f)!.pid),
+                        },
+                      ]
+                    : []),
+                ]}
+                active={doc === f}
+                select={() => choose(f.name)}
+                reveal={reveal}
+              >
+                <td>
+                  <span className="doc">
+                    <Icon
+                      app={
+                        f.proof
+                          ? "anexo"
+                          : f.access === "sistema"
+                            ? "cadeado"
+                            : "Contrato"
+                      }
+                    />
+                    {f.name}
+                  </span>
+                </td>
+                <td>{rights[f.access]}</td>
+              </RecordRow>
+            ))}
+          </tbody>
+        </table>
+        <small className="total">
+          {count(rows.length, "arquivo")}
+          {query && " de " + s.disk.length}
+        </small>
+      </div>
+    </Split>
+  );
+}
+
+function Processes({
+  processPid,
+  run,
+  game,
+  host,
+  query,
+  limit,
+  clear,
+  showLogs,
+  visible,
+  reveal,
+}: View) {
+  const s = game.machines[host].state;
+  const [pid, select] = useState(processPid);
+  const { ordered, header } = useSort();
+  const matches = s.processes.filter(
+    (p) =>
+      (!limit || p.status === limit) &&
+      normalized(p.name + " " + p.pid).includes(query),
+  );
+  const current =
+    matches.find((p) => p.pid === pid) ??
+    [...matches].reverse().find(isJob) ??
+    [...matches].reverse().find((p) => p.duration) ??
+    matches[0];
+  if (!current) return <Empty clear={clear} />;
+  const events = s.log.filter((e) => e.pid === current.pid);
+  const rows = ordered(matches, (p) => [p.pid, p.name, p.status, p.due ?? 0]);
+  return (
+    <Split
+      visible={visible}
+      inspector={
+        <>
+          <h3>
+            <Icon app="Processos" />
+            PID {current.pid} · {current.name}
+          </h3>
+          <dl>
+            <dt>Estação</dt>
+            <dd>{host}</dd>
+            <dt>Estado</dt>
+            <dd>{current.status}</dd>
+            {current.due && (
+              <>
+                <dt>Prazo</dt>
+                <dd>{clock(current.due)}</dd>
+              </>
+            )}
+          </dl>
+          {isJob(current) && (
+            <div className="job">
+              <progress
+                max={current.duration}
+                value={
+                  current.duration! - (current.left ?? current.due! - s.time)
+                }
+              />
+              <small>
+                {current.left ? "Pausada" : "Em curso"} ·{" "}
+                {current.left ?? current.due! - s.time} s
+              </small>
+              <div className="row">
+                <button
+                  onClick={() =>
+                    run((current.left ? "retomar " : "pausar ") + current.pid)
+                  }
+                >
+                  {current.left ? "Retomar" : "Pausar"}
+                </button>
+              </div>
+            </div>
+          )}
+          {current.status === "ativo" && (
+            <small>Processo protegido da estação</small>
+          )}
+          <h4>Atividade</h4>
+          {!events.length ? (
+            <p>Nenhum evento deste processo.</p>
+          ) : (
+            <>
+              {events.map((e, i) => (
+                <div className="event" key={i}>
+                  <time>{clock(e.time)}</time>
+                  {e.text}
+                </div>
+              ))}
+              <div className="row">
+                <button onClick={() => showLogs(current.pid)}>
+                  Ver registros
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      }
+    >
+      <div className="records">
+        <table className="process" aria-label="Processos">
+          {header(["PID", "Processo", "Estado", "Prazo"])}
+          <tbody>
+            {rows.map((p) => (
+              <RecordRow
+                key={p.pid}
+                label={"PID " + p.pid}
+                actions={[
+                  { label: "Inspecionar processo", run: reveal },
+                  ...(isJob(p)
+                    ? [
+                        {
+                          label: p.left ? "Retomar" : "Pausar",
+                          group: true,
+                          run: () =>
+                            run((p.left ? "retomar " : "pausar ") + p.pid),
+                        },
+                        {
+                          label: "Cancelar tarefa",
+                          run: () => run("cancelar " + p.pid),
+                        },
+                      ]
+                    : []),
+                  ...(s.log.some((e) => e.pid === p.pid)
+                    ? [
+                        {
+                          label: "Ver registros",
+                          group: true,
+                          run: () => showLogs(p.pid),
+                        },
+                      ]
+                    : []),
+                ]}
+                active={p === current}
+                select={() => select(p.pid)}
+                reveal={reveal}
+              >
+                <td>{p.pid}</td>
+                <td>{p.name}</td>
+                <td>
+                  <span className={"state " + p.status}>{p.status}</span>
+                </td>
+                <td>{p.due ? clock(p.due) : "—"}</td>
+              </RecordRow>
+            ))}
+          </tbody>
+        </table>
+        <small className="total">{count(rows.length, "processo")}</small>
+      </div>
+    </Split>
+  );
+}
+
+function Logs({
+  followJob,
+  update,
+  game,
+  host,
+  query,
+  limit,
+  clear,
+  open,
+  select,
+  visible,
+  reveal,
+  latest,
+  logTarget,
+}: View) {
+  const s = game.machines[host].state;
+  const [index, inspect] = useState<number>();
+  const logList = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (logTarget?.index !== undefined)
+      logList.current
+        ?.querySelector("tr[aria-selected=true]")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [logTarget, index]);
+  const [exported, report] = useState("");
+  const [attachments, only] = useState(false);
+  useLayoutEffect(() => {
+    inspect(logTarget?.index);
+    report("");
+  }, [limit, logTarget, s]);
+  useLayoutEffect(() => report(""), [attachments, query]);
+  useLayoutEffect(() => {
+    only(false);
+  }, [logTarget, s]);
+  const rows = s.log
+    .map((event, i) => ({ event, i }))
+    .filter(
+      ({ event }) =>
+        (!attachments || event.file || event.workId) &&
+        (!limit || limit === String(event.pid)) &&
+        normalized(line(event)).includes(query),
+    );
+  if (latest) rows.reverse();
+  const chosen = rows.find((row) => row.i === index) ?? rows[0];
+  const controls = (
+    <div className="commands logActions">
+      <button aria-pressed={attachments} onClick={() => only(!attachments)}>
+        Com arquivo
+      </button>
+      <button
+        disabled={!rows.length}
+        title={
+          rows.length
+            ? "Salvar resultados em Trabalho"
+            : "Nenhum evento para exportar"
+        }
+        onClick={() => {
+          const output = game.machines[host].exportLog(rows.map((r) => r.i));
+          update();
+          if (output && chosen) inspect(chosen.i);
+          report(
+            output
+              ? "Salvo em Trabalho / " + output.name
+              : "Sem espaço ou mais de 4.000 caracteres. Reduza o filtro.",
+          );
+        }}
+      >
+        Exportar eventos ({rows.length})
+      </button>
+    </div>
+  );
+  if (!chosen)
+    return (
+      <div className="records">
+        {controls}
+        <Empty
+          clear={() => {
+            only(false);
+            clear();
+          }}
+        />
+      </div>
+    );
+  function destination(e: (typeof s.log)[number]) {
+    const f = s.work.find((f) => f.id === e.workId);
+    const name = e.file?.name ?? f?.name;
+    if (!name) return;
+    return {
+      label: "Abrir " + name,
+      run: () => {
+        select(name, f?.folder ?? "Fontes");
+        open("Arquivos");
+      },
+    };
+  }
+  const item = chosen.event;
+  const source = s.processes.find((p) => p.pid === item.pid);
+  const file = item.file;
+  const work = s.work.find((f) => f.id === item.workId);
+  return (
+    <Split
+      visible={visible}
+      inspector={
+        <>
+          <h3>
+            <Icon app="Logs" />
+            {item.text}
+          </h3>
+          <dl>
+            <dt>Hora</dt>
+            <dd>{clock(item.time)}</dd>
+            <dt>Origem</dt>
+            <dd>
+              <button className="inline" onClick={() => followJob(item.pid)}>
+                PID {item.pid} · {source?.name}
+              </button>
+            </dd>
+          </dl>
+          {file ? (
+            <>
+              <h4>Anexo</h4>
+              <p className="document">{file.body}</p>
+              <button
+                onClick={() => {
+                  select(file.name);
+                  open("Arquivos");
+                }}
+              >
+                <Icon app="Arquivos" />
+                Abrir {file.name}
+              </button>
+            </>
+          ) : work ? (
+            <>
+              <h4>Arquivo atual</h4>
+              <p>
+                {work.folder} / {work.name}
+              </p>
+              <button
+                onClick={() => {
+                  select(work.name, work.folder);
+                  open("Arquivos");
+                }}
+              >
+                Abrir {work.name}
+              </button>
+            </>
+          ) : (
+            <p>Evento sem arquivo associado.</p>
+          )}
+        </>
+      }
+    >
+      <div ref={logList} className="records logTable">
+        {controls}
+        {exported && (
+          <small role="status" className="exported">
+            {exported}
+          </small>
+        )}
+        <table className="events" aria-label="Eventos">
+          <thead>
+            <tr>
+              <th aria-sort={latest ? "descending" : "ascending"}>
+                Hora {latest ? "↓" : "↑"}
+              </th>
+              <th>PID</th>
+              <th>Evento</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ event: e, i }) => (
+              <RecordRow
+                key={i}
+                label={"evento " + (i + 1)}
+                actions={[
+                  ...(destination(e) ? [destination(e)!] : []),
+                  { label: "Inspecionar evento", run: reveal },
+                  {
+                    label: "Ver PID " + e.pid,
+                    group: true,
+                    run: () => followJob(e.pid),
+                  },
+                ]}
+                active={chosen.i === i}
+                select={() => inspect(i)}
+                reveal={destination(e)?.run ?? reveal}
+              >
+                <td>{clock(e.time)}</td>
+                <td>{e.pid}</td>
+                <td title={e.text}>
+                  {e.text}
+                  {(e.file || e.workId) && <Icon app="anexo" />}
+                </td>
+              </RecordRow>
+            ))}
+          </tbody>
+        </table>
+        <small className="total">{count(rows.length, "evento")}</small>
+      </div>
+    </Split>
+  );
+}
 function ConsoleView({
   host,
   history,
@@ -565,6 +1418,12 @@ function ConsoleView({
   hide,
   game,
 }: ToolProps & { help: boolean; hide: () => void }) {
+  const machine = game.machines[host];
+  const [recents, showRecents] = useState(false);
+  const [term, search] = useState("");
+  const hits = history
+    .filter((x) => normalized(x.cmd).includes(normalized(term)))
+    .reverse();
   const output = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cursor = useRef(history.length);
@@ -576,7 +1435,51 @@ function ConsoleView({
   useLayoutEffect(() => {
     output.current!.scrollTop = output.current!.scrollHeight;
   }, [history, help]);
+  const [suggestions, hint] = useState("");
   function recall(e: React.KeyboardEvent<HTMLInputElement>) {
+    const field = e.currentTarget;
+    if (e.ctrlKey && e.key === "r") {
+      e.preventDefault();
+      showRecents(true);
+      search("");
+      return;
+    }
+    if (e.key === "Escape") {
+      field.value = machine.commandLine = "";
+      hint("");
+      cursor.current = history.length;
+      return;
+    }
+    if (e.key === "Tab" && !e.shiftKey && field.value.trim()) {
+      const [verb, part, third] = field.value.split(/\s+/);
+      const pool =
+        part === undefined
+          ? commands.map(([v]) => v)
+          : verb === "pasta" || (verb === "mover" && third !== undefined)
+            ? folders
+            : ["ler", "editar", "copiar", "mover", "renomear"].includes(verb) &&
+                third === undefined &&
+                s.online
+              ? (s.folder === "Fontes"
+                  ? s.disk
+                  : game.machines[host].working
+                ).map((f) => f.name)
+              : [];
+      const prefix = field.value.split(/\s+/).at(-1)!;
+      const hits = pool.filter(
+        (v) => normalized(v).startsWith(normalized(prefix)) && v !== prefix,
+      );
+      if (hits.length) {
+        e.preventDefault();
+        if (hits.length === 1)
+          field.value =
+            field.value.slice(0, field.value.length - prefix.length) + hits[0];
+        machine.commandLine = field.value;
+        hint(hits.length > 1 ? hits.join("   ") : "");
+      }
+      return;
+    }
+    hint("");
     if (e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
     if (cursor.current === history.length)
@@ -585,7 +1488,8 @@ function ConsoleView({
       0,
       Math.min(history.length, cursor.current + (e.key === "ArrowUp" ? -1 : 1)),
     );
-    e.currentTarget.value = history[cursor.current]?.cmd ?? draft.current;
+    machine.commandLine = e.currentTarget.value =
+      history[cursor.current]?.cmd ?? draft.current;
   }
   return (
     <div className="terminal">
@@ -594,20 +1498,76 @@ function ConsoleView({
           e.preventDefault();
           const cmd = input.current!.value.trim();
           if (!cmd) return;
-          input.current!.value = "";
+          input.current!.value = machine.commandLine = "";
           input.current!.focus();
+          hint("");
           run(cmd, true);
         }}
       >
-        <div ref={output} role="log" tabIndex={0} className="scrollback">
+        {recents && (
+          <div
+            className="historySearch"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                showRecents(false);
+                input.current!.focus();
+              }
+              if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+                e.preventDefault();
+                if (hits.length)
+                  e.currentTarget.querySelector("button")?.click();
+              }
+            }}
+          >
+            <input
+              autoFocus
+              type="search"
+              aria-label="Pesquisar histórico"
+              placeholder="Pesquisar comandos desta estação"
+              value={term}
+              onChange={(e) => search(e.target.value)}
+            />
+            {hits.map((h, i) => (
+              <button
+                type="button"
+                key={i}
+                onClick={() => {
+                  machine.commandLine = input.current!.value = h.cmd;
+                  showRecents(false);
+                  input.current!.focus();
+                }}
+              >
+                {h.cmd}
+              </button>
+            ))}
+            {!hits.length && <small>Nenhum comando encontrado</small>}
+            <button
+              type="button"
+              onClick={() => {
+                showRecents(false);
+                input.current!.focus();
+              }}
+            >
+              Fechar pesquisa
+            </button>
+          </div>
+        )}
+        <div
+          ref={output}
+          role="log"
+          tabIndex={0}
+          className="scrollback"
+          onClick={() => {
+            if (!window.getSelection()?.toString()) input.current?.focus();
+          }}
+        >
           {!history.length && (
             <div className="intro">
               <Icon app="Terminal" />
               <b>Console de {host}</b>
-              <p>
-                Digite ajuda para listar os comandos ou abra a ajuda para
-                escolher um.
-              </p>
+              <p>Digite ajuda ou use F9 para inserir um comando.</p>
             </div>
           )}
           {history.map(({ cmd, time, result }, i) => (
@@ -620,17 +1580,33 @@ function ConsoleView({
             </div>
           ))}
         </div>
+        {suggestions && <output>{suggestions}</output>}
         <label>
-          <b>{host} ›</b>
+          <b>
+            {host} / {s.folder} ›
+          </b>
           <input
             ref={input}
             aria-label="Comando"
+            defaultValue={machine.commandLine}
+            onChange={(e) => (machine.commandLine = e.currentTarget.value)}
             placeholder={s.online ? "Digite um comando" : "Digite ligar"}
             maxLength={160}
             spellCheck={false}
             autoComplete="off"
             onKeyDown={recall}
           />
+          <button
+            type="button"
+            aria-label="Histórico"
+            title="Pesquisar histórico (Ctrl+R)"
+            onClick={() => {
+              search("");
+              showRecents(!recents);
+            }}
+          >
+            <Icon app="busca" />
+          </button>
           <button aria-label="Executar comando">↵</button>
         </label>
       </form>
@@ -641,9 +1617,14 @@ function ConsoleView({
             <button
               key={cmd}
               onClick={() => {
-                input.current!.value =
+                machine.commandLine = input.current!.value =
                   cmd === "ler"
-                    ? "ler " + (s.online ? (s.disk[0]?.name ?? "") : "")
+                    ? "ler " +
+                      (s.online
+                        ? ((s.folder === "Fontes"
+                            ? s.disk
+                            : game.machines[host].working)[0]?.name ?? "")
+                        : "")
                     : cmd;
                 cursor.current = history.length;
                 hide();
