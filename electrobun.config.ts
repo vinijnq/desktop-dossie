@@ -24,6 +24,7 @@ export default {
         "views/desktop/lora-latin-wght-normal.woff2",
       "src/view/index.html": "views/desktop/index.html",
       "src/view/style.css": "views/desktop/style.css",
+      "src/view/tools.css": "views/desktop/tools.css",
     },
   },
 } satisfies ElectrobunConfig;

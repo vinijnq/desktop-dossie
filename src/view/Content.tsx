@@ -1,52 +1,203 @@
-import React, { useLayoutEffect, useRef } from "react";
-import { clock, hosts, type Host, type Case } from "../kernel";
+import React, { useState } from "react";
+import {
+  clock,
+  hosts,
+  decisions,
+  type Case,
+  type Reader,
+  type Decision,
+} from "../kernel";
 import { Icon, Waves, type App } from "./icons";
-
-interface Props {
-  app: App;
-  game: Case;
-  host: Host;
-  switchHost: (h: Host) => void;
-  file: string;
-  select: (file: string) => void;
-  run: (cmd: string, terminal?: boolean) => void;
-  open: (name: App) => void;
-  history: string;
+import { Tools, type ToolProps } from "./Tools";
+interface Props extends ToolProps {
   notice: string;
-  verdict: string;
-  setVerdict: (v: string) => void;
+  saved: Case | null;
+  feedback: string;
+  checkpoint: () => void;
+  resume: () => void;
+  restart: () => void;
 }
-function Console({ host, history, run }: Props) {
-  const output = useRef<HTMLPreElement>(null);
-  useLayoutEffect(() => {
-    const el = output.current!;
-    el.scrollTop = el.scrollHeight;
-  }, [history, host]);
+const mail = [
+  {
+    who: "Lia",
+    time: "23h19",
+    text: "Revisei a planilha antes da última barca. Não publiquei nada. Deixei o histórico na Redação. Pergunta pra Nina se a página ficou no arquivo.",
+    file: "revisao.txt",
+    station: "Redação",
+    action: "Ver revisão",
+  },
+  {
+    who: "Nina",
+    time: "23h22",
+    text: "Achei a nota 07 na estação Chuva. Em Arquivos, recupere a cópia e avance o relógio duas vezes. Veja se o anexo já estava lá.",
+    file: "indice.txt",
+    station: "Chuva",
+    action: "Abrir Chuva",
+  },
+] as const;
+function Mailbox({ game, switchHost, select, open, update }: Props) {
+  const [query, search] = useState("");
+  const [view, filter] = useState("Todas");
+  const [person, edit] = useState<Reader>();
+  const messages = mail.filter(
+    ({ who, text }) =>
+      (view === "Todas" ||
+        (view === "Não lidas" ? !game.read[who] : game.drafts[who])) &&
+      [who, text, game.drafts[who]]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  );
   return (
-    <form
-      className="console"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const input = e.currentTarget.querySelector("input")!;
-        if (input.value.trim()) run(input.value.trim(), true);
-        input.value = "";
+    <article
+      className="mailbox"
+      onKeyDown={(e) => {
+        if (e.ctrlKey && e.key === "f") {
+          e.preventDefault();
+          e.currentTarget.querySelector("input")?.select();
+        }
+        if (e.key === "Escape") {
+          if (person) edit(undefined);
+          else search("");
+        }
       }}
     >
-      <pre ref={output}>
-        Console de {host} · Digite ajuda.
-        {"\n\n"}
-        {history.trimEnd()}
-      </pre>
-      <label>
-        ›{" "}
+      <div className="toolbar">
+        <div className="tabs">
+          {["Todas", "Não lidas", "Rascunhos"].map((v) => (
+            <button
+              key={v}
+              aria-pressed={v === view}
+              onClick={() => {
+                edit(undefined);
+                filter(v);
+              }}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
         <input
-          key={host}
-          autoComplete="off"
-          aria-label="Comando"
-          placeholder="Digite um comando"
+          type="search"
+          placeholder="Buscar mensagens"
+          aria-label="Buscar mensagens"
+          value={query}
+          onChange={(e) => search(e.target.value)}
         />
-      </label>
-    </form>
+      </div>
+      {!messages.length && (
+        <div className="empty">
+          <b>Nenhuma mensagem</b>
+          <button
+            onClick={() => {
+              filter("Todas");
+              search("");
+            }}
+          >
+            Mostrar todas
+          </button>
+        </div>
+      )}
+      {messages.map(({ who, text, station, time, file, action }) => (
+        <div className="message" key={who}>
+          <i className={game.read[who] ? "read" : "unread"} />
+          <div>
+            <b>{who}</b>
+            <time>{time}</time>
+            <button
+              className="mark"
+              aria-pressed={game.read[who]}
+              onClick={() => {
+                game.read[who] = !game.read[who];
+                update();
+              }}
+            >
+              {game.read[who] ? "Marcar como não lida" : "Marcar como lida"}
+            </button>
+            <p>{text}</p>
+            <div className="row">
+              <button
+                onClick={() => {
+                  game.read[who] = true;
+                  update();
+                  switchHost(station);
+                  select(file, "Fontes", station);
+                  open("Arquivos");
+                }}
+              >
+                <Icon app="Arquivos" />
+                {action}
+              </button>
+              <button
+                className="inline"
+                onClick={() => {
+                  search("");
+                  filter("Todas");
+                  edit(person === who ? undefined : who);
+                }}
+              >
+                {person === who
+                  ? "Fechar rascunho"
+                  : game.drafts[who]
+                    ? "Continuar rascunho"
+                    : "Rascunho"}
+              </button>
+            </div>
+            {person === who && (
+              <div className="draft">
+                <textarea
+                  aria-label={"Rascunho de " + who}
+                  placeholder="Anotação local sobre a mensagem"
+                  maxLength={2000}
+                  autoFocus
+                  value={game.drafts[who]}
+                  onChange={(e) => {
+                    game.drafts[who] = e.target.value;
+                    update();
+                  }}
+                />
+                <small>
+                  {game.drafts[who].length} / 2000 · Só nesta estação de
+                  investigação
+                </small>
+                {game.drafts[who] && (
+                  <button
+                    onClick={() => {
+                      game.drafts[who] = "";
+                      edit(undefined);
+                      update();
+                    }}
+                  >
+                    Descartar
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+      <footer>
+        <small>
+          {Object.values(game.read).filter(Boolean).length} de 2 lidas
+        </small>
+        <button onClick={() => open("Máquinas")}>Máquinas</button>
+      </footer>
+    </article>
+  );
+}
+function SaveOptions({ game, update }: Props) {
+  return (
+    <label className="saveOption">
+      <input
+        type="checkbox"
+        checked={game.includeStations}
+        onChange={(e) => {
+          game.includeStations = e.target.checked;
+          update();
+        }}
+      />
+      Incluir estações, notas e rascunhos locais
+    </label>
   );
 }
 
@@ -56,18 +207,29 @@ export function Content(props: Props) {
     game,
     host,
     switchHost,
-    file,
     select,
     run,
     open,
     notice,
-    verdict,
-    setVerdict,
+    saved,
+    feedback,
+    checkpoint,
+    resume,
+    restart,
+    update,
   } = props;
+  const [confirm, setConfirm] = useState(false);
+  const [restore, confirmRestore] = useState<string>();
+  const [brief, showBrief] = useState(false);
+  const [organize, arrange] = useState(false);
+  const decide = (choice: Decision) => {
+    game.decision = choice;
+    update();
+  };
   const m = game.machines[host],
     s = m.state;
   const job = s.processes.find((p) => p.due);
-  const selected = s.disk.find((f) => f.name === file);
+
   const proof = game.board[0];
   const link = (a: App, label: string = a) => (
     <button className="primary" onClick={() => open(a)}>
@@ -86,25 +248,100 @@ export function Content(props: Props) {
             </div>
           </div>
           <h1>O arquivo que sumiu</h1>
-          <p>
-            O orçamento interno das obras do cais apareceu numa página pública.
-            A Linha Clara diz que Lia publicou a planilha às{" "}
-            <strong>23h14</strong>.
-          </p>
-          <blockquote>
-            “A edição fecha à meia-noite. Temos base pra repetir essa acusação?
-            Preciso de uma cópia com horário.”
-          </blockquote>
+          {!game.accepted || brief ? (
+            <>
+              <p>
+                O orçamento interno das obras do cais apareceu numa página
+                pública. A Linha Clara diz que Lia publicou a planilha às{" "}
+                <strong>23h14</strong>.
+              </p>
+              <blockquote>
+                “A edição fecha à meia-noite. Temos base pra repetir essa
+                acusação? Preciso de uma cópia com horário.”
+              </blockquote>
+            </>
+          ) : (
+            <>
+              <strong className="phase">
+                {game.decision === "parcial"
+                  ? "Entregue"
+                  : game.decision
+                    ? "Revisão solicitada"
+                    : proof
+                      ? "Pronto para concluir"
+                      : "Em apuração"}
+              </strong>
+              <div className="milestones">
+                <button onClick={() => open("Mensagens")}>
+                  Mensagens
+                  <span>
+                    {Number(game.read.Lia) + Number(game.read.Nina)} de 2 lidas
+                  </span>
+                </button>
+                <button
+                  onClick={() => {
+                    if (proof) {
+                      open("Mural");
+                      return;
+                    }
+                    switchHost("Chuva");
+                    select("indice.txt", "Fontes", "Chuva");
+                    open("Arquivos");
+                  }}
+                >
+                  Página da Linha Clara
+                  <span>{proof ? "CH-07 fixada" : "Conferir em Chuva"}</span>
+                </button>
+                <button onClick={() => open("Mural")}>
+                  Conclusão
+                  <span>
+                    {game.decision === "parcial"
+                      ? "Ver entrega"
+                      : game.decision
+                        ? "Rever no mural"
+                        : proof
+                          ? "Responder"
+                          : "Aguarda prova"}
+                  </span>
+                </button>
+              </div>
+            </>
+          )}
+          {game.accepted && (
+            <>
+              <SaveOptions {...props} />
+            </>
+          )}
+          {(game.accepted || saved) && (
+            <small className="saveNote" role="status">
+              {feedback ||
+                (game.accepted
+                  ? game.includeStations
+                    ? "Inclui arquivos virtuais. Use apenas dados fictícios."
+                    : "Salva só o caso e as referências. As máquinas reiniciam."
+                  : saved?.includeStations
+                    ? "Partida com estações salvas"
+                    : "Progresso editorial disponível")}
+            </small>
+          )}
         </div>
         <footer>
           {game.accepted ? (
             <>
-              <span>Contrato aceito</span>
-              {link("Mensagens", "Ler mensagens")}
+              <button className="inline" onClick={() => showBrief(!brief)}>
+                {brief ? "Ver acompanhamento" : "Ler pedido original"}
+              </button>
+              <button className="primary" onClick={checkpoint}>
+                Salvar progresso
+              </button>
             </>
           ) : (
             <>
-              <span>À espera de resposta</span>
+              {saved ? (
+                <button onClick={resume}>Retomar progresso</button>
+              ) : (
+                <span>Disponível</span>
+              )}
               <button
                 className="primary"
                 onClick={() => {
@@ -120,59 +357,90 @@ export function Content(props: Props) {
       </article>
     );
   if (app === "Mensagens")
-    return (
+    return game.accepted ? (
+      <Mailbox {...props} />
+    ) : (
       <article>
-        {!game.accepted ? (
-          <>
-            <p>Aceite o contrato para abrir a caixa de entrada.</p>
-            {link("Contrato")}
-          </>
-        ) : (
-          <>
-            <div className="message">
-              <i>L</i>
-              <div>
-                <b>Lia</b>
-                <time>23h19</time>
-                <p>
-                  Revisei a planilha antes da última barca. Não publiquei nada.
-                  Deixei o histórico na Redação. Pergunta pra Nina se a página
-                  ficou no arquivo.
-                </p>
-              </div>
-            </div>
-            <div className="message">
-              <i>N</i>
-              <div>
-                <b>Nina</b>
-                <time>23h22</time>
-                <p>
-                  Achei a nota 07 na estação Chuva. Em Arquivos, recupere a
-                  cópia e avance o relógio duas vezes. Veja se o anexo já estava
-                  lá.
-                </p>
-              </div>
-            </div>
-            <footer>
-              <button onClick={() => open("Máquinas")}>Máquinas</button>
-              <button
-                className="primary"
-                onClick={() => {
-                  switchHost("Chuva");
-                  select("indice.txt");
-                  open("Arquivos");
-                }}
-              >
-                Abrir Chuva
-              </button>
-            </footer>
-          </>
-        )}
+        <p>Aceite o contrato para abrir a caixa de entrada.</p>
+        {link("Contrato")}
       </article>
     );
+  function organization<T>(items: T[], i: number, label: string) {
+    function swap(to: number) {
+      const source = items[i];
+      items[i] = items[to];
+      items[to] = source;
+      update();
+    }
+    return (
+      organize && (
+        <div className="row sequence">
+          {i > 0 && (
+            <button onClick={() => swap(i - 1)} aria-label={"Subir " + label}>
+              ↑
+            </button>
+          )}
+          {i < items.length - 1 && (
+            <button onClick={() => swap(i + 1)} aria-label={"Descer " + label}>
+              ↓
+            </button>
+          )}
+          <button
+            onClick={() => {
+              items.splice(i, 1);
+              update();
+            }}
+          >
+            Desafixar
+          </button>
+        </div>
+      )
+    );
+  }
   if (app === "Mural")
     return (
-      <article className="board">
+      <article
+        className="board"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setConfirm(false);
+            arrange(false);
+          }
+        }}
+      >
+        {(game.findings.length > 0 || game.notes.length > 0) && (
+          <div className="toolbar">
+            <b>Material de apoio</b>
+            <button aria-pressed={organize} onClick={() => arrange(!organize)}>
+              {organize ? "Concluir organização" : "Organizar"}
+            </button>
+          </div>
+        )}
+        {game.notes.map((n, i) => (
+          <div className="finding" key={i}>
+            <div>
+              <b>
+                Nota · {n.host} / {n.name}
+              </b>
+              <p>{n.body || "Nota vazia"}</p>
+            </div>
+            {organization(game.notes, i, n.name)}
+          </div>
+        ))}
+        {game.findings.map((name, i) => (
+          <div key={name} className="finding">
+            <div>
+              <b>Redação / {name}</b>
+              <p>
+                {
+                  game.machines.Redação.state.disk.find((f) => f.name === name)
+                    ?.body
+                }
+              </p>
+            </div>
+            {organization(game.findings, i, name)}
+          </div>
+        ))}
         {!proof ? (
           <>
             <h2>Nenhuma prova fixada</h2>
@@ -180,7 +448,25 @@ export function Content(props: Props) {
               Recupere a cópia da página na estação Chuva e fixe o arquivo no
               mural.
             </p>
-            {link(game.accepted ? "Arquivos" : "Contrato")}
+            {game.accepted ? (
+              <button
+                className="primary"
+                onClick={() => {
+                  switchHost("Chuva");
+                  select(
+                    game.machines.Chuva.state.disk.find((f) => f.proof)?.name ??
+                      "indice.txt",
+                    "Fontes",
+                    "Chuva",
+                  );
+                  open("Arquivos");
+                }}
+              >
+                Abrir Chuva
+              </button>
+            ) : (
+              link("Contrato")
+            )}
           </>
         ) : (
           <>
@@ -192,37 +478,32 @@ export function Content(props: Props) {
               <p>{proof.file?.body}</p>
               <small>Extraída às {clock(proof.time)}</small>
             </div>
-            {verdict ? (
+            {game.decision ? (
               <>
-                <p role="status">{verdict}</p>
+                <p role="status">{decisions[game.decision]}</p>
                 <footer>
-                  <button onClick={() => setVerdict("")}>
-                    Rever conclusão
-                  </button>
-                  <button onClick={() => location.reload()}>Novo caso</button>
+                  <button onClick={() => decide("")}>Rever conclusão</button>
+                  {confirm ? (
+                    <>
+                      <span>Apagar o progresso?</span>
+                      <button onClick={() => setConfirm(false)}>
+                        Cancelar
+                      </button>
+                      <button onClick={restart}>Recomeçar</button>
+                    </>
+                  ) : (
+                    <button onClick={() => setConfirm(true)}>Novo caso</button>
+                  )}
                 </footer>
               </>
             ) : (
               <>
                 <p>Qual conclusão enviar ao editor?</p>
                 <div className="row">
-                  <button
-                    onClick={() =>
-                      setVerdict(
-                        "Conclusão fraca. A revisão não comprova publicação. Confira o horário da cópia.",
-                      )
-                    }
-                  >
+                  <button onClick={() => decide("fraca")}>
                     Lia publicou às 23h14
                   </button>
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      setVerdict(
-                        "Dossiê parcial entregue. A cópia antecede as 23h14 em 21 minutos. O jornal suspendeu a acusação. A autoria segue em aberto.",
-                      )
-                    }
-                  >
+                  <button className="primary" onClick={() => decide("parcial")}>
                     O anexo já era público
                   </button>
                 </div>
@@ -230,12 +511,30 @@ export function Content(props: Props) {
             )}
           </>
         )}
+        {game.accepted && (
+          <>
+            <SaveOptions {...props} />
+            <div className="row save">
+              <button onClick={checkpoint}>Salvar progresso</button>
+              <small role="status">
+                {feedback ||
+                  (game.includeStations
+                    ? "Só use dados fictícios"
+                    : "Sem notas digitadas e estações")}
+              </small>
+            </div>
+          </>
+        )}
       </article>
     );
+  if (app !== "Máquinas") return <Tools {...props} />;
   const tick = (
     <footer>
       {job?.due ? (
-        <span role="status">Extração em curso · {job.due - s.time} s</span>
+        <span role="status">
+          {job.name === "extrator" ? "Extração" : "Catálogo"} em curso ·{" "}
+          {job.due - s.time} s
+        </span>
       ) : (
         <span>Relógio da estação</span>
       )}
@@ -243,14 +542,22 @@ export function Content(props: Props) {
     </footer>
   );
   return (
-    <article className="tool">
+    <article
+      className="tool"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") confirmRestore(undefined);
+      }}
+    >
       <div className="toolbar">
         <div className="tabs">
           {hosts.map((h) => (
             <button
               key={h}
               aria-pressed={host === h}
-              onClick={() => switchHost(h)}
+              onClick={() => {
+                confirmRestore(undefined);
+                switchHost(h);
+              }}
             >
               {h}
             </button>
@@ -261,112 +568,81 @@ export function Content(props: Props) {
           {s.online ? clock(s.time) : "Desligada"}
         </time>
       </div>
-      {app === "Terminal" ? (
-        <Console {...props} />
-      ) : app === "Máquinas" ? (
-        <>
-          <div className="row">
-            <button onClick={() => run(s.online ? "desligar" : "ligar")}>
-              {s.online ? "Desligar" : "Ligar"}
-            </button>
-            <button onClick={() => run("reiniciar")}>Reiniciar</button>
-            {link("Terminal", "Abrir console")}
-          </div>
-          <h3>Snapshot de {host}</h3>
-          <p>
-            {clock(m.snapshot.time)} ·{" "}
-            {m.snapshot.online ? "Ligada" : "Desligada"} ·{" "}
-            {m.snapshot.disk.length} arquivos. Restaurar substitui o estado
-            desta máquina e preserva o mural.
-          </p>
-          <div className="row">
-            <button onClick={() => run("salvar")}>Salvar snapshot</button>
-            <button onClick={() => run("restaurar")}>Restaurar</button>
-          </div>
-        </>
-      ) : !s.online ? (
-        <button className="primary" onClick={() => run("ligar")}>
-          Ligar
+      <div className="row">
+        <button onClick={() => run(s.online ? "desligar" : "ligar")}>
+          {s.online ? "Desligar" : "Ligar"}
         </button>
-      ) : app === "Arquivos" ? (
-        <>
-          <div className="row files">
-            {s.disk.map((f) => (
-              <button
-                key={f.name}
-                aria-pressed={file === f.name}
-                onClick={() => select(f.name)}
-              >
-                <Icon app="Logs" />
-                {f.name}
-              </button>
-            ))}
-          </div>
-          {selected ? (
-            <div className="reader">
-              <small>Leitura · {selected.access}</small>
-              <div>{game.execute(host, "ler " + file)}</div>
-            </div>
-          ) : (
-            <p>Escolha um arquivo para abrir.</p>
-          )}
-          {selected?.proof ? (
-            <button className="primary" onClick={() => run("fixar")}>
-              Fixar no mural
-            </button>
-          ) : (
-            host === "Chuva" &&
-            !s.disk.some((f) => f.proof) &&
-            !job && (
-              <button className="primary" onClick={() => run("recuperar")}>
-                Recuperar cópia
-              </button>
-            )
-          )}
-        </>
-      ) : app === "Processos" ? (
-        <table>
-          <thead>
-            <tr>
-              <th>PID</th>
-              <th>Processo</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.processes.map((p) => (
-              <tr key={p.pid}>
-                <td>{p.pid}</td>
-                <td>{p.name}</td>
-                <td>
-                  {p.status}
-                  {p.due ? " até " + clock(p.due) : ""}
+        <button onClick={() => run("reiniciar")}>Reiniciar</button>
+        {link("Terminal", "Abrir console")}
+      </div>
+      <table className="snap">
+        <thead>
+          <tr>
+            <th>{host}</th>
+            <th>Agora</th>
+            <th>Snapshot</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[
+            "Energia",
+            "Relógio",
+            "Arquivos de trabalho",
+            "Tarefas pendentes",
+          ].map((label, i) => (
+            <tr key={label}>
+              <td>{label}</td>
+              {[s, m.snapshot].map((state, k) => (
+                <td key={k}>
+                  {
+                    [
+                      state.online ? "Ligada" : "Desligada",
+                      clock(state.time),
+                      state.work.length,
+                      state.processes.filter(
+                        (p) => p.duration && p.status !== "encerrado",
+                      ).length,
+                    ][i]
+                  }
                 </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {restore === host ? (
+        <div className="restore">
+          <small>
+            Substituir o disco, as tarefas e o relógio de {host}? O mural será
+            preservado.
+          </small>
+          <div className="row">
+            <button autoFocus onClick={() => confirmRestore(undefined)}>
+              Cancelar
+            </button>
+            <button
+              onClick={() => {
+                run("restaurar");
+                confirmRestore(undefined);
+              }}
+            >
+              Confirmar restauração
+            </button>
+          </div>
+        </div>
       ) : (
-        <div className="log">
-          {s.log
-            .slice()
-            .reverse()
-            .map((e, i) => (
-              <div key={i}>
-                <time>{clock(e.time)}</time>
-                <small>PID {e.pid}</small>
-                <b>{e.text}</b>
-                {e.file && (
-                  <p>
-                    {e.file.name} · {e.file.body}
-                  </p>
-                )}
-              </div>
-            ))}
+        <div className="row">
+          <button onClick={() => run("salvar")}>Salvar snapshot</button>
+          <button onClick={() => confirmRestore(host)}>Restaurar</button>
+          {s.online && (
+            <button className="inline" onClick={() => open("Processos")}>
+              Ver processos
+            </button>
+          )}
         </div>
       )}
-      {notice && app !== "Terminal" && <aside role="status">{notice}</aside>}
-      {s.online && app !== "Terminal" && tick}
+      {notice && <aside role="status">{notice}</aside>}
+      {s.online && tick}
     </article>
   );
 }

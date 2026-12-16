@@ -62,8 +62,24 @@ Com Bun disponível no PATH, execute `npx playwright install chromium` uma vez e
 4. Restaure o snapshot de Chuva. A extração estará pendente outra vez. A prova coletada continua no mural. Na Redação, confira revisao.txt. Desligue e ligue a máquina e compare os PIDs. O disco sobrevive à reinicialização.
 5. Digite `ajuda` no console de qualquer máquina para consultar os verbos disponíveis. Para iniciar de novo, use **Novo caso** após a conclusão.
 
+### Da nota ao registro
+
+- Em **Arquivos**, selecione Trabalho ou Arquivo. Crie `nota.txt` com Ctrl+N, escreva uma observação fictícia e salve com Ctrl+Enter. Use Enter ou dois cliques para editar, F2 para renomear e Esc para cancelar. Abra o menu da linha com o botão direito, a tecla Menu, Shift+F10 ou os três pontos. Ctrl+C copia para a área virtual da estação. Troque de pasta e use **Colar** ou Ctrl+V fora da busca. Se o nome já existir, escolha outro ou cancele. Ctrl+D duplica na própria pasta. Ctrl+setas horizontais percorre pastas fora dos campos de texto. Fontes é somente leitura.
+- Abra **Terminal** na mesma estação. Experimente `buscar nota`, `ler nota.txt`, `copiar nota.txt reserva.txt`, `mover reserva.txt Arquivo`, `pasta Arquivo` e `listar`. Use Tab para completar, setas verticais para histórico, Ctrl+R para recuperar uma linha sem executá-la e F9 para ajuda. São verbos do jogo, interpretados apenas pelo núcleo local.
+- Execute `catalogar`. Em **Processos**, acompanhe o PID, pause, retome e avance três segundos ativos no relógio manual. A tarefa gera um índice em Trabalho. Cancelar encerra a tarefa sem gerar o arquivo.
+- Em **Ver registros**, filtre por texto e por anexo. **Exportar eventos** grava os resultados em Trabalho na ordem exibida. O log conserva o nome do momento da operação e aponta ao arquivo atual. Use Enter no evento para abrir seu anexo ou o menu para ver o processo. O menu do PID também permite cancelar uma tarefa do jogador. A cópia de trabalho ou um relatório nunca substitui CH-07.
+- Use Ctrl+F para buscar e F9 para alternar o inspetor. Cada estação comporta até 120 arquivos de trabalho de 4.000 caracteres. Use nomes de até 48 caracteres sem espaços. Relatórios maiores exigem reduzir a lista.
+
+### Progresso e estações
+
+Em **Mensagens**, use a busca e as abas para acompanhar as fontes. Cada fonte aceita um rascunho local. O vínculo na mensagem abre o documento na estação correta. Em **Contrato**, consulte as pendências ou volte ao pedido original. No **Mural**, use **Organizar** para reordenar ou retirar referências e notas. Uma nota fixada em Arquivos conserva uma cópia do texto daquele momento. Apenas CH-07 habilita a conclusão.
+
+**Salvar progresso** no Contrato ou no Mural grava o aceite, leituras, referências da Redação, procedência da prova e decisão. O formato padrão v1 mantém o texto digitado fora do salvamento. Para retomar também as estações, marque **Incluir estações, notas e rascunhos locais** antes de salvar. O formato v2 inclui discos virtuais, histórico de pastas, tarefas, eventos, snapshots, notas e rascunhos. Use apenas dados fictícios. O salvamento é manual, local e substitui o anterior. **Retomar progresso** aparece no Contrato ao recarregar. Não são restaurados posição das janelas, área de transferência ou histórico de comandos. **Novo caso** pede confirmação antes de apagar o progresso.
+
+Para testar fora do roteiro, abra o Terminal na Redação antes de aceitar o contrato. Use `pasta Arquivo`, `criar ponte.txt Mare baixa` e `listar`. Em Arquivos, copie a nota para Trabalho, renomeie a cópia e confira ambas pelo Terminal. Compare o catálogo em Processos e a colagem em Logs. Em Máquinas, compare o estado atual ao snapshot antes de restaurar. A gravação local da partida fica disponível após o aceite do contrato.
+
 ### Limites da simulação
 
 O núcleo em `src/kernel.ts` funciona sem DOM. Cada máquina tem relógio manual, tabela de processos, PIDs crescentes, disco em memória, eventos e um snapshot inicial substituível. O extrator aguarda dois passos e copia o lote reservado para um documento legível com contrato. Desligar cancela o trabalho pendente. O evento guarda o arquivo gerado e o mural retém uma cópia independente com a procedência. O relógio da extração difere do horário histórico da página.
 
-A interface mantém janelas e histórico de console por sessão. Fechar o aplicativo descarta a partida. Não há emulação de CPU, sistema operacional convidado real, execução de programas ou IA. Esta fatia curta permite contestar o horário da acusação. As outras provas, o confronto com Mauro, casos gerados e a avaliação completa continuam no plano de design.
+Não há emulação de CPU, sistema operacional convidado real, execução de programas ou IA. Esta fatia curta permite contestar o horário da acusação. As outras provas, o confronto com Mauro, casos gerados e a avaliação completa continuam no plano de design.

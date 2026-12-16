@@ -1,152 +1,314 @@
 import React from "react";
 
-// Deterministic scenery. The wallpaper is independent of the simulation clock.
-export const Harbor = React.memo(function Harbor() {
-  let seed = 1847;
-  function random() {
+// Hand-plotted fictional shoreline. Subdivide long reaches for a consistent
+// engraved edge at any scale. No tiles, geographic data or external resources.
+function shore(points: number[][]) {
+  let seed = 718;
+  function edge([x, y]: number[], [u, v]: number[]): string {
+    if (Math.hypot(u - x, v - y) < 8)
+      return "L" + Math.round(u) + " " + Math.round(v);
     seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
+    const d = (seed / 2147483647 - 0.5) * 0.34;
+    const mid = [(x + u) / 2 + (v - y) * d, (y + v) / 2 - (u - x) * d];
+    return edge([x, y], mid) + edge(mid, [u, v]);
   }
+  return (
+    "M" +
+    points[0].join(" ") +
+    points
+      .slice(1)
+      .map((to, i) => edge(points[i], to))
+      .join("") +
+    "Z"
+  );
+}
+const land = [
+  [
+    [-200, -200],
+    [748, -160],
+    [666, 34],
+    [509, 142],
+    [400, 171],
+    [357, 222],
+    [301, 213],
+    [241, 276],
+    [152, 322],
+    [185, 415],
+    [243, 438],
+    [279, 411],
+    [346, 433],
+    [412, 512],
+    [397, 560],
+    [425, 584],
+    [398, 602],
+    [332, 603],
+    [291, 642],
+    [137, 590],
+    [62, 622],
+    [-37, 735],
+    [-200, 880],
+  ],
+  [
+    [1650, -170],
+    [1226, -157],
+    [1184, 51],
+    [1040, 119],
+    [1019, 163],
+    [929, 191],
+    [883, 251],
+    [824, 267],
+    [823, 300],
+    [906, 316],
+    [946, 275],
+    [1000, 297],
+    [1126, 238],
+    [1178, 257],
+    [1172, 323],
+    [1140, 397],
+    [1195, 413],
+    [1254, 361],
+    [1353, 376],
+    [1580, 504],
+  ],
+  [
+    [1620, 320],
+    [1362, 477],
+    [1268, 544],
+    [1148, 536],
+    [1055, 621],
+    [1043, 646],
+    [996, 649],
+    [909, 729],
+    [831, 739],
+    [796, 810],
+    [723, 814],
+    [632, 911],
+    [459, 922],
+    [372, 995],
+    [357, 1170],
+    [1613, 1190],
+  ],
+  [
+    [-207, 1110],
+    [-24, 810],
+    [109, 758],
+    [188, 789],
+    [238, 843],
+    [183, 853],
+    [139, 908],
+    [206, 982],
+    [251, 1157],
+  ],
+  [
+    [601, 598],
+    [627, 555],
+    [671, 541],
+    [704, 523],
+    [734, 534],
+    [721, 572],
+    [674, 606],
+    [640, 607],
+    [624, 624],
+    [601, 598],
+  ],
+  [
+    [550, 640],
+    [584, 610],
+    [595, 622],
+    [570, 652],
+    [550, 640],
+  ],
+  [
+    [766, 499],
+    [773, 476],
+    [804, 473],
+    [802, 484],
+    [766, 499],
+  ],
+  [
+    [507, 259],
+    [549, 226],
+    [601, 226],
+    [596, 244],
+    [558, 271],
+    [507, 259],
+  ],
+  [
+    [836, 631],
+    [862, 604],
+    [874, 617],
+    [873, 637],
+    [836, 631],
+  ],
+]
+  .map(shore)
+  .join(" ");
+export const Harbor = React.memo(function Harbor() {
   return (
     <svg
       className="harbor"
-      viewBox="0 0 1600 1000"
+      viewBox="0 0 1440 900"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="sky" x2="0" y2="1">
-          <stop stopColor="#111d40" />
-          <stop offset=".39" stopColor="#4e538e" />
-          <stop offset=".74" stopColor="#ca819a" />
-          <stop offset="1" stopColor="#ffbf87" />
+        <linearGradient id="water" x2=".85" y2="1">
+          <stop stopColor="#0f2839" />
+          <stop offset=".52" stopColor="#143c49" />
+          <stop offset="1" stopColor="#0b2838" />
         </linearGradient>
-        <linearGradient id="sea" x2="0" y2="1">
-          <stop stopColor="#665a8a" />
-          <stop offset=".45" stopColor="#2c3763" />
-          <stop offset="1" stopColor="#0e1833" />
+        <linearGradient id="land" x2=".9" y2=".4">
+          <stop stopColor="#244756" />
+          <stop offset="1" stopColor="#356161" />
         </linearGradient>
-        <radialGradient id="halo">
-          <stop stopColor="#ffd79f" stopOpacity=".51" />
-          <stop offset="1" stopColor="#ff9587" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="beam">
-          <stop stopColor="#ffe9bb" stopOpacity="0" />
-          <stop offset="1" stopColor="#ffe9bb" stopOpacity=".5" />
-        </linearGradient>
-        <g id="home">
-          <path d="M0 0v-34l16-14 17 14V0" fill="#202341" />
-          <path d="M3-33h7v11H3zm15 0h5v11h-5z" fill="#ffc688" />
-        </g>
-      </defs>
-      <path fill="url(#sky)" d="M0 0H1600V690H0z" />
-      {Array.from({ length: 185 }, (_, i) => (
-        <circle
-          key={i}
-          cx={random() * 1600}
-          cy={random() * 410}
-          r={random() * 1.45 + 0.2}
-          opacity={random() * 0.8}
-          fill="#fff4df"
-        />
-      ))}
-      <circle fill="url(#halo)" cx="1100" cy="435" r="390" />
-      <circle fill="#ffe7bc" cx="1100" cy="435" r="100" />
-      <g fill="#ffd3b5" opacity=".4">
-        <path d="M555 408h465l-146-11-42-18-91 7-31 9zM956 481h422l-207-5-42-10-118 8zM1097 314h534l-154-12-94-25-81 9-69 16z" />
-      </g>
-      <g fill="none" stroke="#282a50" strokeWidth="3">
-        <path d="M933 349q14-5 26 9 6-14 26-16M909 322q10-6 18 3 6-12 15-12M998 377q12-6 21 6 4-12 15-13" />
-      </g>
-      <path
-        fill="#80618a"
-        d="M0 397L323 551 549 487 604 513 635 510 844 576 912 574 1020 597 1325 506 1432 508 1600 444V702H0"
-      />
-      <path
-        fill="#514c7b"
-        d="M0 515l312-60 135 54 80-13 244 93 202 25 116 32 87-30 154-26 250-93 50 187H0"
-      />
-      <path
-        fill="#353860"
-        d="M0 470l290 100 170-26 299 76 136 17 81 23 84 9v27H0"
-      />
-      {Array.from({ length: 68 }, (_, i) => {
-        const x = random() * 975,
-          h = 12 + random() * Math.min(100, (980 - x) * 0.15);
-        return (
-          <g key={i} transform={`translate(${x} ${690 - h})`}>
-            <rect width="35" height={h} fill="#30325b" />
-            <path
-              d="M5 5h6v4H5zm14 0h7v4h-7z"
-              fill="#ffbb7b"
-              opacity={random()}
-            />
-          </g>
-        );
-      })}
-      <path fill="url(#sea)" d="M0 681H1600V1000H0z" />
-      {Array.from({ length: 610 }, (_, i) => {
-        const d = random(),
-          x =
-            i % 3 ? random() * 1600 : 1100 + (random() - 0.5) * (55 + 270 * d);
-        return (
-          <rect
-            key={i}
-            x={x}
-            y={682 + d * 318}
-            width={random() * 65 + 4}
-            height={random() * 3 + 0.5}
-            rx="2"
-            fill={i % 3 ? "#adb5ef" : "#ffd4a0"}
-            opacity={random() * (i % 3 ? 0.28 : 0.96) * (1 - d)}
+        <pattern
+          id="grid"
+          width="150"
+          height="150"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            d="M150 0H0V150"
+            fill="none"
+            stroke="#d8e8de"
+            strokeOpacity=".19"
           />
-        );
-      })}
-      <path
-        fill="#212342"
-        d="M1140 701l25-20 41-8 31-25 31-6 28-24 90-27 109-8 105-83v230l-165-8-149-21z"
+          <path
+            d="M0 6V0H6M144 0H150V6M0 144V150H6M144 150H150V144"
+            stroke="#aec8ba"
+            strokeOpacity=".48"
+            fill="none"
+          />
+        </pattern>
+        <path id="coast" d={land} strokeLinejoin="round" />
+        <pattern
+          id="blocks"
+          width="114"
+          height="96"
+          patternTransform="rotate(-24)"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            fill="none"
+            stroke="#bbd4c9"
+            strokeOpacity=".3"
+            d="M0 0H114V96H0ZM4 0V96M0 4H114M45 0V96M0 37H114M0 70H114M76 37V96M28 4V37"
+          />
+          <path
+            fill="#a9c5ba"
+            opacity=".16"
+            d="M8 9h15v22H8zM50 10h51v15H50zM51 42h20v23H51zM10 43h29v12H10zM81 76h27v15H81z"
+          />
+        </pattern>
+        <clipPath id="district">
+          <use href="#coast" />
+        </clipPath>
+      </defs>
+      <rect width="1440" height="900" fill="url(#water)" />
+      {[196, 142, 98, 64, 38, 19, 8].map((v, i) => (
+        <g key={v}>
+          <use
+            href="#coast"
+            stroke="#8cbbb2"
+            strokeWidth={v + 1.5}
+            opacity=".28"
+          />
+          <use
+            href="#coast"
+            stroke={
+              [
+                "#173e4d",
+                "#1b4551",
+                "#1e4c56",
+                "#215360",
+                "#255c65",
+                "#29636a",
+                "#2f6970",
+              ][i]
+            }
+            strokeWidth={v}
+          />
+        </g>
+      ))}
+      <use
+        href="#coast"
+        stroke="#90afa9"
+        strokeWidth="1.25"
+        fill="url(#land)"
       />
-      <path
-        fill="#181d3a"
-        d="M1202 694l101-19 37-38 76-16 52-39 132-27v204l-51-2-88-31-179-18z"
-      />
-      <path d="M700 320l620 120-620 60z" fill="url(#beam)" />
-      <g transform="translate(1320 440)">
-        <path d="M-32 191l18-172h28l17 172" fill="#ffdaac" />
-        <path d="M-22 95h44l5 40h-54z" fill="#b64f55" />
-        <path d="M0 19h15l18 173H0" opacity=".49" fill="#552e53" />
+      <g clipPath="url(#district)">
         <path
-          d="M-22 19h44v7h-44zM-23-13L0-34l23 21zM-7 45h6v14h-6zm0 105h6v13h-6z"
-          fill="#191e40"
+          d="M-40 30L480 200 275 325 251 382 591 505 341 657 76 634 -30 489ZM1470 392 1081 581 946 743 1061 816 1170 755 1310 800 1480 712Z"
+          fill="url(#blocks)"
         />
         <path
-          d="M0-52v29M-26 4v16h52V4z"
-          stroke="#191e40"
-          strokeWidth="3"
+          d="M-14 218Q38 226 116 331T271 519L468 570M-5 551L183 457 251 325 447 92M822 971Q885 822 1034 748T1512 528"
+          stroke="#adcec3"
           fill="none"
-        />
-        <path
-          d="M-15-11h30v25h-30z"
-          fill="#fff5b6"
-          stroke="#38294a"
           strokeWidth="3"
+          opacity=".35"
         />
-        <circle r="68" fill="url(#halo)" />
       </g>
-      <use href="#home" x="1348" y="621" />
-      <use href="#home" x="1392" y="604" />
-      <path
-        d="M1405 588Q1450 610 1501 526T1600 494M1501 493v108M1488 510h26"
-        stroke="#171b37"
-        strokeWidth="4"
-        fill="none"
-      />
-      <g fill="#121933">
-        <path d="M0 611l185 126 133 54 175 15 50 40-543 42zM1600 724l-143 13-64 62-79 22-79 91-179 88h544z" />
-        <path d="M0 742h688v17H0zm490 14h13v109h-13zm151 0h19v116h-19zm-88 0h11v108h-11z" />
-        <path d="M822 745h115l-26 19h-69zm32-22h39l16 22h-55zM880 669h3v57h-3z" />
+      <rect width="1440" height="900" fill="url(#grid)" />
+      <g fill="none" stroke="#c5dcd2" opacity=".49">
+        <path
+          strokeDasharray="9 6"
+          d="M389 551L529 465 880 367 1168 480 1450 411M529 465L646 371 916 55M880 367L951 551 829 684 495 828 368 958"
+        />
+        <circle cx="1070" cy="376" r="75" />
+        <circle cx="1070" cy="376" r="68" strokeDasharray="1 4.34" />
+        <path d="M1070 289V463M983 376H1157M1063 383L1070 328 1077 383 1070 415Z" />
+        <path fill="#c5dcd2" d="M1070 328V376L1063 383Z" />
       </g>
-      <path d="M863 729h9v8h-9zm16 0h9v8h-9z" fill="#ffce80" />
+      <g
+        fill="#d6e1d7"
+        opacity=".79"
+        textAnchor="middle"
+        fontFamily="Lora,serif"
+        fontSize="15"
+      >
+        <text x="1070" y="283">
+          N
+        </text>
+        <text x="164" y="482" transform="rotate(-24 164 482)" letterSpacing="3">
+          Vila do Cais
+        </text>
+        <text
+          x="720"
+          y="421"
+          transform="rotate(-15 720 421)"
+          fontSize="23"
+          letterSpacing="5"
+        >
+          Baía de Santa Bruma
+        </text>
+        <text x="738" y="639" transform="rotate(-19 738 639)">
+          Ilha da Volta
+        </text>
+        <text
+          x="1075"
+          y="690"
+          transform="rotate(-25 1075 690)"
+          letterSpacing="2"
+        >
+          Ponta do Farol
+        </text>
+        <text x="501" y="734" transform="rotate(-22 501 734)" letterSpacing="3">
+          Canal Sul
+        </text>
+      </g>
+      {[
+        [405, 559],
+        [711, 542],
+        [1047, 645],
+        [831, 294],
+      ].map(([x, y]) => (
+        <g key={x} transform={"translate(" + x + " " + y + ")"} fill="#f1c387">
+          <circle r="3" />
+          <circle r="10" stroke="#f1c387" fill="none" />
+          <path d="M0 -15V15M-15 0H15" stroke="#f1c387" strokeWidth=".7" />
+        </g>
+      ))}
     </svg>
   );
 });
