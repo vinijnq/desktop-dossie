@@ -1,5 +1,17 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { clock, hosts, line, type Host, type Case } from "../kernel";
+import {
+  clock,
+  hosts,
+  line,
+  folders,
+  commands,
+  isJob,
+  type Change,
+  type WorkFile,
+  type Folder,
+  type Host,
+  type Case,
+} from "../kernel";
 import { Icon, type App } from "./icons";
 
 export interface Entry {
@@ -13,17 +25,19 @@ export interface ToolProps {
   host: Host;
   switchHost: (h: Host) => void;
   file: string;
-  select: (file: string) => void;
+  select: (file: string, folder?: Folder, station?: Host) => void;
+  update: () => void;
   choose: (file: string) => void;
   fileRequest: number;
   processRequest: number;
-  followJob: () => void;
-  run: (cmd: string, terminal?: boolean) => void;
+  processPid?: number;
+  followJob: (pid: number) => void;
+  run: (cmd: string, terminal?: boolean) => string;
   open: (name: App) => void;
   history: Entry[];
   clearHistory: () => void;
-  logTarget: { pid: number } | null;
-  showLogs: (pid: number) => void;
+  logTarget: { pid: number; index?: number } | null;
+  showLogs: (pid: number, index?: number) => void;
 }
 
 function normalized(value: string) {
@@ -69,10 +83,19 @@ function ToolsBody(props: ToolProps) {
     props;
   const s = game.machines[host].state;
   const job = s.processes.find((p) => p.due);
+  const m = game.machines[host];
+  function navigate(folder: Folder) {
+    props.select("", folder);
+  }
+  function step(forward: boolean) {
+    m.history(forward);
+    navigate(s.folder);
+  }
   const terminal = app === "Terminal",
     files = app === "Arquivos",
     logs = app === "Logs";
   const [query, search] = useState("");
+  const [editing, setEditing] = useState(false);
   const [help, toggle] = useState(false);
   const [visible, show] = useState(true);
   const [limit, filter] = useState("");
@@ -96,9 +119,38 @@ function ToolsBody(props: ToolProps) {
     input.current?.focus();
   }
   function keys(e: React.KeyboardEvent) {
+    if (files && station.current?.querySelector(".editor")) {
+      if (e.key === "Escape") {
+        station.current
+          .querySelector<HTMLButtonElement>(".editor button[type=button]")
+          ?.click();
+        e.stopPropagation();
+      }
+      return;
+    }
+    if (files && s.folder !== "Fontes" && e.ctrlKey && e.key === "n") {
+      e.preventDefault();
+      station.current
+        ?.querySelector<HTMLButtonElement>(".work .commands button")
+        ?.click();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key === "f" && input.current) {
       e.preventDefault();
       input.current.select();
+    }
+    if (
+      files &&
+      s.online &&
+      e.ctrlKey &&
+      ["ArrowLeft", "ArrowRight"].includes(e.key) &&
+      !(
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
+    ) {
+      e.preventDefault();
+      step(e.key === "ArrowRight");
     }
     if (e.key === "F9") {
       e.preventDefault();
@@ -125,12 +177,22 @@ function ToolsBody(props: ToolProps) {
   }
   const view = {
     ...props,
+    setEditing,
     query: normalized(query.trim()),
     clear,
     limit,
     latest,
     visible,
-    reveal: () => show(true),
+    reveal: () => {
+      show(true);
+      requestAnimationFrame(() => {
+        if (!station.current?.closest(".active")) return;
+        const inspector =
+          station.current.querySelector<HTMLElement>(".inspector");
+        inspector?.focus({ preventScroll: true });
+        inspector?.scrollTo(0, 0);
+      });
+    },
   };
   const stations = (
     <div className="tabs">
@@ -148,12 +210,36 @@ function ToolsBody(props: ToolProps) {
       className={"station " + (terminal ? "shell" : files ? "finder" : "")}
       onKeyDown={keys}
     >
-      <div className="toolbar">
+      <div
+        className="toolbar"
+        inert={editing}
+        title={editing ? "Salve ou cancele a edição para navegar" : undefined}
+      >
         {files && s.online ? (
           <div className="location">
+            <button
+              title={
+                s.back.length ? "Pasta anterior" : "Nenhuma pasta anterior"
+              }
+              aria-label="Voltar"
+              disabled={!s.back.length}
+              onClick={() => step(false)}
+            >
+              ‹
+            </button>
+            <button
+              title={
+                s.forward.length ? "Próxima pasta" : "Nenhuma pasta seguinte"
+              }
+              aria-label="Avançar pasta"
+              disabled={!s.forward.length}
+              onClick={() => step(true)}
+            >
+              ›
+            </button>
             <Icon app="Arquivos" />
-            {host}
-            <span>/</span>Disco local
+            <span>{host} / </span>
+            {s.folder}
           </div>
         ) : (
           stations
@@ -162,6 +248,11 @@ function ToolsBody(props: ToolProps) {
           <div className="row">
             <button
               disabled={!props.history.length}
+              title={
+                props.history.length
+                  ? "Limpar comandos desta estação"
+                  : "Nenhum comando nesta estação"
+              }
               onClick={props.clearHistory}
             >
               Limpar histórico
@@ -197,6 +288,7 @@ function ToolsBody(props: ToolProps) {
                       <option value="">Todos os estados</option>
                       <option value="ativo">Ativos</option>
                       <option value="aguardando">Aguardando</option>
+                      <option value="pausado">Pausados</option>
                       <option value="encerrado">Encerrados</option>
                     </>
                   )}
@@ -245,9 +337,28 @@ function ToolsBody(props: ToolProps) {
         </div>
       ) : files ? (
         <div className="browser">
-          <div className="places">
+          <div
+            className="places"
+            inert={editing}
+            title={
+              editing ? "Salve ou cancele a edição para navegar" : undefined
+            }
+          >
             <h4>Estações</h4>
             {stations}
+            <h4>Disco local</h4>
+            <div className="folders">
+              {folders.map((f) => (
+                <button
+                  key={f}
+                  aria-pressed={s.folder === f}
+                  onClick={() => navigate(f)}
+                >
+                  <Icon app="Arquivos" />
+                  {f}
+                </button>
+              ))}
+            </div>
             <h4>Investigação</h4>
             {(["Mensagens", "Mural"] as const).map((a) => (
               <button key={a} onClick={() => open(a)}>
@@ -256,7 +367,11 @@ function ToolsBody(props: ToolProps) {
               </button>
             ))}
           </div>
-          <Files {...view} />
+          {s.folder === "Fontes" ? (
+            <Files {...view} />
+          ) : (
+            <Work key={s.folder} {...view} />
+          )}
         </div>
       ) : logs ? (
         <Logs {...view} />
@@ -269,7 +384,10 @@ function ToolsBody(props: ToolProps) {
           {s.online ? clock(s.time) : "Desligada"}
         </time>
         {job?.due ? (
-          <span role="status">Extração em curso · {job.due - s.time} s</span>
+          <span role="status">
+            {job.name === "extrator" ? "Extração" : "Catálogo"} em curso ·{" "}
+            {job.due - s.time} s
+          </span>
         ) : terminal ? (
           <span>↑ ↓ &nbsp; Histórico</span>
         ) : (
@@ -286,6 +404,7 @@ function ToolsBody(props: ToolProps) {
 }
 
 type View = ToolProps & {
+  setEditing: (active: boolean) => void;
   query: string;
   clear: () => void;
   limit: string;
@@ -352,7 +471,9 @@ function Split({
               }
             }}
           />
-          <div className="inspector">{inspector}</div>
+          <div className="inspector" tabIndex={-1}>
+            {inspector}
+          </div>
         </>
       )}
     </div>
@@ -363,9 +484,11 @@ function RecordRow({
   active,
   select,
   reveal,
+  context,
   children,
 }: {
   active: boolean;
+  context?: (e: React.KeyboardEvent | React.MouseEvent) => void;
   select: () => void;
   reveal: () => void;
   children: React.ReactNode;
@@ -375,8 +498,16 @@ function RecordRow({
       tabIndex={active ? 0 : -1}
       aria-selected={active}
       onClick={select}
+      onContextMenu={context}
       onDoubleClick={reveal}
       onKeyDown={(e) => {
+        if (
+          context &&
+          ((e.shiftKey && e.key === "F10") || e.key === "ContextMenu")
+        ) {
+          context(e);
+          return;
+        }
         if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -453,7 +584,347 @@ function useSort() {
   return { header, ordered };
 }
 
+const labels = {
+  criar: "Novo arquivo",
+  editar: "Editar",
+  renomear: "Renomear",
+  mover: "Mover",
+  copiar: "Copiar",
+};
+type Edit = Change["op"];
+function Work({
+  setEditing,
+  game,
+  host,
+  query,
+  clear,
+  select,
+  choose,
+  file,
+  visible,
+  reveal,
+  showLogs,
+  run,
+  followJob,
+}: View) {
+  const m = game.machines[host],
+    s = m.state;
+  const { ordered, header } = useSort();
+  const rows = ordered(
+    m.working.filter((f) => normalized(f.name + " " + f.body).includes(query)),
+    (f) => [f.name, f.body.length],
+  );
+  const doc = rows.find((f) => f.name === file) ?? rows[0];
+  const [edit, mode] = useState<{ op: Edit; id?: number; body?: string }>();
+  useLayoutEffect(() => {
+    setEditing(!!edit);
+    return () => setEditing(false);
+  }, [edit, setEditing]);
+  const [error, fail] = useState("");
+  const [status, notify] = useState("");
+  const [menu, place] = useState<{ x: number; y: number }>();
+  const area = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLFormElement>(null);
+  const source = m.working.find((f) => f.id === edit?.id);
+  const current = doc && s.log.filter((e) => e.workId === doc.id).at(-1);
+  const inventory = s.processes.find((p) => isJob(p) && p.name === "catálogo");
+  useLayoutEffect(() => {
+    if (menu) popup.current?.querySelector("button")?.focus();
+    if (edit)
+      field.current
+        ?.querySelector("input,textarea,select")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [menu, edit]);
+  useLayoutEffect(() => {
+    if (!status) return;
+    const t = setTimeout(() => notify(""), 2600);
+    return () => clearTimeout(t);
+  }, [status]);
+  function restoreFocus() {
+    requestAnimationFrame(() => {
+      if (!area.current?.closest(".active")) return;
+      const target =
+        area.current.querySelector<HTMLElement>("tr[aria-selected=true]") ??
+        area.current.querySelector<HTMLElement>(".commands button:enabled");
+      target?.focus();
+    });
+  }
+  function start(op: Edit, target = doc) {
+    place(undefined);
+    notify("");
+    fail("");
+    if (op !== "criar" && !target) return;
+    mode({
+      op,
+      id: op === "criar" ? undefined : target.id,
+      body: op === "editar" ? target.body : undefined,
+    });
+  }
+  function cancel() {
+    mode(undefined);
+    place(undefined);
+    fail("");
+    restoreFocus();
+  }
+  function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!edit) return;
+    if (edit.id && !source) {
+      fail("O arquivo mudou de pasta. Cancele para atualizar.");
+      return;
+    }
+    if (edit.op === "editar" && source?.body !== edit.body) {
+      fail("Arquivo alterado no Terminal. Copie seu texto antes de cancelar.");
+      return;
+    }
+    const form = new FormData(e.currentTarget);
+    const name = String(form.get("dest") ?? "").trim();
+    const result = m.change({
+      op: edit.op,
+      name: source?.name ?? name,
+      target: name,
+      body: String(form.get("body") ?? ""),
+    });
+    if (!result.file) {
+      fail(result.error);
+      return;
+    }
+    mode(undefined);
+    notify("Salvo em " + result.file.folder + " / " + result.file.name);
+    select(result.file.name, result.file.folder);
+    restoreFocus();
+  }
+  function actions() {
+    return (["editar", "renomear", "copiar", "mover"] as const).map((op) => (
+      <button key={op} onClick={() => start(op)}>
+        {labels[op]}
+      </button>
+    ));
+  }
+  function showMenu(e: React.MouseEvent | React.KeyboardEvent, f: WorkFile) {
+    e.preventDefault();
+    if (edit) return;
+    notify("");
+    choose(f.name);
+    const b = area.current!.getBoundingClientRect();
+    const row = e.currentTarget.getBoundingClientRect();
+    const x = "clientX" in e && e.clientX ? e.clientX : row.left + 20;
+    const y = "clientY" in e && e.clientY ? e.clientY : row.bottom;
+    place({
+      x: Math.max(0, Math.min(b.width - 148, x - b.left)),
+      y: Math.max(0, Math.min(b.height - 164, y - b.top)),
+    });
+  }
+  const editor = edit ? (
+    <form ref={field} className="editor" onSubmit={save}>
+      <h3>
+        {labels[edit.op]} {source?.name}
+      </h3>
+      {edit.op === "mover" ? (
+        <label>
+          Destino
+          <select name="dest" autoFocus>
+            <option>{s.folder === "Trabalho" ? "Arquivo" : "Trabalho"}</option>
+          </select>
+        </label>
+      ) : (
+        edit.op !== "editar" && (
+          <label>
+            Nome
+            <input
+              name="dest"
+              required
+              maxLength={48}
+              autoFocus
+              defaultValue={
+                edit.op === "copiar"
+                  ? "copia-" + source?.name
+                  : (source?.name ?? "")
+              }
+              onFocus={(e) => e.target.select()}
+              placeholder="nota.txt"
+            />
+          </label>
+        )
+      )}
+      {["criar", "editar"].includes(edit.op) && (
+        <textarea
+          name="body"
+          aria-label="Conteúdo"
+          autoFocus={edit.op === "editar"}
+          maxLength={4000}
+          defaultValue={source?.body}
+          placeholder="Escreva uma nota do caso"
+          onKeyDown={(e) => {
+            if (e.ctrlKey && e.key === "Enter")
+              e.currentTarget.form?.requestSubmit();
+          }}
+        />
+      )}
+      {error && <span role="alert">{error}</span>}
+      <div className="row">
+        <button type="button" onClick={cancel}>
+          Cancelar
+        </button>
+        <button className="primary">Salvar</button>
+      </div>
+    </form>
+  ) : null;
+  return (
+    <div
+      ref={area}
+      className="work"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && (edit || menu)) {
+          e.stopPropagation();
+          cancel();
+          return;
+        }
+        if (edit) return;
+        if (e.key === "F2" && doc) {
+          e.preventDefault();
+          start("renomear");
+        }
+      }}
+    >
+      <div className="commands">
+        <button
+          onClick={() => start("criar")}
+          disabled={!!edit}
+          title={edit ? "Salve ou cancele a edição" : "Novo arquivo (Ctrl+N)"}
+        >
+          ＋ Novo arquivo
+        </button>
+        <button
+          onClick={() => {
+            if (!inventory) notify(run("catalogar"));
+            else followJob(inventory.pid);
+          }}
+          disabled={!!edit || !s.work.length}
+          title={
+            edit
+              ? "Salve ou cancele a edição"
+              : !s.work.length
+                ? "Crie um arquivo primeiro"
+                : "Gera um índice de Trabalho e Arquivo"
+          }
+        >
+          {inventory ? "Ver tarefa" : "Catalogar"}
+        </button>
+        <small role="status" title={status}>
+          {status || count(rows.length, "arquivo")}
+        </small>
+      </div>
+      {!doc ? (
+        (editor ??
+        (query ? (
+          <Empty clear={clear} />
+        ) : (
+          <div className="empty">
+            <Icon app="Arquivos" />
+            <b>Pasta vazia</b>
+            <span>Crie uma nota ou mova um arquivo para cá.</span>
+          </div>
+        )))
+      ) : (
+        <Split
+          visible={!!edit || visible}
+          inspector={
+            editor ?? (
+              <>
+                <h3>
+                  <Icon app="Contrato" />
+                  {doc.name}
+                </h3>
+                <small>
+                  {doc.body.length} caracteres · {s.folder}
+                </small>
+                <pre className="note">{doc.body || "Arquivo vazio"}</pre>
+                <div className="row">
+                  {actions()}
+                  {current && (
+                    <button
+                      onClick={() =>
+                        showLogs(current.pid, s.log.indexOf(current))
+                      }
+                    >
+                      Ver registros
+                    </button>
+                  )}
+                </div>
+              </>
+            )
+          }
+        >
+          <div className="records" inert={!!edit}>
+            <table aria-label={"Arquivos de " + s.folder}>
+              {header(["Nome", "Caracteres"])}
+              <tbody>
+                {rows.map((f) => (
+                  <RecordRow
+                    key={f.id}
+                    active={doc === f}
+                    select={() => choose(f.name)}
+                    reveal={() => start("editar", f)}
+                    context={(e) => showMenu(e, f)}
+                  >
+                    <td>
+                      <span className="doc">
+                        <Icon app="Contrato" />
+                        {f.name}
+                      </span>
+                    </td>
+                    <td className="size">{f.body.length}</td>
+                  </RecordRow>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Split>
+      )}
+      {menu && (
+        <div
+          className="popup"
+          ref={popup}
+          style={{ left: menu.x, top: menu.y }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node))
+              place(undefined);
+          }}
+          onKeyDown={(e) => {
+            const buttons = Array.from(
+              e.currentTarget.querySelectorAll("button"),
+            );
+            const i = buttons.indexOf(
+              document.activeElement as HTMLButtonElement,
+            );
+            if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+              e.preventDefault();
+              buttons[
+                (i + (e.key === "ArrowDown" ? 1 : buttons.length - 1)) %
+                  buttons.length
+              ].focus();
+            }
+          }}
+        >
+          {actions()}
+          <button
+            onClick={() => {
+              place(undefined);
+              reveal();
+            }}
+          >
+            Exibir detalhes
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Files({
+  update,
   game,
   host,
   query,
@@ -472,7 +943,12 @@ function Files({
   const { ordered, header } = useSort();
   const rights = { livre: "Livre", sistema: "Sistema", contrato: "Contrato" };
   const rows = ordered(
-    s.disk.filter((f) => normalized(f.name).includes(query)),
+    s.disk.filter(
+      (f) =>
+        normalized(f.name).includes(query) ||
+        ((f.access === "livre" || (f.access === "contrato" && game.accepted)) &&
+          normalized(f.body).includes(query)),
+    ),
     (f) => [f.name, rights[f.access]],
   );
   const doc = rows.find((f) => f.name === file) ?? rows[0];
@@ -481,7 +957,7 @@ function Files({
   const proof = s.disk.find((f) => f.proof);
   const pinned =
     doc.proof && game.board.some((e) => e.file?.proof === doc.proof);
-  const job = s.processes.some((p) => p.due);
+  const job = s.processes.find((p) => p.name === "extrator" && isJob(p));
   const action = () => {
     if (!game.accepted && (host === "Chuva" || doc.access === "contrato"))
       return <button onClick={() => open("Contrato")}>Abrir contrato</button>;
@@ -494,11 +970,26 @@ function Files({
           {pinned ? "Ver no mural" : "Fixar no mural"}
         </button>
       );
-    if (host !== "Chuva") return null;
+    if (host === "Redação") {
+      const name = doc.name;
+      if (name !== "revisao.txt" && name !== "plantao.txt") return null;
+      return game.findings.includes(name) ? (
+        <button onClick={() => open("Mural")}>Ver no mural</button>
+      ) : (
+        <button
+          onClick={() => {
+            game.findings.push(name);
+            update();
+          }}
+        >
+          Fixar referência
+        </button>
+      );
+    }
     if (proof)
       return <button onClick={() => select(proof.name)}>Abrir cópia</button>;
     return job ? (
-      <button onClick={followJob}>Acompanhar extração</button>
+      <button onClick={() => followJob(job.pid)}>Acompanhar extração</button>
     ) : (
       <button className="primary" onClick={() => run("recuperar")}>
         Recuperar cópia
@@ -582,6 +1073,8 @@ function Files({
 }
 
 function Processes({
+  processPid,
+  run,
   game,
   host,
   query,
@@ -592,7 +1085,7 @@ function Processes({
   reveal,
 }: View) {
   const s = game.machines[host].state;
-  const [pid, select] = useState<number>();
+  const [pid, select] = useState(processPid);
   const { ordered, header } = useSort();
   const matches = s.processes.filter(
     (p) =>
@@ -601,11 +1094,8 @@ function Processes({
   );
   const current =
     matches.find((p) => p.pid === pid) ??
-    matches.find((p) => p.due) ??
-    matches
-      .slice()
-      .reverse()
-      .find((p) => p.name === "extrator") ??
+    [...matches].reverse().find(isJob) ??
+    [...matches].reverse().find((p) => p.duration) ??
     matches[0];
   if (!current) return <Empty clear={clear} />;
   const events = s.log.filter((e) => e.pid === current.pid);
@@ -631,6 +1121,35 @@ function Processes({
               </>
             )}
           </dl>
+          {isJob(current) && (
+            <div className="job">
+              <progress
+                max={current.duration}
+                value={
+                  current.duration! - (current.left ?? current.due! - s.time)
+                }
+              />
+              <small>
+                {current.left ? "Pausada" : "Em curso"} ·{" "}
+                {current.left ?? current.due! - s.time} s
+              </small>
+              <div className="row">
+                <button
+                  onClick={() =>
+                    run((current.left ? "retomar " : "pausar ") + current.pid)
+                  }
+                >
+                  {current.left ? "Retomar" : "Pausar"}
+                </button>
+                <button onClick={() => run("cancelar " + current.pid)}>
+                  Cancelar tarefa
+                </button>
+              </div>
+            </div>
+          )}
+          {current.status === "ativo" && (
+            <small>Processo protegido da estação</small>
+          )}
           <h4>Atividade</h4>
           {!events.length ? (
             <p>Nenhum evento deste processo.</p>
@@ -680,6 +1199,7 @@ function Processes({
 }
 
 function Logs({
+  update,
   game,
   host,
   query,
@@ -694,22 +1214,76 @@ function Logs({
 }: View) {
   const s = game.machines[host].state;
   const [index, inspect] = useState<number>();
+  const logList = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    inspect(undefined);
+    if (logTarget?.index !== undefined)
+      logList.current
+        ?.querySelector("tr[aria-selected=true]")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [logTarget, index]);
+  const [exported, report] = useState("");
+  const [attachments, only] = useState(false);
+  useLayoutEffect(() => {
+    inspect(logTarget?.index);
+    report("");
   }, [limit, logTarget, s]);
+  useLayoutEffect(() => report(""), [attachments, query]);
+  useLayoutEffect(() => {
+    only(false);
+  }, [logTarget, s]);
   const rows = s.log
     .map((event, i) => ({ event, i }))
     .filter(
       ({ event }) =>
+        (!attachments || event.file || event.workId) &&
         (!limit || limit === String(event.pid)) &&
         normalized(line(event)).includes(query),
     );
   if (latest) rows.reverse();
   const chosen = rows.find((row) => row.i === index) ?? rows[0];
-  if (!chosen) return <Empty clear={clear} />;
+  const controls = (
+    <div className="commands logActions">
+      <button aria-pressed={attachments} onClick={() => only(!attachments)}>
+        Com arquivo
+      </button>
+      <button
+        disabled={!rows.length}
+        title={
+          rows.length
+            ? "Salvar resultados em Trabalho"
+            : "Nenhum evento para exportar"
+        }
+        onClick={() => {
+          const output = game.machines[host].exportLog(rows.map((r) => r.i));
+          update();
+          if (output && chosen) inspect(chosen.i);
+          report(
+            output
+              ? "Salvo em Trabalho / " + output.name
+              : "Sem espaço ou mais de 4.000 caracteres. Reduza o filtro.",
+          );
+        }}
+      >
+        Exportar eventos ({rows.length})
+      </button>
+    </div>
+  );
+  if (!chosen)
+    return (
+      <div className="records">
+        {controls}
+        <Empty
+          clear={() => {
+            only(false);
+            clear();
+          }}
+        />
+      </div>
+    );
   const item = chosen.event;
   const source = s.processes.find((p) => p.pid === item.pid);
   const file = item.file;
+  const work = s.work.find((f) => f.id === item.workId);
   return (
     <Split
       visible={visible}
@@ -741,13 +1315,34 @@ function Logs({
                 Abrir {file.name}
               </button>
             </>
+          ) : work ? (
+            <>
+              <h4>Arquivo atual</h4>
+              <p>
+                {work.folder} / {work.name}
+              </p>
+              <button
+                onClick={() => {
+                  select(work.name, work.folder);
+                  open("Arquivos");
+                }}
+              >
+                Abrir {work.name}
+              </button>
+            </>
           ) : (
             <p>Evento sem arquivo associado.</p>
           )}
         </>
       }
     >
-      <div className="records">
+      <div ref={logList} className="records logTable">
+        {controls}
+        {exported && (
+          <small role="status" className="exported">
+            {exported}
+          </small>
+        )}
         <table className="events" aria-label="Eventos">
           <thead>
             <tr>
@@ -768,9 +1363,9 @@ function Logs({
               >
                 <td>{clock(e.time)}</td>
                 <td>{e.pid}</td>
-                <td>
+                <td title={e.text}>
                   {e.text}
-                  {e.file && <Icon app="anexo" />}
+                  {(e.file || e.workId) && <Icon app="anexo" />}
                 </td>
               </RecordRow>
             ))}
@@ -781,21 +1376,6 @@ function Logs({
     </Split>
   );
 }
-const commands = [
-  ["listar", "Arquivos e permissões"],
-  ["ler", "Abrir pelo nome"],
-  ["processos", "Consultar estados"],
-  ["logs", "Consultar eventos"],
-  ["recuperar", "Extrair em Chuva"],
-  ["avancar", "Avançar um segundo"],
-  ["fixar", "Enviar ao mural"],
-  ["salvar", "Salvar snapshot"],
-  ["restaurar", "Repor snapshot"],
-  ["desligar", "Desligar estação"],
-  ["ligar", "Ligar estação"],
-  ["reiniciar", "Reiniciar estação"],
-  ["ajuda", "Listar comandos"],
-];
 function ConsoleView({
   host,
   history,
@@ -815,7 +1395,44 @@ function ConsoleView({
   useLayoutEffect(() => {
     output.current!.scrollTop = output.current!.scrollHeight;
   }, [history, help]);
+  const [suggestions, hint] = useState("");
   function recall(e: React.KeyboardEvent<HTMLInputElement>) {
+    const field = e.currentTarget;
+    if (e.key === "Escape") {
+      field.value = "";
+      hint("");
+      cursor.current = history.length;
+      return;
+    }
+    if (e.key === "Tab" && !e.shiftKey && field.value.trim()) {
+      const [verb, part, third] = field.value.split(/\s+/);
+      const pool =
+        part === undefined
+          ? commands.map(([v]) => v)
+          : verb === "pasta" || (verb === "mover" && third !== undefined)
+            ? folders
+            : ["ler", "editar", "copiar", "mover", "renomear"].includes(verb) &&
+                third === undefined &&
+                s.online
+              ? (s.folder === "Fontes"
+                  ? s.disk
+                  : game.machines[host].working
+                ).map((f) => f.name)
+              : [];
+      const prefix = field.value.split(/\s+/).at(-1)!;
+      const hits = pool.filter(
+        (v) => normalized(v).startsWith(normalized(prefix)) && v !== prefix,
+      );
+      if (hits.length) {
+        e.preventDefault();
+        if (hits.length === 1)
+          field.value =
+            field.value.slice(0, field.value.length - prefix.length) + hits[0];
+        hint(hits.length > 1 ? hits.join("   ") : "");
+      }
+      return;
+    }
+    hint("");
     if (e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
     if (cursor.current === history.length)
@@ -835,10 +1452,19 @@ function ConsoleView({
           if (!cmd) return;
           input.current!.value = "";
           input.current!.focus();
+          hint("");
           run(cmd, true);
         }}
       >
-        <div ref={output} role="log" tabIndex={0} className="scrollback">
+        <div
+          ref={output}
+          role="log"
+          tabIndex={0}
+          className="scrollback"
+          onClick={() => {
+            if (!window.getSelection()?.toString()) input.current?.focus();
+          }}
+        >
           {!history.length && (
             <div className="intro">
               <Icon app="Terminal" />
@@ -856,8 +1482,11 @@ function ConsoleView({
             </div>
           ))}
         </div>
+        {suggestions && <output>{suggestions}</output>}
         <label>
-          <b>{host} ›</b>
+          <b>
+            {host} / {s.folder} ›
+          </b>
           <input
             ref={input}
             aria-label="Comando"
@@ -879,7 +1508,12 @@ function ConsoleView({
               onClick={() => {
                 input.current!.value =
                   cmd === "ler"
-                    ? "ler " + (s.online ? (s.disk[0]?.name ?? "") : "")
+                    ? "ler " +
+                      (s.online
+                        ? ((s.folder === "Fontes"
+                            ? s.disk
+                            : game.machines[host].working)[0]?.name ?? "")
+                        : "")
                     : cmd;
                 cursor.current = history.length;
                 hide();

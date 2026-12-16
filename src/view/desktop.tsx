@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Case, clock, type Host } from "../kernel";
+import { Case, clock, saveKey, type Host, type Folder } from "../kernel";
 import Frame, { type Action, type Panel } from "./Frame";
 import { apps, Icon, Waves, type App } from "./icons";
 import type { Entry } from "./Tools";
@@ -8,7 +8,56 @@ import { Content } from "./Content";
 import { Harbor } from "./Harbor";
 
 function Desktop() {
-  const [game] = useState(() => new Case());
+  const [game, setGame] = useState(() => new Case());
+  const [saved, setSaved] = useState(() => {
+    try {
+      return Case.resume(localStorage.getItem(saveKey) ?? "");
+    } catch {
+      return null;
+    }
+  });
+  const [feedback, message] = useState("");
+  function update() {
+    if (saved && game.accepted && saved.checkpoint() !== game.checkpoint())
+      message("Alterações não salvas");
+    render((n) => n + 1);
+  }
+  function checkpoint() {
+    try {
+      const data = game.checkpoint();
+      localStorage.setItem(saveKey, data);
+      setSaved(Case.resume(data));
+      message("Progresso salvo neste dispositivo");
+    } catch {
+      message("Armazenamento indisponível. A partida continua em memória.");
+    }
+  }
+  function resume() {
+    if (!saved) return;
+    setGame(saved);
+    setHost("Redação");
+    setFile("");
+    setLogTarget(null);
+    setSaved(Case.resume(saved.checkpoint()));
+    setPanels([
+      {
+        name: saved.board.length ? "Mural" : "Mensagens",
+        min: false,
+        max: false,
+      },
+    ]);
+    history.current = { Chuva: [], Redação: [] };
+    message("Progresso retomado. Estações reiniciadas.");
+  }
+  function restart() {
+    try {
+      localStorage.removeItem(saveKey);
+    } catch {
+      message("Não foi possível apagar o progresso deste dispositivo.");
+      return;
+    }
+    location.reload();
+  }
   const [host, setHost] = useState<Host>("Redação");
   const [panels, setPanels] = useState<Panel[]>([
     { name: "Contrato", min: false, max: false },
@@ -16,29 +65,40 @@ function Desktop() {
   const menuList = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState("");
   const [file, setFile] = useState("");
-  const [verdict, setVerdict] = useState("");
+
   const [notice, setNotice] = useState("");
   const [, render] = useState(0);
   const history = useRef<Record<Host, Entry[]>>({ Chuva: [], Redação: [] });
-  const [logTarget, setLogTarget] = useState<{ pid: number } | null>(null);
+  const [logTarget, setLogTarget] = useState<{
+    pid: number;
+    index?: number;
+  } | null>(null);
   const [processRequest, refreshProcesses] = useState(0);
-  function followJob() {
+  const [processPid, targetPid] = useState<number>();
+  function followJob(pid: number) {
+    targetPid(pid);
     refreshProcesses((n) => n + 1);
     action("Processos");
   }
   const [fileRequest, refreshFiles] = useState(0);
-  function openFile(name: string) {
+  function openFile(
+    name: string,
+    folder: Folder = "Fontes",
+    station: Host = host,
+  ) {
+    game.machines[station].navigate(folder);
     setFile(name);
     refreshFiles((n) => n + 1);
   }
-  function showLogs(pid: number) {
-    setLogTarget({ pid });
+  function showLogs(pid: number, index?: number) {
+    setLogTarget({ pid, index });
     action("Logs");
   }
   const active = panels.filter((p) => !p.min).at(-1);
   const system = game.machines[host].state;
   function action(name: App, op: Action = "focus") {
     setMenu("");
+    if (name === "Processos" && op === "close") targetPid(undefined);
     if (name === "Logs" && op === "close") setLogTarget(null);
     setPanels((all) => {
       const panel = all.find((p) => p.name === name) ?? {
@@ -57,6 +117,7 @@ function Desktop() {
   }
   function switchHost(h: Host) {
     if (h === host) return;
+    targetPid(undefined);
     setHost(h);
     setLogTarget(null);
     setFile("");
@@ -65,7 +126,14 @@ function Desktop() {
   function run(cmd: string, terminal = false) {
     const time = clock(system.time);
     const hadProof = system.disk.some((f) => f.proof);
+    const folder = system.folder;
+    const selected = game.machines[host].working.find((f) => f.name === file);
     const result = game.execute(host, cmd);
+    if (selected && selected.name !== file) setFile(selected.name);
+    if (system.folder !== folder) {
+      setFile("");
+      refreshFiles((n) => n + 1);
+    }
     if (terminal)
       history.current[host] = [
         ...history.current[host].slice(-99),
@@ -73,19 +141,24 @@ function Desktop() {
       ];
     const verb = cmd.split(/\s+/)[0];
     if (verb === "restaurar" || !system.online || verb === "reiniciar") {
+      targetPid(undefined);
       refreshProcesses((n) => n + 1);
       setLogTarget(null);
     }
-    if (verb === "restaurar") openFile("");
+    if (verb === "restaurar") {
+      setFile("");
+      refreshFiles((n) => n + 1);
+    }
     const proof = system.disk.find((f) => f.proof);
-    if (!hadProof && proof) openFile(proof.name);
+    if (!hadProof && proof && system.folder === "Fontes") openFile(proof.name);
     if (verb === "fixar" && result === "Prova fixada") action("Mural");
     setNotice(
       !terminal && active?.name === "Máquinas" && verb !== "avancar"
         ? result
         : "",
     );
-    render((n) => n + 1);
+    update();
+    return result;
   }
   function cycle() {
     const next = panels.find((p) => !p.min && p !== active);
@@ -273,17 +346,22 @@ function Desktop() {
                 logTarget={logTarget}
                 processRequest={processRequest}
                 followJob={followJob}
+                processPid={processPid}
                 showLogs={showLogs}
                 clearHistory={() => {
                   history.current[host] = [];
-                  render((n) => n + 1);
+                  update();
                 }}
                 run={run}
                 open={action}
                 history={history.current[host]}
                 notice={notice}
-                verdict={verdict}
-                setVerdict={setVerdict}
+                update={update}
+                saved={saved}
+                feedback={feedback}
+                checkpoint={checkpoint}
+                resume={resume}
+                restart={restart}
               />
             </Frame>
           ))}

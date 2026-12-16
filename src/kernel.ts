@@ -1,5 +1,52 @@
 export const hosts = ["Redação", "Chuva"] as const;
 export type Host = (typeof hosts)[number];
+export const folders = ["Fontes", "Trabalho", "Arquivo"] as const;
+export type Folder = (typeof folders)[number];
+export type WorkFile = {
+  id: number;
+  name: string;
+  body: string;
+  folder: Exclude<Folder, "Fontes">;
+};
+export type Change = {
+  op: "criar" | "editar" | "renomear" | "mover" | "copiar";
+  name: string;
+  target?: string;
+  body?: string;
+};
+export type Outcome = { error: string; file?: WorkFile };
+export const commands = [
+  ["pasta", "Ir para Fontes, Trabalho ou Arquivo"],
+  ["voltar", "Pasta anterior"],
+  ["listar", "Listar a pasta"],
+  ["ler", "Ler por nome"],
+  ["buscar", "Buscar texto nesta pasta"],
+  ["criar", "NOME TEXTO"],
+  ["editar", "NOME TEXTO"],
+  ["renomear", "NOME NOVO"],
+  ["copiar", "NOME NOVO"],
+  ["mover", "NOME PASTA"],
+  ["catalogar", "Inventário em Trabalho"],
+  ["processos", "Consultar estados"],
+  ["pausar", "Suspender por PID"],
+  ["retomar", "Continuar por PID"],
+  ["cancelar", "Cancelar por PID"],
+  ["logs", "Consultar eventos"],
+  ["recuperar", "Extrair em Chuva"],
+  ["avancar", "Avançar um segundo"],
+  ["fixar", "Enviar ao mural"],
+  ["salvar", "Salvar snapshot"],
+  ["restaurar", "Repor snapshot"],
+  ["desligar", "Desligar estação"],
+  ["ligar", "Ligar estação"],
+  ["reiniciar", "Reiniciar estação"],
+  ["ajuda", "Listar comandos"],
+] as const;
+const fold = (s: string) => s.normalize("NFC").toLowerCase();
+const folderByName = (name: string) =>
+  folders.find((f) => fold(f) === fold(name));
+export const isJob = (p: Process) => p.status !== "encerrado" && !!p.duration;
+
 type FileEntry = {
   name: string;
   body: string;
@@ -9,11 +56,24 @@ type FileEntry = {
 type Process = {
   pid: number;
   name: string;
-  status: "ativo" | "aguardando" | "encerrado";
+  duration?: number;
+  left?: number;
+  status: "pausado" | "ativo" | "aguardando" | "encerrado";
   due?: number;
 };
-type Event = { time: number; pid: number; text: string; file?: FileEntry };
+type Event = {
+  time: number;
+  pid: number;
+  text: string;
+  workId?: number;
+  file?: FileEntry;
+};
 type State = {
+  folder: Folder;
+  back: Folder[];
+  forward: Folder[];
+  work: WorkFile[];
+  nextFile: number;
   online: boolean;
   time: number;
   next: number;
@@ -64,6 +124,11 @@ function initial(host: Host): State {
           },
         ];
   return {
+    folder: "Fontes",
+    back: [],
+    forward: [],
+    work: [],
+    nextFile: 1,
     online: false,
     time: 23 * 3600 + 24 * 60,
     next: 1,
@@ -86,6 +151,7 @@ class Machine {
       pid: this.state.next++,
       name,
       status: due ? "aguardando" : "ativo",
+      duration: due ? due - this.state.time : undefined,
       due,
     };
     this.state.processes.push(p);
@@ -109,6 +175,7 @@ class Machine {
       for (const p of s.processes) {
         p.status = "encerrado";
         delete p.due;
+        delete p.left;
       }
       s.online = false;
     }
@@ -124,11 +191,177 @@ class Machine {
       (p) => p.name === "núcleo" && p.status === "ativo",
     )!.pid;
   }
+
+  navigate(folder: Folder) {
+    const s = this.state;
+    if (!s.online || s.folder === folder) return;
+    s.back = [...s.back.slice(-31), s.folder];
+    s.forward = [];
+    s.folder = folder;
+  }
+  history(forward: boolean) {
+    const s = this.state;
+    if (!s.online) return;
+    const next = (forward ? s.forward : s.back).pop();
+    if (next) {
+      (forward ? s.back : s.forward).push(s.folder);
+      s.folder = next;
+    }
+  }
+  get working() {
+    return this.state.work.filter((f) => f.folder === this.state.folder);
+  }
+  // Virtual names are labels. They are never resolved as operating system paths.
+  change({ op, name, target = "", body = "" }: Change): Outcome {
+    const s = this.state;
+    if (!s.online) return { error: "Máquina desligada" };
+    if (s.folder === "Fontes") return { error: "Fontes somente para leitura" };
+    const source = this.working.find((f) => fold(f.name) === fold(name));
+    if (op !== "criar" && !source) return { error: "Arquivo ausente" };
+    const folder = op === "mover" ? folderByName(target) : s.folder;
+    if (!folder || folder === "Fontes")
+      return { error: "Escolha Trabalho ou Arquivo" };
+    if (op === "mover" && folder === s.folder)
+      return { error: "O arquivo já está nessa pasta" };
+    const dest = (
+      op === "copiar" || op === "renomear" ? target : (source?.name ?? name)
+    ).normalize("NFC");
+    if (!/^[\p{L}\d][\p{L}\d._-]{0,47}$/u.test(dest))
+      return {
+        error:
+          "Use até 48 letras ou números, ponto, hífen ou sublinhado. Comece com letra ou número.",
+      };
+    if (
+      op !== "editar" &&
+      s.work.some((f) => f.folder === folder && fold(f.name) === fold(dest))
+    )
+      return { error: "Já existe um arquivo com esse nome" };
+    if (body.length > 4000) return { error: "O texto excede 4.000 caracteres" };
+    const create = op === "criar" || op === "copiar";
+    if (create && s.work.length >= 120)
+      return { error: "A estação atingiu o limite de 120 arquivos" };
+    const file: WorkFile = create
+      ? {
+          id: s.nextFile++,
+          name: dest,
+          folder,
+          body: op === "copiar" ? source!.body : body,
+        }
+      : source!;
+    const previous = source?.name;
+    if (create) s.work.push(file);
+    else {
+      file.folder = folder;
+      file.name = dest;
+      if (op === "editar") file.body = body;
+    }
+    const label = {
+      criar: "Criação",
+      editar: "Edição",
+      renomear: "Renomeação",
+      copiar: "Cópia",
+      mover: "Transferência",
+    }[op];
+    const from = previous && previous !== dest ? previous + " → " : "";
+    const pid = s.processes.find(
+      (p) => p.name === "console" && p.status === "ativo",
+    )!.pid;
+    s.log.push({
+      time: s.time,
+      pid,
+      text: label + " · " + from + folder + "/" + dest,
+      workId: file.id,
+    });
+    return { error: "", file };
+  }
+  report(prefix: string, body: string, pid: number) {
+    const s = this.state;
+    if (s.work.length >= 120) return undefined;
+    let index = s.nextFile;
+    let name = prefix + "-" + index + ".txt";
+    while (
+      s.work.some((f) => f.folder === "Trabalho" && fold(f.name) === fold(name))
+    )
+      name = prefix + "-" + ++index + ".txt";
+    const file: WorkFile = {
+      id: s.nextFile++,
+      folder: "Trabalho",
+      name,
+      body: body.slice(0, 4000),
+    };
+    s.work.push(file);
+    s.log.push({
+      time: s.time,
+      pid,
+      text: "Relatório · Trabalho/" + name,
+      workId: file.id,
+    });
+    return file;
+  }
+  exportLog(indices: number[]) {
+    const s = this.state;
+    if (!s.online || !indices.length) return undefined;
+    const body = indices
+      .map((i) => s.log[i])
+      .filter(Boolean)
+      .map(line)
+      .join("\n");
+    if (!body || body.length > 4000) return undefined;
+    return this.report(
+      "eventos",
+      body,
+      s.processes.find((p) => p.name === "console" && p.status === "ativo")!
+        .pid,
+    );
+  }
+  control(cmd: string, pid: number) {
+    if (!this.state.online) return "Máquina desligada";
+    const s = this.state;
+    const p = s.processes.find((p) => p.pid === pid);
+    if (!p || !isJob(p)) return "Tarefa ausente, encerrada ou protegida";
+    if (cmd === "pausar" && p.due) {
+      p.left = p.due - s.time;
+      delete p.due;
+      p.status = "pausado";
+    } else if (cmd === "retomar" && p.left) {
+      p.due = s.time + p.left;
+      delete p.left;
+      p.status = "aguardando";
+    } else if (cmd === "cancelar") {
+      p.status = "encerrado";
+      delete p.due;
+      delete p.left;
+    } else return "Ação indisponível neste estado";
+    const message =
+      cmd === "pausar"
+        ? "Tarefa pausada"
+        : cmd === "retomar"
+          ? "Tarefa retomada"
+          : "Tarefa cancelada";
+    this.record(pid, message);
+    return message;
+  }
   advance() {
     const s = this.state;
     s.time++;
     for (const p of s.processes) {
       if (p.due !== s.time) continue;
+      if (p.name === "catálogo") {
+        p.status = "encerrado";
+        delete p.due;
+        const inventory = s.work
+          .map(
+            (f) =>
+              f.folder + "/" + f.name + " · " + f.body.length + " caracteres",
+          )
+          .join("\n");
+        if (
+          inventory.length > 4000 ||
+          !this.report("catalogo", inventory, p.pid)
+        )
+          this.record(p.pid, "Catálogo excede o limite de espaço");
+        continue;
+      }
       const source = s.disk.find((f) => f.name === "lote.sb")!;
       const file: FileEntry = {
         name: "copia.txt",
@@ -144,23 +377,160 @@ class Machine {
   }
 }
 
+export type Reader = "Lia" | "Nina";
+export type Finding = "revisao.txt" | "plantao.txt";
+export const decisions = {
+  fraca:
+    "Conclusão fraca. A revisão não comprova publicação. Confira o horário da cópia.",
+  parcial:
+    "Dossiê parcial entregue. A cópia antecede as 23h14 em 21 minutos. O jornal suspendeu a acusação. A autoria segue em aberto.",
+};
+export type Decision = keyof typeof decisions | "";
+export const saveKey = "desktop-dossie.piloto";
+
 export class Case {
   machines = { Redação: new Machine("Redação"), Chuva: new Machine("Chuva") };
   accepted = false;
   board: Event[] = [];
 
+  read: Record<Reader, boolean> = { Lia: false, Nina: false };
+  findings: Finding[] = [];
+  decision: Decision = "";
+  // Save only canonical case milestones. User-entered notes, names and commands
+  // stay in memory. Station snapshots never belong to the editorial record.
+  checkpoint() {
+    const proof = this.board[0];
+    return JSON.stringify({
+      version: 1,
+      accepted: this.accepted,
+      read: this.read,
+      findings: this.findings,
+      decision: this.decision,
+      proof: proof ? { pid: proof.pid, time: proof.time } : null,
+    });
+  }
+  static resume(raw: string) {
+    try {
+      const data = JSON.parse(raw);
+      if (
+        data.version !== 1 ||
+        data.accepted !== true ||
+        typeof data.read.Lia !== "boolean" ||
+        typeof data.read.Nina !== "boolean" ||
+        !Array.isArray(data.findings) ||
+        data.findings.length > 2 ||
+        !data.findings.every(
+          (f: unknown) => f === "revisao.txt" || f === "plantao.txt",
+        ) ||
+        !["", "fraca", "parcial"].includes(data.decision)
+      )
+        return null;
+      const game = new Case();
+      game.accepted = true;
+      game.read = { Lia: data.read.Lia, Nina: data.read.Nina };
+      game.findings = Array.from(new Set<Finding>(data.findings));
+      if (data.proof) {
+        const { pid, time } = data.proof;
+        const s = game.machines.Chuva.state;
+        if (
+          !Number.isSafeInteger(pid) ||
+          pid < 3 ||
+          !Number.isSafeInteger(time) ||
+          time < s.time + 2
+        )
+          return null;
+        // The board holds an independent historical copy, as after snapshot restore.
+        const source = s.disk.find((f) => f.name === "lote.sb")!;
+        game.board.push({
+          pid,
+          time,
+          text: "Extração CH-07",
+          file: {
+            name: "copia.txt",
+            access: "contrato",
+            proof: "CH-07",
+            body: source.body,
+          },
+        });
+        game.decision = data.decision;
+      } else if (data.decision) return null;
+      return game;
+    } catch {
+      return null;
+    }
+  }
+
   execute(host: Host, input: string): string {
     const m = this.machines[host],
       s = m.state;
-    const [cmd, arg] = input.trim().split(/\s+/);
+    const [cmd, arg = "", ...rest] = input.trim().split(/\s+/);
     if (cmd === "ajuda")
-      return "ligar desligar reiniciar salvar restaurar listar ler NOME processos logs recuperar avancar fixar";
+      return commands.map(([name, hint]) => name.padEnd(12) + hint).join("\n");
     if (["ligar", "desligar", "reiniciar", "salvar", "restaurar"].includes(cmd))
       return m.power(cmd);
     if (!s.online) return "Máquina desligada";
     switch (cmd) {
+      case "pasta": {
+        if (!arg) return s.folder;
+        const dest = folderByName(arg);
+        if (!dest) return "Pastas disponíveis · " + folders.join(", ");
+        m.navigate(dest);
+        return s.folder;
+      }
+      case "voltar":
+        m.history(false);
+        return s.folder;
       case "listar":
-        return s.disk.map((f) => f.name + " · " + f.access).join("\n");
+        return s.folder === "Fontes"
+          ? s.disk.map((f) => f.name + " · " + f.access).join("\n")
+          : m.working.map((f) => f.name).join("\n") || "Pasta vazia";
+      case "buscar": {
+        const q = fold([arg, ...rest].join(" ").trim());
+        if (!q) return "Informe um termo";
+        const files =
+          s.folder === "Fontes"
+            ? s.disk.filter(
+                (f) =>
+                  f.access === "livre" ||
+                  (f.access === "contrato" && this.accepted),
+              )
+            : m.working;
+        return (
+          files
+            .filter((f) => fold(f.name + " " + f.body).includes(q))
+            .map((f) => f.name)
+            .join("\n") || "Nenhum resultado"
+        );
+      }
+      case "criar":
+      case "editar":
+      case "copiar":
+      case "mover":
+      case "renomear": {
+        if (!arg) return "Informe o nome do arquivo";
+        const result = m.change({
+          op: cmd,
+          name: arg,
+          target: rest.join(" "),
+          body: rest.join(" "),
+        });
+        return (
+          result.error ||
+          "Salvo · " + result.file!.folder + "/" + result.file!.name
+        );
+      }
+      case "catalogar": {
+        if (!s.work.length) return "Crie um arquivo em Trabalho ou Arquivo";
+        if (s.processes.some((p) => p.name === "catálogo" && isJob(p)))
+          return "Catálogo em andamento";
+        const pid = m.spawn("catálogo", s.time + 3);
+        m.record(pid, "Inventário agendado");
+        return "Catálogo · PID " + pid + " · avance 3 segundos";
+      }
+      case "pausar":
+      case "retomar":
+      case "cancelar":
+        return m.control(cmd, Number(arg));
       case "processos":
         return s.processes
           .map(
@@ -175,8 +545,13 @@ export class Case {
         return clock(s.time);
       case "ler":
       case "fixar": {
+        if (cmd === "ler" && s.folder !== "Fontes")
+          return (
+            m.working.find((f) => fold(f.name) === fold(arg))?.body ??
+            "Arquivo ausente"
+          );
         const file = s.disk.find(
-          (f) => f.name === (cmd === "fixar" ? "copia.txt" : arg),
+          (f) => f.name === (cmd === "fixar" ? "copia.txt" : fold(arg)),
         );
         if (!file) return "Arquivo ausente";
         if (file.access === "sistema") return "Leitura reservada ao sistema";
@@ -194,7 +569,8 @@ export class Case {
         if (!s.disk.some((f) => f.name === "lote.sb"))
           return "Lote disponível apenas em Chuva";
         if (s.disk.some((f) => f.proof)) return "Cópia já disponível";
-        if (s.processes.some((p) => p.due)) return "Extração em andamento";
+        if (s.processes.some((p) => p.name === "extrator" && isJob(p)))
+          return "Extração em andamento";
         const pid = m.spawn("extrator", s.time + 2);
         m.record(pid, "Extração agendada");
         return "Extração em andamento · avance 2 segundos";

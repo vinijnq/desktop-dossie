@@ -1,11 +1,21 @@
-import React from "react";
-import { clock, hosts } from "../kernel";
+import React, { useState } from "react";
+import {
+  clock,
+  hosts,
+  decisions,
+  type Case,
+  type Reader,
+  type Decision,
+} from "../kernel";
 import { Icon, Waves, type App } from "./icons";
 import { Tools, type ToolProps } from "./Tools";
 interface Props extends ToolProps {
   notice: string;
-  verdict: string;
-  setVerdict: (v: string) => void;
+  saved: Case | null;
+  feedback: string;
+  checkpoint: () => void;
+  resume: () => void;
+  restart: () => void;
 }
 export function Content(props: Props) {
   const {
@@ -13,14 +23,26 @@ export function Content(props: Props) {
     game,
     host,
     switchHost,
-
     select,
     run,
     open,
     notice,
-    verdict,
-    setVerdict,
+    saved,
+    feedback,
+    checkpoint,
+    resume,
+    restart,
+    update,
   } = props;
+  const [confirm, setConfirm] = useState(false);
+  const mark = (who: Reader) => {
+    game.read[who] = !game.read[who];
+    update();
+  };
+  const decide = (choice: Decision) => {
+    game.decision = choice;
+    update();
+  };
   const m = game.machines[host],
     s = m.state;
   const job = s.processes.find((p) => p.due);
@@ -52,16 +74,39 @@ export function Content(props: Props) {
             “A edição fecha à meia-noite. Temos base pra repetir essa acusação?
             Preciso de uma cópia com horário.”
           </blockquote>
+          {game.accepted && (
+            <div className="steps">
+              <span>
+                {Number(game.read.Lia) + Number(game.read.Nina)} de 2 mensagens
+                lidas
+              </span>
+              <span>{proof ? "CH-07 fixada" : "Cópia pendente"}</span>
+              <span>
+                {game.decision === "parcial" ? "Entregue" : "Em apuração"}
+              </span>
+            </div>
+          )}
+          {(game.accepted || saved) && (
+            <small className="saveNote" role="status">
+              {feedback ||
+                "Guarda o contrato, leituras e mural. As estações reiniciam ao retomar."}
+            </small>
+          )}
         </div>
         <footer>
           {game.accepted ? (
             <>
-              <span>Contrato aceito</span>
+              <button onClick={checkpoint}>Salvar progresso</button>
+              {link("Mural")}
               {link("Mensagens", "Ler mensagens")}
             </>
           ) : (
             <>
-              <span>À espera de resposta</span>
+              {saved ? (
+                <button onClick={resume}>Retomar progresso</button>
+              ) : (
+                <span>À espera de resposta</span>
+              )}
               <button
                 className="primary"
                 onClick={() => {
@@ -91,6 +136,13 @@ export function Content(props: Props) {
               <div>
                 <b>Lia</b>
                 <time>23h19</time>
+                <button
+                  className="mark"
+                  aria-pressed={game.read.Lia}
+                  onClick={() => mark("Lia")}
+                >
+                  {game.read.Lia ? "Marcar como não lida" : "Marcar como lida"}
+                </button>
                 <p>
                   Revisei a planilha antes da última barca. Não publiquei nada.
                   Deixei o histórico na Redação. Pergunta pra Nina se a página
@@ -103,6 +155,13 @@ export function Content(props: Props) {
               <div>
                 <b>Nina</b>
                 <time>23h22</time>
+                <button
+                  className="mark"
+                  aria-pressed={game.read.Nina}
+                  onClick={() => mark("Nina")}
+                >
+                  {game.read.Nina ? "Marcar como não lida" : "Marcar como lida"}
+                </button>
                 <p>
                   Achei a nota 07 na estação Chuva. Em Arquivos, recupere a
                   cópia e avance o relógio duas vezes. Veja se o anexo já estava
@@ -113,8 +172,10 @@ export function Content(props: Props) {
             <footer>
               <button
                 onClick={() => {
+                  game.read.Lia = true;
+                  update();
                   switchHost("Redação");
-                  select("revisao.txt");
+                  select("revisao.txt", "Fontes", "Redação");
                   open("Arquivos");
                 }}
               >
@@ -124,8 +185,10 @@ export function Content(props: Props) {
               <button
                 className="primary"
                 onClick={() => {
+                  game.read.Nina = true;
+                  update();
                   switchHost("Chuva");
-                  select("indice.txt");
+                  select("indice.txt", "Fontes", "Chuva");
                   open("Arquivos");
                 }}
               >
@@ -138,7 +201,33 @@ export function Content(props: Props) {
     );
   if (app === "Mural")
     return (
-      <article className="board">
+      <article
+        className="board"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setConfirm(false);
+        }}
+      >
+        {game.findings.map((name) => (
+          <div key={name} className="finding">
+            <div>
+              <b>Redação / {name}</b>
+              <p>
+                {
+                  game.machines.Redação.state.disk.find((f) => f.name === name)
+                    ?.body
+                }
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                game.findings = game.findings.filter((n) => n !== name);
+                update();
+              }}
+            >
+              Desafixar
+            </button>
+          </div>
+        ))}
         {!proof ? (
           <>
             <h2>Nenhuma prova fixada</h2>
@@ -154,6 +243,8 @@ export function Content(props: Props) {
                   select(
                     game.machines.Chuva.state.disk.find((f) => f.proof)?.name ??
                       "indice.txt",
+                    "Fontes",
+                    "Chuva",
                   );
                   open("Arquivos");
                 }}
@@ -174,37 +265,32 @@ export function Content(props: Props) {
               <p>{proof.file?.body}</p>
               <small>Extraída às {clock(proof.time)}</small>
             </div>
-            {verdict ? (
+            {game.decision ? (
               <>
-                <p role="status">{verdict}</p>
+                <p role="status">{decisions[game.decision]}</p>
                 <footer>
-                  <button onClick={() => setVerdict("")}>
-                    Rever conclusão
-                  </button>
-                  <button onClick={() => location.reload()}>Novo caso</button>
+                  <button onClick={() => decide("")}>Rever conclusão</button>
+                  {confirm ? (
+                    <>
+                      <span>Apagar o progresso?</span>
+                      <button onClick={() => setConfirm(false)}>
+                        Cancelar
+                      </button>
+                      <button onClick={restart}>Recomeçar</button>
+                    </>
+                  ) : (
+                    <button onClick={() => setConfirm(true)}>Novo caso</button>
+                  )}
                 </footer>
               </>
             ) : (
               <>
                 <p>Qual conclusão enviar ao editor?</p>
                 <div className="row">
-                  <button
-                    onClick={() =>
-                      setVerdict(
-                        "Conclusão fraca. A revisão não comprova publicação. Confira o horário da cópia.",
-                      )
-                    }
-                  >
+                  <button onClick={() => decide("fraca")}>
                     Lia publicou às 23h14
                   </button>
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      setVerdict(
-                        "Dossiê parcial entregue. A cópia antecede as 23h14 em 21 minutos. O jornal suspendeu a acusação. A autoria segue em aberto.",
-                      )
-                    }
-                  >
+                  <button className="primary" onClick={() => decide("parcial")}>
                     O anexo já era público
                   </button>
                 </div>
@@ -212,13 +298,24 @@ export function Content(props: Props) {
             )}
           </>
         )}
+        {game.accepted && (
+          <div className="row save">
+            <button onClick={checkpoint}>Salvar progresso</button>
+            <small role="status">
+              {feedback || "Somente o caso e o mural"}
+            </small>
+          </div>
+        )}
       </article>
     );
   if (app !== "Máquinas") return <Tools {...props} />;
   const tick = (
     <footer>
       {job?.due ? (
-        <span role="status">Extração em curso · {job.due - s.time} s</span>
+        <span role="status">
+          {job.name === "extrator" ? "Extração" : "Catálogo"} em curso ·{" "}
+          {job.due - s.time} s
+        </span>
       ) : (
         <span>Relógio da estação</span>
       )}
@@ -252,10 +349,15 @@ export function Content(props: Props) {
         {link("Terminal", "Abrir console")}
       </div>
       <h3>Snapshot de {host}</h3>
+      <small>
+        Agora · {s.work.length} arquivos de trabalho ·{" "}
+        {s.processes.filter((p) => p.status !== "encerrado").length} processos
+        em execução
+      </small>
       <p>
         {clock(m.snapshot.time)} · {m.snapshot.online ? "Ligada" : "Desligada"}{" "}
-        · {m.snapshot.disk.length} arquivos. Restaurar substitui o estado desta
-        máquina e preserva o mural.
+        · {m.snapshot.work.length} arquivos de trabalho. Restaurar substitui o
+        estado desta máquina e preserva o mural.
       </p>
       <div className="row">
         <button onClick={() => run("salvar")}>Salvar snapshot</button>

@@ -264,6 +264,178 @@ try {
   console.log(
     "Chromium OK · menus, ordenação, divisória e janelas lado a lado",
   );
+  // No pointer or programmatic focus in this sequence.
+  const type = (s) => page.keyboard.insertText(s);
+  const tabButton = async (name) => {
+    for (let i = 0; i < 55; i++) {
+      if (
+        await front
+          .getByRole("button", { name, exact: true })
+          .and(page.locator(":focus"))
+          .count()
+      ) {
+        await key("Enter");
+        return;
+      }
+      await key("Tab");
+    }
+    throw Error("Foco inacessível · " + name);
+  };
+  const command = async (s) => {
+    await type(s);
+    await key("Enter");
+  };
+  const workRow = front.locator(".work tr[aria-selected=true]");
+  for (const width of [1280, 430]) {
+    await page.setViewportSize({ width, height: 790 });
+    await page.reload();
+    await tabButton("Aceitar contrato");
+    await tabButton("Abrir Chuva");
+    await tabButton("Trabalho");
+    await key("Control+n");
+    await type("cais.txt");
+    await key("Tab");
+    await type("Última barca");
+    await key("Control+Enter");
+    await front.locator(".work tr:focus").waitFor();
+    await key("Shift+F10");
+    await front.locator(".popup button:focus").waitFor();
+    await key("ArrowDown");
+    await key("Enter");
+    await command("nota.txt");
+    await front.locator(".work tr:focus").waitFor();
+    assert.match(await workRow.innerText(), /nota.txt/);
+    await key("F2");
+    await command("NOTA.txt");
+    await check("Já existe");
+    await key("Escape");
+    await front.locator(".work tr:focus").waitFor();
+    await key("Enter");
+    assert.equal(
+      await front.getByLabel("Conteúdo").inputValue(),
+      "Última barca",
+    );
+    await key("Escape");
+    await key("Alt+6");
+    await type("ler no");
+    await key("Tab");
+    assert.equal(await prompt.inputValue(), "ler nota.txt");
+    await key("Enter");
+    await check("Última barca");
+    await key("ArrowUp");
+    assert.equal(await prompt.inputValue(), "ler nota.txt");
+    await key("Escape");
+    await command("catalogar");
+    await key("Alt+7");
+    await tabButton("Pausar");
+    await check("Pausada");
+    await tabButton("Retomar");
+    await key("Alt+6");
+    for (let i = 0; i < 3; i++) await command("avancar");
+    await key("Alt+8");
+    await type("Relatório");
+    await check("catalogo-2.txt");
+    await tabButton("Abrir catalogo-2.txt");
+    await check("Trabalho/nota.txt");
+    await key("Alt+6");
+    await command("recuperar");
+    await command("avancar");
+    await command("avancar");
+    await key("Alt+5");
+    assert.match(await workRow.innerText(), /catalogo-2/);
+    await tabButton("Fontes");
+    await tabButton("Fixar no mural");
+    await tabButton("O anexo já era público");
+    await tabButton("Salvar progresso");
+    await check("Progresso salvo");
+    await page.reload();
+    await tabButton("Retomar progresso");
+    await check("Dossiê parcial");
+    await check("CH-07");
+    console.log(
+      "Chromium OK · teclado, catálogo, evidência e retomada · " + width,
+    );
+  }
+  // Pointer path, including a real context menu, across two isolated stations.
+  for (const width of [1280, 430]) {
+    await page.setViewportSize({ width, height: 790 });
+    await page.reload();
+    await click("Aceitar contrato");
+    await click("Ver revisão");
+    await click("Fixar referência");
+    await open("Mensagens");
+    await click("Abrir Chuva");
+    await click("Trabalho");
+    await click("＋ Novo arquivo");
+    await front.getByLabel("Nome", { exact: true }).fill("nota.txt");
+    await front.getByLabel("Conteúdo").fill("Barca");
+    await click("Salvar");
+    await workRow.dblclick();
+    await front.getByLabel("Conteúdo").fill("Barca da noite");
+    await click("Salvar");
+    await workRow.click({ button: "right" });
+    await click("Copiar", front.locator(".popup"));
+    await click("Salvar");
+    await click("Mover");
+    await click("Salvar");
+    await check("copia-nota.txt");
+    await click("Voltar");
+    await check("nota.txt");
+    await click("Avançar pasta");
+    await click("Redação");
+    await click("Trabalho");
+    await check("Pasta vazia");
+    await click("Chuva");
+    await check("Barca da noite");
+    await click("Catalogar");
+    await click("Ver tarefa");
+    await click("Cancelar tarefa");
+    await check("Tarefa cancelada");
+    await click("Ver registros");
+    await find.fill("cancelada");
+    await click("Exportar eventos (1)");
+    await check("Salvo em Trabalho");
+    await open("Arquivos");
+    await click("Trabalho");
+    await front.getByRole("row").filter({ hasText: "eventos-" }).click();
+    await check("Tarefa cancelada");
+    console.log(
+      "Chromium OK · ponteiro, cópia, estações e exportação · " + width,
+    );
+  }
+  await page.reload();
+  await click("Aceitar contrato");
+  await click("Abrir Chuva");
+  await click("Trabalho");
+  await open("Terminal");
+  await command("criar carta.txt Cais");
+  await command("catalogar");
+  await command("recuperar");
+  await open("Arquivos");
+  await click("Ver tarefa");
+  await check("PID 3 · catálogo");
+  await open("Arquivos");
+  await click("Fontes");
+  await click("Acompanhar extração");
+  await check("PID 4 · extrator");
+  await open("Arquivos");
+  await click("Trabalho");
+  await workRow.dblclick();
+  await front.getByLabel("Conteúdo").fill("rascunho");
+  await open("Terminal");
+  await command("editar carta.txt nova versão");
+  await open("Arquivos");
+  await click("Salvar");
+  await check("Arquivo alterado no Terminal");
+  await click("Cancelar");
+  await check("nova versão");
+  await click("Ver registros");
+  await check("Edição · Trabalho/carta.txt");
+  await click("Abrir carta.txt");
+  await check("nova versão");
+  console.log(
+    "Chromium OK · dois PIDs simultâneos, conflito de edição e registro",
+  );
   assert.deepEqual(errors, []);
   console.log("Chromium OK · investigação, snapshot, mural e janelas");
 } finally {

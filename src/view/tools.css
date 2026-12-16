@@ -664,3 +664,359 @@ dd {
     font-size: 11px;
   }
 }
+
+/* Local navigation and document operations */
+.finder .location {
+  gap: 5px;
+}
+.station .toolbar .location button {
+  font: 19px/1 system-ui;
+  width: 25px;
+  min-height: 25px;
+  padding: 0 0 3px;
+}
+.location svg {
+  margin-inline: 4px 1px;
+}
+.work {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.commands {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 3px 6px;
+  gap: 4px;
+  background: var(--side);
+}
+.commands button {
+  padding: 3px 8px;
+  background: none;
+  border: 0;
+  font-weight: 500;
+  min-height: 24px;
+}
+.commands button[aria-pressed="true"] {
+  background: var(--select);
+}
+.commands small {
+  margin-left: auto;
+  padding-right: 5px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.popup {
+  position: absolute;
+  z-index: 6;
+  background: var(--bar);
+  border: 1px solid #ffffff30;
+  box-shadow: 0 9px 22px #0006;
+  border-radius: 7px;
+  display: grid;
+  min-width: 145px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 4px;
+}
+.popup button {
+  padding-inline: 10px;
+  background: none;
+  justify-content: flex-start;
+  min-height: 27px;
+  border: 0;
+  font-weight: 500;
+}
+.popup button:is(:focus, :hover) {
+  background: #3a526c;
+  outline: none;
+}
+.popup button:last-child {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 18px;
+  overflow: auto;
+  background: var(--desk);
+  flex: 1;
+  min-height: 0;
+}
+.editor h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.editor label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+.editor :is(input, textarea, select) {
+  flex: 1;
+  min-width: 0;
+  border-radius: 4px;
+  border: 1px solid #ffffff30;
+  background: var(--base);
+  padding: 6px 9px;
+  font: inherit;
+  color: var(--fg);
+}
+.editor textarea {
+  resize: none;
+  min-height: 76px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.editor .row {
+  margin-top: auto;
+  justify-content: flex-end;
+}
+.editor [role="alert"] {
+  color: #e5ad90;
+}
+.note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.6;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 4px;
+}
+.inspector h3,
+.finding,
+.doc,
+.exported,
+.event {
+  overflow-wrap: anywhere;
+}
+.inspector button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.exported {
+  padding: 6px 10px;
+}
+.logActions {
+  justify-content: space-between;
+  position: sticky;
+  left: 0;
+}
+.job {
+  display: grid;
+  margin-top: 12px;
+  gap: 6px;
+}
+.job progress {
+  width: 100%;
+  accent-color: #86b2ce;
+  height: 7px;
+}
+.job .row {
+  margin-top: 3px;
+}
+.state.pausado:before {
+  background: #c69ee0;
+}
+.terminal output {
+  color: var(--muted);
+  padding: 4px 16px;
+  overflow-wrap: anywhere;
+  max-height: 54px;
+  overflow: auto;
+}
+.terminal label b {
+  font-size: 12px;
+}
+.message .mark {
+  margin-left: 12px;
+  background: none;
+  border: 0;
+  padding: 0 5px;
+  color: #c6d9ea;
+  font-weight: 500;
+}
+.mark[aria-pressed="true"] {
+  color: var(--muted);
+}
+.finding,
+.steps,
+.save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.finding p {
+  margin: 4px 0;
+  color: #c9cbd0;
+}
+.finding + .evidence {
+  padding-top: 16px;
+}
+.steps {
+  font-size: 12px;
+  color: var(--fg);
+  margin-top: 12px;
+}
+.saveNote {
+  display: block;
+  margin-top: 10px;
+}
+.save {
+  justify-content: flex-start;
+  border: 0;
+}
+@container (max-width:600px) {
+  .station.finder .places {
+    flex-wrap: wrap;
+  }
+  .places .folders {
+    display: flex;
+    gap: 1px;
+  }
+  .places .folders button {
+    width: auto;
+  }
+  .finder .location {
+    font-size: 12px;
+    gap: 1px;
+  }
+  .finder .location span,
+  .finder .location svg {
+    display: none;
+  }
+  .station.finder .search {
+    min-width: 96px;
+    flex: 1;
+  }
+  .station.finder .places .tabs svg,
+  .places .folders svg {
+    display: none;
+  }
+  .commands small {
+    max-width: 48%;
+  }
+  .terminal label b {
+    font-size: 11px;
+  }
+}
+@container (min-width:491px) and (max-width:600px) {
+  .places .folders {
+    display: block;
+  }
+  .places .folders button {
+    width: 100%;
+  }
+}
+@container (max-width:490px) {
+  .station.finder .places {
+    padding-inline: 3px;
+    gap: 3px;
+  }
+  .station.finder .places button {
+    padding: 4px 5px;
+    font-size: 11.5px;
+  }
+  .places .folders {
+    padding-left: 3px;
+    border-left: 1px solid var(--line);
+  }
+  .commands small {
+    max-width: 39%;
+    font-size: 11px;
+  }
+  .editor {
+    padding: 11px;
+  }
+}
+
+.inspector:has(.editor) {
+  display: flex;
+  padding: 0;
+}
+.inspector .editor {
+  min-width: 0;
+  background: inherit;
+  gap: 10px;
+  padding: 14px;
+}
+.editor:not(:has(textarea)) .row {
+  margin-top: 1px;
+}
+.editor input {
+  width: 0;
+}
+.work th:last-child {
+  width: 105px;
+}
+.work th:last-child button {
+  flex-direction: row-reverse;
+}
+.work .size {
+  text-align: right;
+}
+.records {
+  scroll-padding-top: 29px;
+}
+.events {
+  table-layout: fixed;
+}
+.events :is(th, td):first-child {
+  width: 81px;
+}
+.events :is(th, td):nth-child(2) {
+  width: 46px;
+  text-align: right;
+}
+.events td:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.work table {
+  table-layout: fixed;
+}
+.work td:first-child .doc {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.work .doc svg {
+  display: inline;
+  vertical-align: -3px;
+  margin-right: 7px;
+}
+
+.finder :is(.places, .toolbar)[inert] {
+  opacity: 0.62;
+}
+.logTable .logActions {
+  top: 0;
+  z-index: 2;
+  flex: none;
+}
+.logTable thead {
+  top: 31px;
+}
+.logTable {
+  scroll-padding-top: 60px;
+}
+
+.inspector:focus {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
