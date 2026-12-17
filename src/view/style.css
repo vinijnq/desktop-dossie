@@ -613,7 +613,7 @@ blockquote {
     display: none;
   }
   nav button {
-    width: 11vw;
+    width: calc((100% - 32px) / 9);
     padding: 0;
   }
   nav svg {
@@ -643,5 +643,201 @@ blockquote {
   }
   button {
     transition: background-color 0.1s;
+  }
+}
+
+/* Editorial desk: a chronological register, then one report with its sources. */
+.case-timeline {
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--side);
+  padding: 0 12px;
+}
+.case-timeline summary {
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: 650;
+}
+.case-timeline summary span {
+  float: right;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.case-timeline ol,
+.interview ol,
+.sent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.case-timeline li {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0 8px;
+}
+.timeline-clock {
+  color: #bac4ca;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.case-timeline li p {
+  margin: 5px 0 2px;
+}
+.dossier {
+  margin-block: 15px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.dossier-heading p {
+  margin: 0;
+  color: #bfc8ce;
+  font-size: 12px;
+}
+.dossier h2 {
+  margin: 4px 0 13px;
+  font: 600 23px/1.17 Lora, serif;
+  letter-spacing: -0.03em;
+}
+.dossier fieldset {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0 0 14px;
+  border: 0;
+}
+.dossier legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+.hypotheses button,
+.source-list label {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  gap: 9px;
+  margin-top: 3px;
+  min-height: 34px;
+  padding: 4px 8px;
+  text-align: left;
+  color: var(--fg);
+  white-space: normal;
+}
+.hypotheses button {
+  background: transparent;
+  border-color: var(--line);
+}
+.hypotheses button[aria-pressed="true"] {
+  background: #34414a;
+  border-color: #72838e;
+}
+.hypotheses i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #a7b1b8;
+  border-radius: 50%;
+}
+.hypotheses button[aria-pressed="true"] i {
+  background: #a6c6df;
+  box-shadow: inset 0 0 0 2px #34414a;
+}
+.source-list label {
+  cursor: pointer;
+  border-top: 1px solid var(--line);
+}
+.source-list label:hover {
+  background: var(--hover);
+}
+.source-list input {
+  margin: 0;
+  accent-color: var(--focus);
+  flex-shrink: 0;
+}
+.source-list label span,
+.sent dd {
+  display: flex;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.dossier-actions,
+.dossier-output,
+.interview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dossier-actions {
+  margin-top: 12px;
+}
+.dossier-output,
+.verdict-reason {
+  border-left: 2px solid #728692;
+  padding: 7px 10px;
+  background: var(--side);
+}
+.dossier-output {
+  margin-top: 10px;
+}
+.dossier-error {
+  color: #ffb8aa;
+}
+.sent {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 16px 0;
+}
+.sent dt,
+.sent small {
+  color: var(--muted);
+}
+.sent dd {
+  margin: 0;
+}
+.sent li + li {
+  margin-top: 3px;
+}
+.interview {
+  border-top: 1px solid var(--line);
+  margin-top: 13px;
+  padding-top: 11px;
+}
+.interview .turn b {
+  display: block;
+  font-weight: 650;
+  font-size: 11px;
+}
+.interview .turn p {
+  margin: 3px 0;
+}
+.interview .turn {
+  border-left: 2px solid var(--line);
+  padding: 4px 9px;
+  margin: 0 0 8px;
+}
+.interview .answer {
+  background: var(--side);
+  border-color: #859ca7;
+}
+.interview-actions small {
+  flex-basis: 100%;
+}
+.interview-actions button {
+  white-space: normal;
+  text-align: left;
+}
+@media (max-width: 480px) {
+  .sent {
+    gap: 5px;
+    grid-template-columns: 1fr;
+  }
+  .sent dd {
+    margin-bottom: 5px;
   }
 }

@@ -2,13 +2,14 @@ import React, { useState } from "react";
 import {
   clock,
   hosts,
-  decisions,
   type Case,
   type Reader,
-  type Decision,
 } from "../kernel";
 import { Icon, Waves, type App } from "./icons";
 import { Tools, type ToolProps } from "./Tools";
+import { CaseTimeline, Dossier, InterviewPane } from "./Investigation";
+import { CaseLab } from "./CaseLab";
+import { interviews, newsroom } from "../pilot.ts";
 interface Props extends ToolProps {
   notice: string;
   saved: Case | null;
@@ -34,16 +35,28 @@ const mail = [
     station: "Chuva",
     action: "Abrir Chuva",
   },
+  {
+    who: "Mauro",
+    time: "Plantão",
+    text: "Ainda estou no fechamento da nota 07. Se for sobre a publicação, me manda a pergunta por aqui.",
+    file: "publicacao.txt",
+    station: "Redação",
+    action: "Ver registro da publicação",
+  },
 ] as const;
 function Mailbox({ game, switchHost, select, open, update }: Props) {
   const [query, search] = useState("");
   const [view, filter] = useState("Todas");
   const [person, edit] = useState<Reader>();
-  const messages = mail.filter(
+  const [thread, showThread] = useState<Reader>();
+  const contacts = game.canContactMauro ? mail : mail.filter(({ who }) => who !== "Mauro");
+  const messages = contacts.filter(
     ({ who, text }) =>
       (view === "Todas" ||
         (view === "Não lidas" ? !game.read[who] : game.drafts[who])) &&
-      [who, text, game.drafts[who]]
+      [who, text, game.drafts[who], ...game.interviews
+        .filter((id) => interviews[id].who === who)
+        .flatMap((id) => [interviews[id].question, interviews[id].answer])]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -58,6 +71,7 @@ function Mailbox({ game, switchHost, select, open, update }: Props) {
         }
         if (e.key === "Escape") {
           if (person) edit(undefined);
+          else if (thread) showThread(undefined);
           else search("");
         }
       }}
@@ -70,6 +84,7 @@ function Mailbox({ game, switchHost, select, open, update }: Props) {
               aria-pressed={v === view}
               onClick={() => {
                 edit(undefined);
+                showThread(undefined);
                 filter(v);
               }}
             >
@@ -129,6 +144,19 @@ function Mailbox({ game, switchHost, select, open, update }: Props) {
                 {action}
               </button>
               <button
+                aria-expanded={thread === who}
+                onClick={() => {
+                  game.read[who] = true;
+                  search("");
+                  filter("Todas");
+                  edit(undefined);
+                  showThread(thread === who ? undefined : who);
+                  update();
+                }}
+              >
+                {thread === who ? "Fechar conversa" : "Conversar com " + who}
+              </button>
+              <button
                 className="inline"
                 onClick={() => {
                   search("");
@@ -143,6 +171,7 @@ function Mailbox({ game, switchHost, select, open, update }: Props) {
                     : "Rascunho"}
               </button>
             </div>
+            {thread === who && <InterviewPane key={who} who={who} game={game} update={update} />}
             {person === who && (
               <div className="draft">
                 <textarea
@@ -178,7 +207,7 @@ function Mailbox({ game, switchHost, select, open, update }: Props) {
       ))}
       <footer>
         <small>
-          {Object.values(game.read).filter(Boolean).length} de 2 lidas
+          {contacts.filter(({ who }) => game.read[who]).length} de {contacts.length} lidas
         </small>
         <button onClick={() => open("Máquinas")}>Máquinas</button>
       </footer>
@@ -218,24 +247,26 @@ export function Content(props: Props) {
     restart,
     update,
   } = props;
-  const [confirm, setConfirm] = useState(false);
   const [restore, confirmRestore] = useState<string>();
   const [brief, showBrief] = useState(false);
   const [organize, arrange] = useState(false);
-  const decide = (choice: Decision) => {
-    game.decision = choice;
-    update();
-  };
   const m = game.machines[host],
     s = m.state;
   const job = s.processes.find((p) => p.due);
 
   const proof = game.board[0];
+  const readers = game.canContactMauro ? (["Lia", "Nina", "Mauro"] as const) : (["Lia", "Nina"] as const);
+  const openSource = (station: typeof host, file: string, folder: "Fontes" | "Trabalho" = "Fontes") => {
+    switchHost(station);
+    select(file, folder, station);
+    open("Arquivos");
+  };
   const link = (a: App, label: string = a) => (
     <button className="primary" onClick={() => open(a)}>
       {label}
     </button>
   );
+  if (app === "Laboratório") return <CaseLab embedded />;
   if (app === "Contrato")
     return (
       <article className="contract">
@@ -263,19 +294,19 @@ export function Content(props: Props) {
           ) : (
             <>
               <strong className="phase">
-                {game.decision === "parcial"
-                  ? "Entregue"
+                {game.decision === "fraca"
+                  ? "Revisão solicitada"
                   : game.decision
-                    ? "Revisão solicitada"
-                    : proof
-                      ? "Pronto para concluir"
+                    ? "Entregue"
+                    : game.knownSources.length
+                      ? "Em apuração · fontes fixadas"
                       : "Em apuração"}
               </strong>
               <div className="milestones">
                 <button onClick={() => open("Mensagens")}>
                   Mensagens
                   <span>
-                    {Number(game.read.Lia) + Number(game.read.Nina)} de 2 lidas
+                    {readers.filter((who) => game.read[who]).length} de {readers.length} lidas
                   </span>
                 </button>
                 <button
@@ -292,16 +323,22 @@ export function Content(props: Props) {
                   Página da Linha Clara
                   <span>{proof ? "CH-07 fixada" : "Conferir em Chuva"}</span>
                 </button>
+                <button onClick={() => openSource("Redação", "publicacao.txt")}>
+                  Registro da publicação
+                  <span>{game.findings.includes("publicacao.txt") ? "LC-48 fixado" : "Consultar Redação"}</span>
+                </button>
+                <button onClick={() => openSource("Redação", "recibo-turno.txt")}>
+                  Recibo da mesa
+                  <span>{game.findings.includes("recibo-turno.txt") ? "RT-50 fixado" : "Consultar Redação"}</span>
+                </button>
                 <button onClick={() => open("Mural")}>
-                  Conclusão
+                  Dossiê
                   <span>
-                    {game.decision === "parcial"
-                      ? "Ver entrega"
-                      : game.decision
-                        ? "Rever no mural"
-                        : proof
-                          ? "Responder"
-                          : "Aguarda prova"}
+                    {game.decision
+                      ? "Ver devolutiva"
+                      : game.knownSources.length
+                        ? "Escrever conclusão"
+                        : "Aguarda prova"}
                   </span>
                 </button>
               </div>
@@ -326,6 +363,7 @@ export function Content(props: Props) {
           )}
         </div>
         <footer>
+          <button className="inline" onClick={() => open("Laboratório")}>Laboratório de casos</button>
           {game.accepted ? (
             <>
               <button className="inline" onClick={() => showBrief(!brief)}>
@@ -365,7 +403,7 @@ export function Content(props: Props) {
         {link("Contrato")}
       </article>
     );
-  function organization<T>(items: T[], i: number, label: string) {
+  function organization<T>(items: T[], i: number, label: string, remove?: () => void, locked = false) {
     function swap(to: number) {
       const source = items[i];
       items[i] = items[to];
@@ -385,9 +423,10 @@ export function Content(props: Props) {
               ↓
             </button>
           )}
-          <button
+          <button disabled={locked} title={locked ? "Reveja a entrega antes de desafixar uma fonte citada" : undefined}
             onClick={() => {
-              items.splice(i, 1);
+              if (remove) remove();
+              else items.splice(i, 1);
               update();
             }}
           >
@@ -403,11 +442,11 @@ export function Content(props: Props) {
         className="board"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
-            setConfirm(false);
             arrange(false);
           }
         }}
       >
+        {game.accepted && <CaseTimeline game={game} openSource={openSource} openMail={() => open("Mensagens")} />}
         {(game.findings.length > 0 || game.notes.length > 0) && (
           <div className="toolbar">
             <b>Material de apoio</b>
@@ -438,79 +477,33 @@ export function Content(props: Props) {
                 }
               </p>
             </div>
-            {organization(game.findings, i, name)}
+            {organization(game.findings, i, name, () => game.unpinFinding(name),
+              game.report?.citations.includes(newsroom[name].id))}
           </div>
         ))}
-        {!proof ? (
-          <>
+        {!proof && !game.knownSources.length && (
+          <div className="board-empty">
             <h2>Nenhuma prova fixada</h2>
-            <p>
-              Recupere a cópia da página na estação Chuva e fixe o arquivo no
-              mural.
-            </p>
+            <p>Abra documentos de Redação ou recupere uma cópia em Chuva para começar a comparar as fontes.</p>
             {game.accepted ? (
-              <button
-                className="primary"
-                onClick={() => {
-                  switchHost("Chuva");
-                  select(
-                    game.machines.Chuva.state.disk.find((f) => f.proof)?.name ??
-                      "indice.txt",
-                    "Fontes",
-                    "Chuva",
-                  );
-                  open("Arquivos");
-                }}
-              >
-                Abrir Chuva
-              </button>
-            ) : (
-              link("Contrato")
-            )}
-          </>
-        ) : (
-          <>
-            <div className="paper evidence">
-              <div className="byline">
-                <b>Chuva / {proof.file?.proof}</b>
-                <small>PID {proof.pid}</small>
-              </div>
-              <p>{proof.file?.body}</p>
-              <small>Extraída às {clock(proof.time)}</small>
-            </div>
-            {game.decision ? (
-              <>
-                <p role="status">{decisions[game.decision]}</p>
-                <footer>
-                  <button onClick={() => decide("")}>Rever conclusão</button>
-                  {confirm ? (
-                    <>
-                      <span>Apagar o progresso?</span>
-                      <button onClick={() => setConfirm(false)}>
-                        Cancelar
-                      </button>
-                      <button onClick={restart}>Recomeçar</button>
-                    </>
-                  ) : (
-                    <button onClick={() => setConfirm(true)}>Novo caso</button>
-                  )}
-                </footer>
-              </>
-            ) : (
-              <>
-                <p>Qual conclusão enviar ao editor?</p>
-                <div className="row">
-                  <button onClick={() => decide("fraca")}>
-                    Lia publicou às 23h14
-                  </button>
-                  <button className="primary" onClick={() => decide("parcial")}>
-                    O anexo já era público
-                  </button>
-                </div>
-              </>
-            )}
-          </>
+              <button className="primary" onClick={() => openSource(
+                "Chuva",
+                game.machines.Chuva.state.disk.find((f) => f.proof)?.name ?? "indice.txt",
+              )}>Abrir Chuva</button>
+            ) : link("Contrato")}
+          </div>
         )}
+        {proof && (
+          <div className="paper evidence">
+            <div className="byline">
+              <b>Chuva / {proof.file?.proof}</b>
+              <small>PID {proof.pid}</small>
+            </div>
+            <p>{proof.file?.body}</p>
+            <small>Extraída às {clock(proof.time)}</small>
+          </div>
+        )}
+        <Dossier game={game} update={update} restart={restart} openSource={openSource} />
         {game.accepted && (
           <>
             <SaveOptions {...props} />

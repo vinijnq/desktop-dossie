@@ -9,8 +9,15 @@ export default {
   build: {
     mainProcess: "bun",
     bun: { entrypoint: "src/main/index.ts" },
-    views: { desktop: { entrypoint: "src/view/index.ts" } },
+    views: {
+      desktop: { entrypoint: "src/view/index.ts" },
+      "ai-lab": { entrypoint: "src/view/ai-lab.ts" },
+    },
     copy: {
+      "src/view/ai-lab.html": "views/ai-lab/index.html",
+      "src/view/ai-lab.css": "views/ai-lab/lab.css",
+      // Both sandboxed entry points use the same scoped styles.
+      "./src/view/ai-lab.css": "views/desktop/lab.css",
       "node_modules/@fontsource-variable/lora/LICENSE":
         "views/desktop/LICENSE-Lora.txt",
       "node_modules/@fontsource-variable/manrope/LICENSE":
