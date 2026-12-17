@@ -1,3 +1,10 @@
+import {
+  archivedCopy, claims, evaluate, interviews, isClaim, isFinding, isInterview,
+  newsroom, readers, sources, type Claim, type Finding, type Interview,
+  type Reader, type Report, type SourceId,
+} from "./pilot.ts";
+export type { Finding, Reader } from "./pilot.ts";
+
 export const hosts = ["Redação", "Chuva"] as const;
 export type Host = (typeof hosts)[number];
 export const folders = ["Fontes", "Trabalho", "Arquivo"] as const;
@@ -34,7 +41,7 @@ export const commands = [
   ["logs", "Consultar eventos"],
   ["recuperar", "Extrair em Chuva"],
   ["avancar", "Avançar um segundo"],
-  ["fixar", "Enviar ao mural"],
+  ["fixar", "Enviar cópia ou fonte por nome ao mural"],
   ["salvar", "Salvar snapshot"],
   ["restaurar", "Repor snapshot"],
   ["desligar", "Desligar estação"],
@@ -100,18 +107,11 @@ export function line(e: Event) {
 function initial(host: Host): State {
   const disk: FileEntry[] =
     host === "Redação"
-      ? [
-          {
-            name: "revisao.txt",
-            access: "contrato",
-            body: "22h36 · Lia revisou porto-07.ods na pasta interna. Ação registrada: edição.",
-          },
-          {
-            name: "plantao.txt",
-            access: "contrato",
-            body: "23h14 · Novo link para porto-07.ods. Conta de plantão. Operação: renovar.",
-          },
-        ]
+      ? Object.entries(newsroom).map(([name, record]) => ({
+          name,
+          access: "contrato",
+          body: record.body,
+        }))
       : [
           {
             name: "indice.txt",
@@ -121,7 +121,7 @@ function initial(host: Host): State {
           {
             name: "lote.sb",
             access: "sistema",
-            body: "22h53 · Página pública da Linha Clara · Obras do cais · Anexo disponível: porto-07.ods",
+            body: archivedCopy.body,
           },
         ];
   return {
@@ -510,15 +510,13 @@ function restoreState(h: Host, s: State): State {
   s.disk = clean.disk;
   return s;
 }
-export type Reader = "Lia" | "Nina";
-export type Finding = "revisao.txt" | "plantao.txt";
 export const decisions = {
   fraca:
     "Conclusão fraca. A revisão não comprova publicação. Confira o horário da cópia.",
   parcial:
     "Dossiê parcial entregue. A cópia antecede as 23h14 em 21 minutos. O jornal suspendeu a acusação. A autoria segue em aberto.",
 };
-export type Decision = keyof typeof decisions | "";
+export type Decision = keyof typeof decisions | "solida" | "";
 export const saveKey = "desktop-dossie.piloto";
 
 export class Case {
@@ -526,10 +524,101 @@ export class Case {
   accepted = false;
   board: Event[] = [];
 
-  read: Record<Reader, boolean> = { Lia: false, Nina: false };
+  read: Record<Reader, boolean> = { Lia: false, Nina: false, Mauro: false };
   findings: Finding[] = [];
   decision: Decision = "";
-  drafts: Record<Reader, string> = { Lia: "", Nina: "" };
+  drafts: Record<Reader, string> = { Lia: "", Nina: "", Mauro: "" };
+  interviews: Interview[] = [];
+  report: Report | null = null;
+  reportDraft: { claim: Claim | ""; citations: SourceId[]; redactWitness: boolean } = {
+    claim: "", citations: [], redactWitness: false,
+  };
+  get canContactMauro() {
+    return this.accepted && (
+      this.board.length > 0 ||
+      this.findings.some((f) => f !== "revisao.txt") ||
+      this.interviews.some((id) => interviews[id].who === "Mauro")
+    );
+  }
+  get knownSources() {
+    const ids: SourceId[] = this.findings.map((f) => newsroom[f].id);
+    if (this.board.some((e) => e.file?.proof === "CH-07")) ids.push("CH-07");
+    if (this.interviews.includes("mauroChallenge")) ids.push("MA-01");
+    return sources.filter((source) => ids.includes(source.id));
+  }
+  canInterview(id: Interview) {
+    const who = interviews[id].who;
+    return this.accepted &&
+      !this.interviews.includes(id) &&
+      (who !== "Mauro" || this.canContactMauro) &&
+      (id !== "mauroChallenge" ||
+        ["CH-07", "LC-48"].every((proof) => this.knownSources.some((s) => s.id === proof)));
+  }
+  interview(id: Interview) {
+    if (!this.canInterview(id)) return false;
+    this.interviews.push(id);
+    this.read[interviews[id].who] = true;
+    return true;
+  }
+  pinFinding(host: Host, name: string) {
+    if (host !== "Redação" || !this.accepted || !this.machines[host].state.online || !isFinding(name))
+      return false;
+    if (!this.findings.includes(name)) this.findings.push(name);
+    return true;
+  }
+  unpinFinding(name: Finding) {
+    const id = newsroom[name].id;
+    if (this.report?.citations.includes(id)) return false;
+    this.findings = this.findings.filter((current) => current !== name);
+    this.reportDraft.citations = this.reportDraft.citations.filter((source) => source !== id);
+    if (id === "RT-50") this.reportDraft.redactWitness = false;
+    return true;
+  }
+  submitReport(claim: Claim, citations: readonly SourceId[], redactWitness: boolean) {
+    if (!this.accepted || this.report || !isClaim(claim)) return false;
+    if (!citations.length || new Set(citations).size !== citations.length ||
+        !citations.every((id) => this.knownSources.some((source) => source.id === id))) return false;
+    this.report = {
+      claim,
+      citations: [...citations],
+      redactWitness: redactWitness && citations.includes("RT-50"),
+    };
+    this.decision = evaluate(this.report).grade;
+    this.reportDraft = { claim: "", citations: [], redactWitness: false };
+    return true;
+  }
+  reopenReport() {
+    if (this.report) this.reportDraft = {
+      claim: this.report.claim,
+      citations: [...this.report.citations],
+      redactWitness: this.report.redactWitness,
+    };
+    this.report = null;
+    this.decision = "";
+  }
+  exportReport() {
+    const m = this.machines.Redação;
+    if (!this.report) return { error: "Entregue um dossiê antes de exportar." };
+    if (!m.state.online) return { error: "Ligue a Redação para exportar." };
+    const verdict = evaluate(this.report);
+    const citations = sources.filter((source) => this.report!.citations.includes(source.id));
+    const body = [
+      "Jornal da Volta / Caso 01",
+      claims[this.report.claim],
+      "",
+      verdict.title + ": " + verdict.outcome,
+      verdict.reason,
+      "",
+      "Fontes citadas",
+      ...citations.map((source) => {
+        if (source.id === "RT-50")
+          return "RT-50 | " + (this.report!.redactWitness ? "Testemunha com identidade preservada" : "Recibo de Joana") + ". " + source.establish;
+        return source.id + " | " + source.label + " | " + source.time + ": " + source.establish;
+      }),
+    ].join("\n");
+    const file = m.report("dossie", body, m.kernel());
+    return file ? { error: "", file } : { error: "Sem espaço em Redação / Trabalho." };
+  }
   notes: { host: Host; name: string; body: string }[] = [];
   pinNote(host: Host, file: WorkFile) {
     if (!this.accepted) return;
@@ -573,6 +662,9 @@ export class Case {
       read: this.read,
       findings: this.findings,
       decision: this.decision,
+      ...(this.interviews.length ? { interviews: this.interviews } : {}),
+      ...(this.report ? { report: this.report } : {}),
+      ...(this.reportDraft.claim || this.reportDraft.citations.length ? { reportDraft: this.reportDraft } : {}),
       proof: proof ? { pid: proof.pid, time: proof.time } : null,
     });
   }
@@ -585,16 +677,15 @@ export class Case {
         typeof data.read.Lia !== "boolean" ||
         typeof data.read.Nina !== "boolean" ||
         !Array.isArray(data.findings) ||
-        data.findings.length > 2 ||
-        !data.findings.every(
-          (f: unknown) => f === "revisao.txt" || f === "plantao.txt",
-        ) ||
-        !["", "fraca", "parcial"].includes(data.decision)
+        (data.read.Mauro !== undefined && typeof data.read.Mauro !== "boolean") ||
+        data.findings.length > Object.keys(newsroom).length ||
+        !data.findings.every(isFinding) ||
+        !["", "fraca", "parcial", "solida"].includes(data.decision)
       )
         return null;
       const game = new Case();
       game.accepted = true;
-      game.read = { Lia: data.read.Lia, Nina: data.read.Nina };
+      game.read = { Lia: data.read.Lia, Nina: data.read.Nina, Mauro: data.read.Mauro ?? false };
       game.findings = Array.from(new Set<Finding>(data.findings));
       if (data.proof) {
         const { pid, time } = data.proof;
@@ -619,21 +710,46 @@ export class Case {
             body: source.body,
           },
         });
+      }
+      // Restore only bounded enums/IDs and recompute the editorial outcome.
+      if (data.interviews !== undefined) {
+        if (!Array.isArray(data.interviews) ||
+          data.interviews.length > Object.keys(interviews).length ||
+          new Set(data.interviews).size !== data.interviews.length ||
+          !data.interviews.every(isInterview) ||
+          (data.interviews.includes("mauroChallenge") && !game.board.length)) return null;
+        // A recorded interview survives unpinning a reference later.
+        game.interviews = data.interviews;
+      }
+      if (data.report !== undefined) {
+        const { claim, citations, redactWitness } = data.report;
+        if (!Array.isArray(citations) || citations.length > sources.length ||
+          typeof redactWitness !== "boolean" ||
+          !game.submitReport(claim, citations, redactWitness) ||
+          game.decision !== data.decision) return null;
+      } else if (data.decision) {
+        if (!game.board.length || data.decision === "solida") return null;
         game.decision = data.decision;
-      } else if (data.decision) return null;
+      }
+      if (data.reportDraft !== undefined) {
+        const { claim, citations, redactWitness } = data.reportDraft;
+        if (game.report || (claim !== "" && !isClaim(claim)) ||
+          !Array.isArray(citations) || citations.length > sources.length ||
+          new Set(citations).size !== citations.length ||
+          !citations.every((id) => game.knownSources.some((source) => source.id === id)) ||
+          typeof redactWitness !== "boolean" || (redactWitness && !citations.includes("RT-50"))) return null;
+        game.reportDraft = { claim, citations, redactWitness };
+      }
       if (data.version === 2) {
         for (const h of hosts) {
           const m = game.machines[h];
           m.state = restoreState(h, data.stations[h].state);
           m.snapshot = restoreState(h, data.stations[h].snapshot);
         }
-        for (const reader of ["Lia", "Nina"] as const) {
-          if (
-            typeof data.drafts[reader] !== "string" ||
-            data.drafts[reader].length > 2000
-          )
-            return null;
-          game.drafts[reader] = data.drafts[reader];
+        for (const reader of readers) {
+          const draft = data.drafts[reader] ?? (reader === "Mauro" ? "" : null);
+          if (typeof draft !== "string" || draft.length > 2000) return null;
+          game.drafts[reader] = draft;
         }
         if (
           !Array.isArray(data.notes) ||
@@ -747,13 +863,14 @@ export class Case {
             "Arquivo ausente"
           );
         const file = s.disk.find(
-          (f) => f.name === (cmd === "fixar" ? "copia.txt" : fold(arg)),
+          (f) => f.name === (cmd === "fixar" && !arg ? "copia.txt" : fold(arg)),
         );
         if (!file) return "Arquivo ausente";
         if (file.access === "sistema") return "Leitura reservada ao sistema";
         if (file.access === "contrato" && !this.accepted)
           return "Aceite o contrato primeiro";
         if (cmd === "ler") return file.body;
+        if (this.pinFinding(host, file.name)) return "Referência fixada";
         const event = s.log.find((e) => e.file === file);
         if (!event || !file.proof) return "Sem procedência";
         if (!this.board.some((e) => e.file?.proof === file.proof))

@@ -35,6 +35,7 @@ function layout(name: App) {
     Processos: [innerWidth * 0.45, top + 12, 676, 414],
     Logs: [left - 65, top - 28, 764, 426],
     Mural: [innerWidth * 0.51, top + 42, 536, 535],
+    Laboratório: [left - 28, top - 105, 930, 738],
   };
   const [x, y, w, h] = presets[name];
   const compact =

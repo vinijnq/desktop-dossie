@@ -21,3 +21,11 @@ A estação serve à investigação do Jornal da Volta. Quem consulta uma prova 
 - [ ] Confira busca com `Ctrl+F`, setas, Home, End e Esc. Ordene por nome ou PID. Abra o menu com `Alt+B` e navegue sem mouse.
 - [ ] Teste F9 para o inspetor ou a ajuda do terminal. Arraste o divisor ou use Tab e as setas. Duplo clique restaura a largura inicial. Em janelas estreitas, os detalhes ficam abaixo da lista.
 - [ ] Confira o caso completo, o estado desligado, a busca vazia e as permissões. Revise os recortes em 390 px e o contraste com movimento reduzido.
+
+### Buscar em Arquivos
+
+A busca começa na pasta aberta. Assim que digitar, escolha **Disco de Redação** ou **Disco de Chuva** para ampliar a busca às três pastas daquela estação virtual. Use termos separados por espaços, sem precisar repetir os acentos. A coluna **Pasta** distingue arquivos com o mesmo nome; o inspetor indica se os termos aparecem no nome ou no texto. Fontes protegidas só são encontradas pelo nome enquanto não puderem ser lidas.
+
+Clique duas vezes, pressione Enter sobre o resultado ou use **Mostrar na pasta** no menu de contexto. O arquivo fica selecionado na pasta correta; **Voltar** reabre a pasta anterior. A busca não altera arquivos ou atravessa estações.
+
+Teste no Chromium com o mesmo entrypoint do jogo: `node tests/desktop-file-search.mjs`. Use `BRUMA_SEARCH_SCREENSHOTS` para gravar capturas de 1280 e 430 px.

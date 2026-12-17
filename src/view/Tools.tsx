@@ -14,6 +14,13 @@ import {
   type Case,
 } from "../kernel";
 import { Icon, type App } from "./icons";
+import {
+  canReadSource,
+  matchFile,
+  searchStation,
+  searchTerms,
+} from "./file-search";
+import { isFinding } from "../pilot.ts";
 
 export interface Entry {
   cmd: string;
@@ -62,7 +69,7 @@ function Empty({ clear }: { clear: () => void }) {
 }
 
 const hints: Record<string, string> = {
-  Arquivos: "Buscar por nome",
+  Arquivos: "Buscar arquivos",
   Processos: "Nome ou PID",
   Logs: "Buscar eventos",
 };
@@ -96,6 +103,9 @@ function ToolsBody(props: ToolProps) {
     files = app === "Arquivos",
     logs = app === "Logs";
   const [query, search] = useState("");
+  const [wholeDisk, setWholeDisk] = useState(false);
+  const terms = files ? searchTerms(query) : [];
+  const diskSearch = terms.length > 0 && wholeDisk;
   const [editing, setEditing] = useState(false);
   const [help, toggle] = useState(false);
   const [visible, show] = useState(true);
@@ -110,12 +120,14 @@ function ToolsBody(props: ToolProps) {
   }, [s.online]);
   useLayoutEffect(() => {
     search("");
+    setWholeDisk(false);
     filter(logs && logTarget ? String(logTarget.pid) : "");
     newest(true);
     show(true);
   }, [request, s, s.online]);
   function clear() {
     search("");
+    setWholeDisk(false);
     filter("");
     input.current?.focus();
   }
@@ -131,6 +143,7 @@ function ToolsBody(props: ToolProps) {
     }
     if (
       files &&
+      !diskSearch &&
       (e.ctrlKey || e.metaKey) &&
       e.key === "v" &&
       !(e.target instanceof HTMLInputElement)
@@ -141,7 +154,13 @@ function ToolsBody(props: ToolProps) {
         ?.click();
       return;
     }
-    if (files && s.folder !== "Fontes" && e.ctrlKey && e.key === "n") {
+    if (
+      files &&
+      !diskSearch &&
+      s.folder !== "Fontes" &&
+      e.ctrlKey &&
+      e.key === "n"
+    ) {
       e.preventDefault();
       station.current
         ?.querySelector<HTMLButtonElement>(".work .commands button")
@@ -175,7 +194,11 @@ function ToolsBody(props: ToolProps) {
         toggle(false);
         station.current?.querySelector("input")?.focus();
       }
-      if (query) search("");
+      if (query) {
+        search("");
+        setWholeDisk(false);
+        if (files) input.current?.focus();
+      }
     }
     if (
       !e.altKey &&
@@ -188,10 +211,22 @@ function ToolsBody(props: ToolProps) {
         ?.focus();
     }
   }
+  function revealFile(name: string, folder: Folder) {
+    search("");
+    setWholeDisk(false);
+    props.select(name, folder);
+    requestAnimationFrame(() => {
+      if (!station.current?.closest(".active")) return;
+      station.current
+        .querySelector<HTMLElement>("tr[aria-selected=true]")
+        ?.focus();
+    });
+  }
   const view = {
     ...props,
     setEditing,
     query: normalized(query.trim()),
+    terms,
     clear,
     limit,
     latest,
@@ -320,7 +355,11 @@ function ToolsBody(props: ToolProps) {
                   aria-label={hints[app]}
                   placeholder={hints[app]}
                   value={query}
-                  onChange={(e) => search(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    search(value);
+                    if (files && !value.trim()) setWholeDisk(false);
+                  }}
                 />
                 {!query && <kbd>Ctrl F</kbd>}
               </label>
@@ -380,11 +419,39 @@ function ToolsBody(props: ToolProps) {
               </button>
             ))}
           </div>
-          {s.folder === "Fontes" ? (
-            <Files {...view} />
-          ) : (
-            <Work key={s.folder} {...view} />
-          )}
+          <div className="finder-folder">
+            {!!terms.length && (
+              <div
+                className="file-scope"
+                role="group"
+                aria-label="Escopo da busca"
+                inert={editing}
+              >
+                <span>Buscar em</span>
+                <button
+                  type="button"
+                  aria-pressed={!wholeDisk}
+                  onClick={() => setWholeDisk(false)}
+                >
+                  {s.folder}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={wholeDisk}
+                  onClick={() => setWholeDisk(true)}
+                >
+                  Disco de {host}
+                </button>
+              </div>
+            )}
+            {diskSearch ? (
+              <FileSearch {...view} revealFile={revealFile} />
+            ) : s.folder === "Fontes" ? (
+              <Files {...view} />
+            ) : (
+              <Work key={s.folder} {...view} />
+            )}
+          </div>
         </div>
       ) : logs ? (
         <Logs {...view} />
@@ -419,6 +486,7 @@ function ToolsBody(props: ToolProps) {
 type View = ToolProps & {
   setEditing: (active: boolean) => void;
   query: string;
+  terms: string[];
   clear: () => void;
   limit: string;
   latest: boolean;
@@ -556,6 +624,7 @@ function Work({
   game,
   host,
   query,
+  terms,
   clear,
   select,
   choose,
@@ -570,7 +639,7 @@ function Work({
     s = m.state;
   const { ordered, header } = useSort();
   const rows = ordered(
-    m.working.filter((f) => normalized(f.name + " " + f.body).includes(query)),
+    m.working.filter((f) => matchFile(f.name, f.body, terms)),
     (f) => [f.name, f.body.length],
   );
   const doc = rows.find((f) => f.name === file) ?? rows[0];
@@ -895,11 +964,110 @@ function Work({
   );
 }
 
+function FileSearch({
+  host,
+  game,
+  terms,
+  clear,
+  visible,
+  reveal,
+  revealFile,
+}: View & { revealFile: (name: string, folder: Folder) => void }) {
+  const { disk, work } = game.machines[host].state;
+  const { ordered, header } = useSort();
+  const results = ordered(searchStation(disk, work, game.accepted, terms), (f) => [
+    f.name,
+    f.folder,
+  ]);
+  const [selected, chooseResult] = useState("");
+  const doc = results.find((item) => item.key === selected) ?? results[0];
+  if (!doc) return <Empty clear={clear} />;
+
+  const iconFor = (item: typeof doc) =>
+    item.body === undefined ? "cadeado" : item.proof ? "anexo" : "Contrato";
+
+  return (
+    <Split
+      visible={visible}
+      inspector={
+        <div className="file-result">
+          <h3>
+            <Icon app={iconFor(doc)} />
+            {doc.name}
+          </h3>
+          <dl>
+            <dt>Local</dt>
+            <dd>{host} / {doc.folder}</dd>
+            <dt>Encontrado em</dt>
+            <dd>{doc.match}</dd>
+            <dt>Acesso</dt>
+            <dd>
+              {doc.access === "trabalho" ? "Leitura e edição" : "Somente leitura"}
+            </dd>
+          </dl>
+          <h4>Prévia</h4>
+          {doc.body !== undefined ? (
+            <pre className="note">{doc.body || "Arquivo vazio"}</pre>
+          ) : (
+            <p>
+              {doc.access === "contrato"
+                ? "Aceite o contrato para ler este arquivo."
+                : "Leitura reservada ao sistema."}
+            </p>
+          )}
+        </div>
+      }
+    >
+      <div className="records file-results">
+        <table aria-label={"Resultados em " + host}>
+          {header(["Nome", "Pasta"])}
+          <tbody>
+            {results.map((item) => (
+              <RecordRow
+                key={item.key}
+                label={item.name + " em " + item.folder}
+                active={doc.key === item.key}
+                select={() => chooseResult(item.key)}
+                reveal={() => revealFile(item.name, item.folder)}
+                actions={[
+                  {
+                    label: "Mostrar na pasta",
+                    key: "Enter",
+                    run: () => revealFile(item.name, item.folder),
+                  },
+                  { label: "Exibir detalhes", run: reveal },
+                ]}
+              >
+                <td>
+                  <span className="doc">
+                    <Icon app={iconFor(item)} />
+                    <span title={item.name}>{item.name}</span>
+                  </span>
+                </td>
+                <td>
+                  <span className="file-result-location">
+                    <Icon app="Arquivos" />
+                    {item.folder}
+                  </span>
+                </td>
+              </RecordRow>
+            ))}
+          </tbody>
+        </table>
+        <small className="file-result-count" role="status">
+          {results.length === 1 ? "1 resultado" : results.length + " resultados"}
+        </small>
+      </div>
+    </Split>
+  );
+}
+
 function Files({
   update,
   game,
   host,
   query,
+  terms,
   file,
   select,
   choose,
@@ -915,11 +1083,12 @@ function Files({
   const { ordered, header } = useSort();
   const rights = { livre: "Livre", sistema: "Sistema", contrato: "Contrato" };
   const rows = ordered(
-    s.disk.filter(
-      (f) =>
-        normalized(f.name).includes(query) ||
-        ((f.access === "livre" || (f.access === "contrato" && game.accepted)) &&
-          normalized(f.body).includes(query)),
+    s.disk.filter((f) =>
+      matchFile(
+        f.name,
+        canReadSource(f, game.accepted) ? f.body : undefined,
+        terms,
+      ),
     ),
     (f) => [f.name, rights[f.access]],
   );
@@ -944,13 +1113,13 @@ function Files({
       );
     if (host === "Redação") {
       const name = doc.name;
-      if (name !== "revisao.txt" && name !== "plantao.txt") return null;
+      if (!isFinding(name)) return null;
       return game.findings.includes(name) ? (
         <button onClick={() => open("Mural")}>Ver no mural</button>
       ) : (
         <button
           onClick={() => {
-            game.findings.push(name);
+            game.pinFinding(host, name);
             update();
           }}
         >

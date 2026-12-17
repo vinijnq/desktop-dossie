@@ -8,6 +8,7 @@ export const apps = [
   "Terminal",
   "Processos",
   "Logs",
+  "Laboratório",
 ] as const;
 export type App = (typeof apps)[number];
 const paths = {
@@ -21,6 +22,7 @@ const paths = {
   Terminal: "M2 4H22V20H2ZM6 9L9.5 12L6 15M12 15H17",
   Processos: "M3 20V13H7V20ZM10 20V4H14V20ZM17 20V9H21V20Z",
   Logs: "M4 4H20V20H4ZM8 8H8.3M11 8H16M8 12H8.3M11 12H16M8 16H8.3M11 16H16",
+  Laboratório: "M9 3H15M10 3V9L4.5 18.5Q3.7 21 6.5 21H17.5Q20.3 21 19.5 18.5L14 9V3M7.5 15H16.5M10 18H10.5",
   painel: "M3 4H21V20H3ZM14 4V20",
   busca: "M16.5 10A6.5 6.5 0 1 1 3.5 10A6.5 6.5 0 1 1 16.5 10M15 15L21 21",
   cadeado: "M5 10H19V21H5ZM8 10V7A4 4 0 1 1 16 7V10",
