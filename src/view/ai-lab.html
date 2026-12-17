@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' views:; style-src 'self' views:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>Laboratório de casos · Desktop Dossiê</title>
+    <link rel="stylesheet" href="./lab.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="kicker">Desktop Dossiê <span>/</span> Ferramentas de desenvolvimento</p>
+        <h1>Laboratório de casos</h1>
+        <p>Antecipe as evidências e teste como os personagens reagem. Este ambiente é separado da campanha.</p>
+        <p class="mode"><span></span> Mock local · sem rede</p>
+      </header>
+      <div class="workspace">
+        <section aria-labelledby="generate-title">
+          <h2 id="generate-title">Nova sessão</h2>
+          <form id="generate">
+            <label>Semente<input id="seed" required maxlength="48" value="farol-01" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,47}" /></label>
+            <label>Tema
+              <select id="theme">
+                <option value="">Escolher pela semente</option>
+                <option value="arquivo">Arquivo</option>
+                <option value="evento">Evento</option>
+                <option value="colecao">Coleção</option>
+              </select>
+            </label>
+            <button type="submit">Gerar caso offline</button>
+          </form>
+          <p id="notice" role="status"></p>
+          <form id="dialogue" hidden>
+            <h2>Conversa fictícia</h2>
+            <label>Personagem<select id="character"></select></label>
+            <div class="controls">
+              <label>Intenção<select id="intent">
+                <option value="greeting">Cumprimentar</option>
+                <option value="timeline">Perguntar o horário</option>
+                <option value="evidence">Mostrar prova</option>
+                <option value="rapport">Ganhar confiança</option>
+                <option value="followup">Retomar assunto</option>
+              </select></label>
+              <label>Postura<select id="disposition">
+                <option value="neutral">Neutra</option>
+                <option value="wary">Desconfiada</option>
+                <option value="open">Aberta</option>
+              </select></label>
+            </div>
+            <fieldset><legend>Evidências em mãos</legend><div id="evidence-options"></div></fieldset>
+            <button type="submit">Enviar fala simulada</button>
+            <output id="reply" aria-live="polite"></output>
+          </form>
+        </section>
+        <section id="case" aria-labelledby="case-title" hidden>
+          <p class="kicker" id="recipe"></p>
+          <h2 id="case-title"></h2>
+          <p id="briefing"></p>
+          <details>
+            <summary>Ver cronologia e rotas <span>(spoilers)</span></summary>
+            <ol id="timeline"></ol>
+            <h3>Rotas independentes</h3>
+            <ul id="routes"></ul>
+            <h3>Conclusão demonstrável</h3>
+            <p id="resolution"></p>
+          </details>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./index.js"></script>
+  </body>
+</html>

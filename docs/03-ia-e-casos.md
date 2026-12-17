@@ -30,3 +30,7 @@ A mensagem do jogador entra como fala do personagem do jogador, nunca como uma o
 Pré-gerar casos e validar antes de abrir o contrato tira a espera da cena mais importante. Durante conversas, usar resumo do histórico, respostas curtas e um limite de geração; mostrar um indicador de digitação sem usar atrasos artificiais como muleta. Medir tempo até a primeira resposta e número de respostas descartadas. Um caso bom e disponível vale mais que vinte variantes repetidas.
 
 O dossiê é avaliado primeiro por regras do caso, comparando as alegações com as evidências anexadas. A IA pode ajudar a explicar o resultado em linguagem natural, mas não é quem decide sozinha se o jogador acertou.
+
+## Protótipo atual
+
+O [laboratório offline e adaptador OpenRouter preparado](07-openrouter-e-laboratorio.md) testam o contrato sem trocar a campanha nem fazer chamadas reais.
