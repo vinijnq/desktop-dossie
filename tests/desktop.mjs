@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
@@ -79,6 +79,8 @@ try {
   await click("Fixar no mural");
   await check("CH-07");
   await click("O anexo já era público");
+  await front.getByRole("checkbox", { name: "Citar CH-07" }).check();
+  await click("Enviar dossiê");
   await check("Dossiê parcial");
   await open("Máquinas");
   await click("Restaurar");
@@ -349,6 +351,10 @@ try {
     await tabButton("Fontes");
     await tabButton("Fixar no mural");
     await tabButton("O anexo já era público");
+    await key("Tab");
+    await key("Tab");
+    await key("Space");
+    await tabButton("Enviar dossiê");
     await tabButton("Salvar progresso");
     await check("Progresso salvo");
     await page.reload();
@@ -610,6 +616,8 @@ try {
     await click("+1 segundo");
     await click("Fixar no mural");
     await click("O anexo já era público");
+    await front.getByRole("checkbox", { name: "Citar CH-07" }).check();
+    await click("Enviar dossiê");
     await open("Contrato");
     await check("Entregue");
     console.log(
@@ -617,6 +625,70 @@ try {
         width,
     );
   }
+  // Both supported routes use the same sealed timeline and editorial grader.
+  const shots = process.env.DOSSIE_PILOT_SHOTS;
+  if (shots) mkdirSync(shots, { recursive: true });
+  const shot = async (name) => {
+    if (shots) await front.screenshot({ path: join(shots, name + ".jpg"), quality: 87 });
+  };
+  const beginPilot = async (width) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await click("Aceitar contrato");
+    await click("Abrir Chuva");
+    await click("Recuperar cópia");
+    await click("+1 segundo");
+    await click("+1 segundo");
+    await click("Fixar no mural");
+    await open("Contrato");
+    await front.getByRole("button", { name: /^Registro da publicação/ }).click();
+    await click("Fixar referência");
+  };
+  const cite = (id) => front.getByRole("checkbox", { name: "Citar " + id }).check();
+  await beginPilot(1340);
+  await open("Mensagens");
+  await click("Conversar com Mauro");
+  await click("Pedir a versão do plantão");
+  await check("O link que eu vi é das 23h14");
+  await click("Confrontar com CH-07 e LC-48");
+  await check("Depoimento anexado ao mural");
+  await shot("01-confronto");
+  await open("Mural");
+  await click("Mauro publicou o anexo");
+  for (const proof of ["CH-07", "LC-48", "MA-01"]) await cite(proof);
+  await click("Salvar progresso");
+  await page.reload();
+  await click("Retomar progresso");
+  await click("Enviar dossiê");
+  await check("Dossiê sólido");
+  await front.getByRole("heading", {name: "Dossiê sólido"}).scrollIntoViewIfNeeded();
+  await shot("02-dossie-solido");
+  await click("Exportar no disco virtual");
+  await click("Abrir dossie-1.txt");
+  await check("Jornal da Volta / Caso 01");
+
+  await beginPilot(430);
+  await open("Mural");
+  await click("Mauro publicou o anexo");
+  await cite("CH-07");
+  await cite("LC-48");
+  await click("Enviar dossiê");
+  await check("Autoria não demonstrada");
+  await click("Rever conclusão");
+  await open("Contrato");
+  await front.getByRole("button", { name: /^Recibo da mesa/ }).click();
+  await click("Fixar referência");
+  await open("Mural");
+  await cite("RT-50");
+  await front.getByRole("checkbox", { name: "Ocultar identidade da testemunha na entrega" }).check();
+  await click("Enviar dossiê");
+  await check("Dossiê sólido");
+  await check("Testemunha com identidade preservada");
+  await front.getByRole("heading", {name: "Dossiê sólido"}).scrollIntoViewIfNeeded();
+  await shot("03-testemunha-protegida");
+  assert.equal(await front.getByRole("region", { name: "Dossiê entregue" }).getByText(/admissão de Mauro/i).count(), 0);
+  console.log("Chromium OK · rota por depoimento em 1340, rota documental em 430, entrega, retomada e exportação");
   assert.deepEqual(errors, []);
   console.log("Chromium OK · investigação, snapshot, mural e janelas");
 } finally {

@@ -16,7 +16,7 @@ Jogo de detetive inteiro dentro de um desktop fictício. O jogador aceita contra
 4. [Caso piloto: O arquivo que sumiu](docs/04-caso-piloto.md) (spoilers de design)
 5. [Escopo e testes do protótipo](docs/05-prototipo.md)
 
-A primeira entrega é um caso de 15–20 minutos com duas rotas de investigação e a mesma verdade por trás delas. Nomes e cenário são provisórios. O recorte jogável usa Electrobun, React e TypeScript.
+O caso piloto **O arquivo que sumiu** tem duas rotas completas de investigação e a mesma verdade por trás delas. A estação jogável usa Electrobun, React e TypeScript.
 
 Dispositivos, identidades, serviços, dados e ferramentas de investigação existem apenas dentro da simulação. O desktop do jogo não acessa sites, contas ou máquinas reais.
 
@@ -58,9 +58,10 @@ Com Bun disponível no PATH, execute `npx playwright install chromium` uma vez e
 
 1. Aceite o contrato e leia Lia e Nina. Abra a estação Chuva. A seleção de máquina é compartilhada pelas ferramentas.
 2. Em Arquivos, use **Recuperar cópia**. Confira o extrator em Processos. Avance um segundo e salve um snapshot em Máquinas.
-3. Abra Terminal e digite `avancar`. Compare `logs`, `ler copia.txt` e o visor Logs. Em Arquivos, abra copia.txt e fixe a prova. Escolha uma conclusão no Mural.
+3. Abra Terminal e digite `avancar`. Compare `logs`, `ler copia.txt` e o visor Logs. Em Arquivos, abra `copia.txt` e fixe a prova CH-07.
 4. Restaure o snapshot de Chuva. A extração estará pendente outra vez. A prova coletada continua no mural. Na Redação, confira revisao.txt. Desligue e ligue a máquina e compare os PIDs. O disco sobrevive à reinicialização.
-5. Digite `ajuda` no console de qualquer máquina para consultar os verbos disponíveis. Para iniciar de novo, use **Novo caso** após a conclusão.
+5. No Contrato, abra **Registro da publicação** e fixe a referência LC-48. A partir daqui você pode conversar com Mauro ou consultar o **Recibo da mesa**. Cada caminho fornece uma maneira independente de corroborar a autoria.
+6. No Mural, consulte a cronologia, escolha uma conclusão e selecione explicitamente as fontes que vai citar. **Enviar dossiê** devolve a análise do editor. Você pode rever, exportar a entrega para o disco virtual ou recomeçar o caso.
 
 ### Da nota ao registro
 
@@ -72,9 +73,9 @@ Com Bun disponível no PATH, execute `npx playwright install chromium` uma vez e
 
 ### Progresso e estações
 
-Em **Mensagens**, use a busca e as abas para acompanhar as fontes. Cada fonte aceita um rascunho local. O vínculo na mensagem abre o documento na estação correta. Em **Contrato**, consulte as pendências ou volte ao pedido original. No **Mural**, use **Organizar** para reordenar ou retirar referências e notas. Uma nota fixada em Arquivos conserva uma cópia do texto daquele momento. Apenas CH-07 habilita a conclusão.
+Em **Mensagens**, pesquise conversas, salve rascunhos ou escolha perguntas para as fontes. Cada pergunta é respondida dentro da simulação; nenhuma conversa sai da estação. O depoimento de Mauro só muda quando há provas para o confronto. A cronologia do **Mural** distingue a hora histórica da cópia do relógio do extrator. Referências citadas ficam preservadas enquanto a entrega estiver ativa; uma nota pessoal no mural nunca vale como prova. É possível ocultar a identidade da testemunha no dossiê.
 
-**Salvar progresso** no Contrato ou no Mural grava o aceite, leituras, referências da Redação, procedência da prova e decisão. O formato padrão v1 mantém o texto digitado fora do salvamento. Para retomar também as estações, marque **Incluir estações, notas e rascunhos locais** antes de salvar. O formato v2 inclui discos virtuais, histórico de pastas, tarefas, eventos, snapshots, notas e rascunhos. Use apenas dados fictícios. O salvamento é manual, local e substitui o anterior. **Retomar progresso** aparece no Contrato ao recarregar. Não são restaurados posição das janelas, área de transferência ou histórico de comandos. **Novo caso** pede confirmação antes de apagar o progresso.
+**Salvar progresso** no Contrato ou no Mural grava o aceite, leituras, referências, procedência da prova, entrevistas e a composição/entrega do dossiê. O formato padrão v1 mantém o texto digitado fora do salvamento. Para retomar também as estações, marque **Incluir estações, notas e rascunhos locais** antes de salvar. O formato v2 inclui discos virtuais, histórico de pastas, tarefas, eventos, snapshots, notas e rascunhos. Use apenas dados fictícios. O salvamento é manual, local e substitui o anterior. **Retomar progresso** aparece no Contrato ao recarregar. Não são restaurados posição das janelas, área de transferência ou histórico de comandos. **Novo caso** pede confirmação antes de apagar o progresso.
 
 Para testar fora do roteiro, abra o Terminal na Redação antes de aceitar o contrato. Use `pasta Arquivo`, `criar ponte.txt Mare baixa` e `listar`. Em Arquivos, copie a nota para Trabalho, renomeie a cópia e confira ambas pelo Terminal. Compare o catálogo em Processos e a colagem em Logs. Em Máquinas, compare o estado atual ao snapshot antes de restaurar. A gravação local da partida fica disponível após o aceite do contrato.
 
@@ -82,4 +83,4 @@ Para testar fora do roteiro, abra o Terminal na Redação antes de aceitar o con
 
 O núcleo em `src/kernel.ts` funciona sem DOM. Cada máquina tem relógio manual, tabela de processos, PIDs crescentes, disco em memória, eventos e um snapshot inicial substituível. O extrator aguarda dois passos e copia o lote reservado para um documento legível com contrato. Desligar cancela o trabalho pendente. O evento guarda o arquivo gerado e o mural retém uma cópia independente com a procedência. O relógio da extração difere do horário histórico da página.
 
-Não há emulação de CPU, sistema operacional convidado real, execução de programas ou IA. Esta fatia curta permite contestar o horário da acusação. As outras provas, o confronto com Mauro, casos gerados e a avaliação completa continuam no plano de design.
+Não há emulação de CPU, sistema operacional convidado real nem execução de programas. A investigação piloto, os diálogos e a avaliação do editor são determinísticos: funcionam offline e não usam chaves ou modelos externos. Gerar um novo caso dinâmico e encaixá-lo nas estações é uma etapa separada deste piloto.

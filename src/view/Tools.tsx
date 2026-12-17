@@ -14,6 +14,7 @@ import {
   type Case,
 } from "../kernel";
 import { Icon, type App } from "./icons";
+import { isFinding } from "../pilot.ts";
 
 export interface Entry {
   cmd: string;
@@ -944,13 +945,13 @@ function Files({
       );
     if (host === "Redação") {
       const name = doc.name;
-      if (name !== "revisao.txt" && name !== "plantao.txt") return null;
+      if (!isFinding(name)) return null;
       return game.findings.includes(name) ? (
         <button onClick={() => open("Mural")}>Ver no mural</button>
       ) : (
         <button
           onClick={() => {
-            game.findings.push(name);
+            game.pinFinding(host, name);
             update();
           }}
         >

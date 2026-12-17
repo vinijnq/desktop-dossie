@@ -162,7 +162,7 @@ function Desktop() {
     }
     const proof = system.disk.find((f) => f.proof);
     if (!hadProof && proof && system.folder === "Fontes") openFile(proof.name);
-    if (verb === "fixar" && result === "Prova fixada") action("Mural");
+    if (verb === "fixar" && ["Prova fixada", "Referência fixada"].includes(result)) action("Mural");
     setNotice(
       !terminal && active?.name === "Máquinas" && verb !== "avancar"
         ? result
