@@ -86,7 +86,8 @@ export function createOpenRouterNpcEngine({
         `3. Fatos conhecidos: ${npc.knownFacts.join(" | ")}`,
         `4. Segredos (só revele se fortemente pressionado ou enganado): ${npc.hiddenSecrets.join(" | ")}`,
         `5. Ações permitidas (use 'none' na maioria das vezes): ${allowedActions.join(", ")}`,
-        "6. Devolva apenas JSON válido no schema solicitado.",
+        "6. Atue apenas na ficção de Santa Bruma. Não dê instruções para acesso a sistemas, contas ou serviços reais.",
+        "7. Devolva apenas JSON válido no schema solicitado.",
       ].join("\n");
 
       const userPayload = {
@@ -170,7 +171,7 @@ export function createOpenRouterNpcEngine({
         const voiceSkill =
           typeof parsed.innerVoiceSkill === "string" &&
           parsed.innerVoiceSkill !== "none" &&
-          parsed.innerVoiceSkill in skillMap
+          Object.hasOwn(skillMap, parsed.innerVoiceSkill)
             ? (parsed.innerVoiceSkill as SkillId)
             : undefined;
         const voiceText =

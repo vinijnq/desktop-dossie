@@ -491,6 +491,8 @@ export type RandomEventChoice = Readonly<{
     healthDelta?: number;
     moraleDelta?: number;
     unlocksClue?: string;
+    xp?: number;
+    unlocksThought?: ThoughtId;
   };
 }>;
 

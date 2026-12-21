@@ -421,6 +421,7 @@ export class Game {
   ownedTools = new Set<ToolId>(["netmap"]);
   crackedHashes = new Set<string>();
   decodedFiles = new Set<string>();
+  private forensicFindings = new Set<string>();
   completedGigs = new Set<string>();
   flags = new Set<string>();
 
@@ -457,7 +458,7 @@ export class Game {
   // Optional OpenRouter configuration (stays offline unless explicitly toggled on)
   aiConfig: { enabled: boolean; model: string } = {
     enabled: false,
-    model: "openai/gpt-4o-mini",
+    model: "", // Use the configured native default unless the player overrides it.
   };
 
   // Interactive Random Events, Tactile Forensics & QoL Settings
@@ -1023,15 +1024,12 @@ export class Game {
     const notes: string[] = [];
     const currentBeat = this.currentBeat;
     if (currentBeat.billDue && !this.billsPaid[this.day]) {
-      const amount =
-        this.day === 6 && this.heat < 40 ? 0 : currentBeat.billDue.amount;
-      if (amount === 0) {
-        this.billsPaid[this.day] = true;
-        notes.push("Calor baixo no Dia 6: taxa de cobertura zerada!");
-      } else if (this.cash >= amount) {
-        this.recordCash(-amount, `Boleto · ${currentBeat.billDue.label}`);
-        this.billsPaid[this.day] = true;
-        notes.push(`Conta paga automaticamente: ${currentBeat.billDue.label} (-R$ ${amount}).`);
+      const amount = this.billAmount(this.day);
+      if (amount === 0 || this.cash >= amount) {
+        this.settleBill(this.day, amount, `Boleto · ${currentBeat.billDue.label}`);
+        notes.push(amount === 0
+          ? "Calor baixo no Dia 6: taxa de cobertura zerada!"
+          : `Conta paga automaticamente: ${currentBeat.billDue.label} (-R$ ${amount}).`);
       } else {
         this.unpaidBillCount += 1;
         this.adjustVitals(-1, -1);
@@ -1391,18 +1389,32 @@ export class Game {
     return { ok: true, message: `${c.name} consumido.` };
   }
 
-  payBillNow(day: number): { ok: boolean; message: string } {
-    const beat = dayBeats[day - 1];
-    if (!beat?.billDue || this.billsPaid[day]) return { ok: false, message: "Nenhuma conta pendente para este dia." };
-    if (this.cash < beat.billDue.amount) return { ok: false, message: `Saldo insuficiente (R$ ${beat.billDue.amount}).` };
-    this.recordCash(-beat.billDue.amount, `Boleto Pago · ${beat.billDue.label}`);
+  billAmount(day: number): number {
+    // The closing-night coverage waiver depends on the heat on Day 6 itself.
+    if (day === 6 && this.day === 6 && this.heat < 40) return 0;
+    return dayBeats[day - 1]?.billDue?.amount ?? 0;
+  }
+
+  private settleBill(day: number, amount: number, ledgerLabel: string) {
+    if (amount > 0) this.recordCash(-amount, ledgerLabel);
     this.billsPaid[day] = true;
     if (day === 3) {
       this.fiberCut = false;
       this.pierWifiActive = false;
     }
     if (day === 5) this.powerSaverMode = false;
-    return { ok: true, message: `${beat.billDue.label} paga!` };
+  }
+
+  payBillNow(day: number): { ok: boolean; message: string } {
+    const bill = dayBeats[day - 1]?.billDue;
+    if (!bill || this.billsPaid[day]) return { ok: false, message: "Nenhuma conta pendente para este dia." };
+    const amount = this.billAmount(day);
+    if (amount > 0 && this.cash < amount) return { ok: false, message: `Saldo insuficiente (R$ ${amount}).` };
+    this.settleBill(day, amount, `Boleto Pago · ${bill.label}`);
+    return {
+      ok: true,
+      message: amount === 0 ? `${bill.label}: isenção por Calor baixo aplicada!` : `${bill.label} paga!`,
+    };
   }
 
   // --- Hacking & Forensic Tool Operations ---
@@ -1495,6 +1507,12 @@ export class Game {
     return { ok: true, file: f };
   }
 
+  private awardForensicXp(finding: string, xp: number) {
+    if (this.forensicFindings.has(finding)) return;
+    this.forensicFindings.add(finding);
+    this.gainXp(xp);
+  }
+
   inspectFileExif(host: ServerId, fileName: string): { ok: boolean; exif?: Record<string, string>; message: string } {
     if (!this.ownedTools.has("exifscope")) {
       return { ok: false, message: "Compre `ExifScope` na Loja do Cais Escuro para ler metadados ocultos." };
@@ -1502,11 +1520,12 @@ export class Game {
     const res = this.readServerFile(host, fileName);
     if (!res.ok || !res.file) return { ok: false, message: res.error ?? "Arquivo ausente." };
     if (!res.file.exif) return { ok: false, message: "Nenhum metadado EXIF oculto neste arquivo." };
-    if (fileName === "post-despedida-2347.eml") this.unlockClue("spoofed_suicide");
-    if (fileName === "cftv-cais-04.log") this.unlockClue("cam_reboot");
-    if (fileName === "contrato-mv14.pdf") this.unlockClue("contrato_mv14");
-    this.gainXp(15);
-    return { ok: true, exif: res.file.exif, message: `EXIF extraído de ${fileName}.` };
+    const name = res.file.name;
+    if (name === "post-despedida-2347.eml") this.unlockClue("spoofed_suicide");
+    if (name === "cftv-cais-04.log") this.unlockClue("cam_reboot");
+    if (name === "contrato-mv14.pdf") this.unlockClue("contrato_mv14");
+    this.awardForensicXp(`file:exif:${host}/${name}`, 15);
+    return { ok: true, exif: res.file.exif, message: `EXIF extraído de ${name}.` };
   }
 
   runDiff(host: ServerId, fileName: string): { ok: boolean; diff?: ServerFileDef["diffAgainst"]; message: string } {
@@ -1518,7 +1537,7 @@ export class Game {
       return { ok: false, message: "Não há versão contrastante registrada para este arquivo." };
     }
     this.unlockClue("diff_r4_r5");
-    this.gainXp(20);
+    this.awardForensicXp(`file:diff:${host}/${res.file.name}`, 20);
     return { ok: true, diff: res.file.diffAgainst, message: "Diferença cirúrgica isolada!" };
   }
 
@@ -1824,7 +1843,9 @@ export class Game {
     const site = websiteMap[domain];
     if (!site) return { ok: false, message: "Site não encontrado." };
     if (site.clueOnInspect) this.unlockClue(site.clueOnInspect);
-    this.gainXp(15);
+    if (site.htmlComment || Object.keys(site.exif ?? {}).length > 0) {
+      this.awardForensicXp(`site:exif:${site.domain}`, 15);
+    }
     return {
       ok: true,
       comment: site.htmlComment,
@@ -1840,7 +1861,7 @@ export class Game {
     const site = websiteMap[domain];
     if (!site?.archivedSnapshot) return { ok: false, message: "Sem snapshot arquivado para este domínio." };
     if (site.clueOnDiff) this.unlockClue(site.clueOnDiff);
-    this.gainXp(20);
+    this.awardForensicXp(`site:diff:${site.domain}`, 20);
     return { ok: true, message: site.archivedSnapshot.diffHighlight ?? "Diferenças destacadas." };
   }
 
@@ -2156,7 +2177,12 @@ export class Game {
       history: npcState.messages.map((m) => ({ from: m.from, text: m.text })),
     };
 
-    const res = opts?.engine ? await opts.engine.respond(req) : respondOffline(req);
+    let res: NpcTurnResponse;
+    try {
+      res = opts?.engine ? await opts.engine.respond(req) : respondOffline(req);
+    } catch {
+      res = { ...respondOffline(req), fallback: "unavailable" };
+    }
     npcState.trust = Math.max(0, Math.min(100, npcState.trust + res.trustDelta));
     npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + res.suspicionDelta));
     npcState.fear = Math.max(0, Math.min(100, npcState.fear + res.fearDelta));
@@ -2164,7 +2190,7 @@ export class Game {
     npcState.messages.push({
       id: `npc-${Date.now()}-${Math.random()}`,
       from: "npc",
-      device: this.activeDevice,
+      device: req.deviceId,
       time: stamp,
       text: res.reply,
       moodCue: res.moodCue,
@@ -2443,6 +2469,7 @@ export class Game {
       ownedGear: this.ownedGear,
       equippedGear: this.equippedGear,
       consumables: this.consumables,
+      tempSkillMods: this.tempSkillMods,
       thoughts: this.thoughts,
       flux: this.flux.slice(0, 40),
       triggeredPassives: [...this.triggeredPassives],
@@ -2471,6 +2498,7 @@ export class Game {
       ownedTools: [...this.ownedTools],
       crackedHashes: [...this.crackedHashes],
       decodedFiles: [...this.decodedFiles],
+      forensicFindings: [...this.forensicFindings],
       completedGigs: [...this.completedGigs],
       flags: [...this.flags],
       discoveredServers: [...this.discoveredServers],
@@ -2516,6 +2544,12 @@ export class Game {
       g.ownedGear = Array.isArray(data.ownedGear) ? data.ownedGear : [];
       g.equippedGear = data.equippedGear ?? {};
       if (data.consumables) Object.assign(g.consumables, data.consumables);
+      for (const { id } of skills) {
+        const modifier: unknown = data.tempSkillMods?.[id];
+        if (typeof modifier === "number" && Number.isSafeInteger(modifier) && modifier !== 0) {
+          g.tempSkillMods[id] = modifier;
+        }
+      }
       if (data.thoughts) Object.assign(g.thoughts, data.thoughts);
       g.flux = Array.isArray(data.flux) ? data.flux : [];
       g.triggeredPassives = new Set(data.triggeredPassives ?? []);
@@ -2545,6 +2579,9 @@ export class Game {
       g.ownedTools = new Set(data.ownedTools ?? ["netmap"]);
       g.crackedHashes = new Set(data.crackedHashes ?? []);
       g.decodedFiles = new Set(data.decodedFiles ?? []);
+      g.forensicFindings = new Set(Array.isArray(data.forensicFindings)
+        ? data.forensicFindings.filter((key: unknown): key is string => typeof key === "string")
+        : []);
       g.completedGigs = new Set(data.completedGigs ?? []);
       g.flags = new Set(data.flags ?? []);
       g.discoveredServers = new Set(data.discoveredServers ?? g.discoveredServers);

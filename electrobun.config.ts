@@ -23,6 +23,7 @@ export default {
     identifier: "br.santabruma.desktop-dossie",
     version: "0.3.0",
   },
+  runtime: { rpcTransport: "native" },
   build: {
     mainProcess: "bun",
     bun: { entrypoint: "src/main/index.ts" },

@@ -31,6 +31,18 @@ CHROMIUM_PATH=/usr/bin/google-chrome npm run test:all
 
 Dispositivos, domínios `.sb`, servidores, credenciais e ferramentas existem exclusivamente dentro da simulação local do jogo.
 
+### Diálogo opcional com OpenRouter
+
+O jogo funciona offline por padrão. No app nativo, configure
+`OPENROUTER_API_KEY` e `DOSSIE_OPENROUTER_ENABLED=1` no ambiente do processo,
+abra **Contrato** e escolha **Habilitar ponte OpenRouter**. O modelo padrão
+vem de `DOSSIE_OPENROUTER_MODEL` (ou `openai/gpt-4o-mini`), com substituição
+opcional no campo da interface. As mensagens da conversa podem consumir
+créditos e são enviadas junto de um contexto fictício limitado. A chave fica
+no processo principal. Sem configuração, sem rede ou com falha na ponte,
+as respostas continuam no motor offline.
+
+
 ## Documentos de design
 
 1. [Universo: Santa Bruma](docs/01-universo.md)

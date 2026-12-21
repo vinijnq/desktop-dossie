@@ -88,6 +88,14 @@ export default function Frame({
     return () => removeEventListener("resize", resize);
   }, [sidebarOpen]);
 
+  useLayoutEffect(() => {
+    const frame = ref.current;
+    if (active && !min && frame && !frame.contains(document.activeElement)) {
+      const target = frame.querySelector<HTMLElement>("[data-window-primary-focus]") ?? frame;
+      target.focus({ preventScroll: true });
+    }
+  }, [active, min]);
+
   function gesture(e: React.PointerEvent, edge = "") {
     if (max || e.button !== 0 || (e.target as Element).closest("button")) return;
     e.preventDefault();
@@ -136,7 +144,7 @@ export default function Frame({
   }
 
   function keys(e: React.KeyboardEvent) {
-    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!active || min || !e.altKey || e.ctrlKey || e.metaKey) return;
     const k = e.key.toLowerCase();
     if (k === "enter") action("max");
     else if (k === "m") action("min");

@@ -10,17 +10,47 @@ import {
 import { serversCatalog } from "../case/servers";
 import { matchFile, searchStation, searchTerms } from "./file-search";
 
-export function FilesApp({
-  game,
-  host,
-  setHost,
-  update,
-}: {
+type FilesProps = {
   game: Game;
   host: ServerId;
   setHost: (h: ServerId) => void;
   update: () => void;
-}) {
+};
+
+function FileHostSelector({ game, host, setHost }: Omit<FilesProps, "update">) {
+  const canAccessHost = game.unlockedServers.has(host);
+  return (
+    <select
+      aria-label="Servidor ativo"
+      value={host}
+      onChange={(e) => setHost(e.target.value as ServerId)}
+    >
+      {!canAccessHost && <option value={host} disabled>{host} (bloqueado)</option>}
+      {serversCatalog.filter((srv) => game.unlockedServers.has(srv.id)).map((srv) => (
+        <option key={srv.id} value={srv.id}>{srv.id} ({srv.zone})</option>
+      ))}
+    </select>
+  );
+}
+
+export function FilesApp(props: FilesProps) {
+  const { game, host, setHost } = props;
+  // Terminal can select a discovered host before it is unlocked. Never mount
+  // the file list, search, or inspector for that disk until access is granted.
+  if (!game.unlockedServers.has(host)) {
+    return (
+      <div className="noir-app files-app">
+        <div className="toolbar-row">
+          <FileHostSelector game={game} host={host} setHost={setHost} />
+        </div>
+        <p className="inline-banner" role="status">Conecte-se primeiro em {host}.</p>
+      </div>
+    );
+  }
+  return <AccessibleFilesApp key={host} {...props} />;
+}
+
+function AccessibleFilesApp({ game, host, setHost, update }: FilesProps) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<"pasta" | "disco">("pasta");
   const [selected, setSelected] = useState("");
@@ -28,7 +58,6 @@ export function FilesApp({
   const [notice, setNotice] = useState("");
   const [extraOut, setExtraOut] = useState("");
 
-  const unlockedList = serversCatalog.filter((s) => game.unlockedServers.has(s.id));
   const m = game.machines[host];
   const s = m.state;
   const terms = searchTerms(query);
@@ -83,34 +112,19 @@ export function FilesApp({
       : undefined;
 
   function openSourceFile(name: string) {
-    setSelected(name);
     setExtraOut("");
     const res = game.readServerFile(host, name);
-    if (!res.ok) setNotice(res.error ?? "");
-    else setNotice("");
+    setNotice(res.ok ? "" : (res.error ?? ""));
+    if (!res.ok) return;
+    setSelected(name);
+    setEditing(null);
     update();
   }
 
   return (
     <div className="noir-app files-app">
       <div className="toolbar-row">
-        <select
-          aria-label="Servidor ativo"
-          value={host}
-          onChange={(e) => {
-            setHost(e.target.value as ServerId);
-            setSelected("");
-            setExtraOut("");
-            setNotice("");
-            update();
-          }}
-        >
-          {unlockedList.map((srv) => (
-            <option key={srv.id} value={srv.id}>
-              {srv.id} ({srv.zone})
-            </option>
-          ))}
-        </select>
+        <FileHostSelector game={game} host={host} setHost={setHost} />
 
         <div className="tabs">
           {folders.map((f) => (
@@ -499,9 +513,11 @@ export function TerminalApp({
           ref={inputRef}
           type="text"
           aria-label="Comando do terminal"
+          data-window-primary-focus
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
+            if (e.altKey) return;
             if (e.key === "Tab") {
               e.preventDefault();
               const match = terminalCommands.find(([c]) => c.startsWith(input.toLowerCase()));

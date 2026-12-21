@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import type { ArchetypeId, Game } from "../kernel";
 import {
   archetypes,
@@ -12,6 +12,8 @@ import {
 } from "../rpg/skills";
 import { dayBeats } from "../case/gigs_and_deduction";
 import type { App } from "./icons";
+import { isNpcModel } from "../ai/npc-bridge-contract";
+import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 
 export function RpgSheetApp({ game, update }: { game: Game; update: () => void }) {
   const [tab, setTab] = useState<"skills" | "thoughts" | "desk">("skills");
@@ -349,6 +351,10 @@ export function ContractApp({
 }) {
   const [selectedArch, setSelectedArch] = useState<ArchetypeId>(game.archetype);
 
+  const nativeBridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
+  const modelOverride = game.aiConfig.model.trim();
+  const validModel = !modelOverride || isNpcModel(modelOverride);
+
   if (!game.started) {
     return (
       <div className="noir-app contract-intro">
@@ -407,9 +413,6 @@ export function ContractApp({
   }
 
   const nextBill = dayBeats.find((b) => b.billDue && !game.billsPaid[b.day]);
-  const hasNativeBridge =
-    typeof window !== "undefined" &&
-    Boolean((window as unknown as { __dossieNpcBridge?: unknown }).__dossieNpcBridge);
 
   return (
     <div className="noir-app contract-dashboard">
@@ -439,7 +442,7 @@ export function ContractApp({
 
       {nextBill?.billDue && (
         <div className="inline-banner">
-          Próximo boleto: <strong>{nextBill.billDue.label}</strong> — R$ {nextBill.billDue.amount} (vence na Noite do Dia {nextBill.day}).
+          Próximo boleto: <strong>{nextBill.billDue.label}</strong> — R$ {game.billAmount(nextBill.day)} (vence na Noite do Dia {nextBill.day}).
         </div>
       )}
 
@@ -564,19 +567,23 @@ export function ContractApp({
       <div className="record-card">
         <div className="record-top">
           <h3>Motor de IA (OpenRouter) & Modo Offline</h3>
-          <span className={"pill " + (game.aiConfig.enabled && hasNativeBridge ? "ok" : "")}>
-            {game.aiConfig.enabled && hasNativeBridge
+          <span className={"pill " + (game.aiConfig.enabled && nativeBridge && validModel ? "ok" : "")}>
+            {game.aiConfig.enabled && nativeBridge && validModel
               ? "OpenRouter Nativo Ativo"
               : "Offline Determinístico"}
           </span>
         </div>
         <p className="muted-note">
-          Sem chave externa, todas as 12 personagens respondem offline com suporte completo a dispositivos emprestados e testes 2d6. No app nativo Electrobun, defina <code>OPENROUTER_API_KEY</code> + <code>DOSSIE_OPENROUTER_ENABLED=1</code> para ativar diálogos livres via ponte IPC.
+          Sem chave externa, todas as 12 personagens respondem offline com suporte completo a dispositivos emprestados e testes 2d6. No app nativo Electrobun, defina <code>OPENROUTER_API_KEY</code> + <code>DOSSIE_OPENROUTER_ENABLED=1</code> e habilite abaixo. Nesse modo, mensagens do jogo e contexto fictício são enviados à OpenRouter; podem consumir créditos.
         </p>
         <div className="connect-row">
           <input
             type="text"
             aria-label="Modelo OpenRouter"
+            placeholder={nativeBridge?.model}
+            disabled={!nativeBridge}
+            aria-invalid={!validModel}
+            maxLength={128}
             value={game.aiConfig.model}
             onChange={(e) => {
               game.aiConfig.model = e.target.value;
@@ -586,6 +593,7 @@ export function ContractApp({
           <button
             type="button"
             className="btn-ghost"
+            disabled={!nativeBridge || (!game.aiConfig.enabled && !validModel)}
             onClick={() => {
               game.aiConfig.enabled = !game.aiConfig.enabled;
               update();
@@ -594,6 +602,7 @@ export function ContractApp({
             {game.aiConfig.enabled ? "Desativar ponte OpenRouter" : "Habilitar ponte OpenRouter"}
           </button>
         </div>
+        {!validModel && <p className="muted-note">Use um modelo no formato provedor/modelo.</p>}
       </div>
 
       <div className="inline-actions">
