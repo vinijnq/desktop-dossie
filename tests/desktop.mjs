@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import config from "../electrobun.config.ts";
+import { createNpcHostListener, npcEventScript } from "../src/main/npc-bridge.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "bruma-rpg-"));
 let browser;
@@ -32,13 +33,14 @@ try {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("**/*", (route) => {
+  const routeLocal = (route) => {
     const url = new URL(route.request().url());
     const path = url.origin === "https://bruma.test" && files.get(url.pathname);
     if (path) return route.fulfill({ path });
     errors.push("blocked-request:" + url.href);
     return route.abort();
-  });
+  };
+  await page.route("**/*", routeLocal);
 
   const shots = process.env.BRUMA_SHOTS;
   if (shots) mkdirSync(shots, { recursive: true });
@@ -76,6 +78,20 @@ try {
   await dock("Mensagens");
   const portraitWidth = await front.locator("img.hero-portrait").evaluate((img) => img.naturalWidth);
   assert.ok(portraitWidth > 100, "Character portrait should load");
+  // Moving focus with a keyboard or Dock activation must not leave an input
+  // in the background consuming typing or window-management shortcuts.
+  const messages = page.getByRole("region", { name: "Mensagens", exact: true });
+  const draft = messages.getByRole("textbox");
+  await draft.fill("Rascunho a preservar");
+  await page.keyboard.press("Alt+5");
+  assert.equal(await page.evaluate(() => document.activeElement.closest(".win")?.ariaLabel), "Terminal");
+  await page.keyboard.type("status");
+  assert.equal(await page.getByLabel("Comando do terminal").inputValue(), "status");
+  assert.equal(await draft.inputValue(), "Rascunho a preservar");
+  await page.keyboard.press("Alt+q");
+  assert.equal(await page.locator("section.win[aria-label=Terminal]").count(), 0);
+  assert.equal(await draft.inputValue(), "Rascunho a preservar");
+
   await front.getByRole("button", { name: /Celular de Lia/ }).click();
   await front.getByRole("button", { name: /Joana Reis/ }).click();
   await front.getByText("Banca do Seu Ivo").first().waitFor();
@@ -204,6 +220,57 @@ try {
   await page.reload();
   await page.locator(".active").getByRole("button", { name: /Retomar Progresso Salvo/ }).click();
   await page.locator(".active").getByText("Campanha retomada.").waitFor();
+
+  // The actual bundled desktop sends only after opt-in, through a fake native
+  // event transport executing the same main-side listener. No provider network.
+  const bridgePage = await browser.newPage({ viewport: { width: 1400, height: 860 } });
+  bridgePage.on("pageerror", (e) => errors.push(e.message));
+  await bridgePage.route("**/*", routeLocal);
+  const turns = [];
+  const emit = (message) => { void bridgePage.evaluate(npcEventScript(message)); };
+  const native = createNpcHostListener("test/padrao", async (request, model) => {
+    turns.push({ request, model });
+    if (request.playerMessage === "falha de teste") throw new Error("mock offline");
+    return {
+      source: "openrouter", reply: "Resposta nativa de teste.", moodCue: "",
+      trustDelta: 0, suspicionDelta: 0, fearDelta: 0,
+    };
+  }, emit);
+  await bridgePage.exposeFunction("npcHostForTest", (detail) => native({ data: { detail } }));
+  await bridgePage.addInitScript(() => {
+    window.__electrobunSendToHost = (payload) => { void window.npcHostForTest(payload); };
+  });
+  await bridgePage.goto("https://bruma.test/views/desktop/index.html");
+  const bridgeFront = bridgePage.locator(".win.active");
+  const bridgeDock = (name) =>
+    bridgePage.locator("nav.dock-bar").getByRole("button", { name, exact: false }).click();
+  const messageInput = () => bridgeFront.getByRole("textbox");
+  const send = () => bridgeFront.getByRole("button", { name: "Enviar", exact: true }).click();
+  await bridgeFront.getByRole("button", { name: /Aceitar Contrato/ }).click();
+  await messageInput().fill("Pergunta offline");
+  await send();
+  assert.equal(turns.length, 0);
+  await bridgeDock("Contrato");
+  await bridgeFront.getByLabel("Modelo OpenRouter").fill("test/escolhido");
+  await bridgeFront.getByRole("button", { name: "Habilitar ponte OpenRouter" }).click();
+  await bridgeFront.getByText("OpenRouter Nativo Ativo").waitFor();
+
+  await bridgeDock("Mensagens");
+  await messageInput().fill("Pergunta pela ponte fictícia");
+  await send();
+  await bridgeFront.getByText("Resposta nativa de teste.").waitFor();
+  assert.equal(turns.length, 1);
+  assert.equal(turns[0].model, "test/escolhido");
+  assert.equal(turns[0].request.playerMessage, "Pergunta pela ponte fictícia");
+
+  const messagesBeforeFailure = await bridgeFront.locator("article.msg-bubble").count();
+  await messageInput().fill("falha de teste");
+  await send();
+  const fallback = bridgeFront.locator("article.msg-bubble").nth(messagesBeforeFailure + 1);
+  await fallback.getByText(/O fechamento é no Dia 7/).waitFor();
+  assert.equal(turns.length, 2);
+  await messageInput().fill("Outra pergunta");
+  assert.equal(await bridgeFront.getByRole("button", { name: "Enviar", exact: true }).isEnabled(), true);
 
   assert.deepEqual(errors, []);
   console.log("Desktop Dossiê (Operação Tabela Zero) E2E Chromium: TODOS OS FLUXOS VERIFICADOS.");

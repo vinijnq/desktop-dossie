@@ -6,13 +6,7 @@ import {
   dialogueChecksCatalog,
 } from "../case/characters";
 import { attributeMap, difficultyLabel, skillMap } from "../rpg/skills";
-import type { NpcEngine } from "../ai/npc-contracts";
-
-declare global {
-  interface Window {
-    __dossieNpcBridge?: NpcEngine;
-  }
-}
+import { getNativeNpcBridge } from "./npc-bridge";
 
 export function CommsApp({
   game,
@@ -46,17 +40,19 @@ export function CommsApp({
     setSending(true);
     const text = draft;
     setDraft("");
-    const engine =
-      game.aiConfig.enabled && typeof window !== "undefined" && window.__dossieNpcBridge
-        ? window.__dossieNpcBridge
-        : undefined;
-    await game.sendFreeMessage(activeNpc.id, text, {
-      spoofedSender:
-        game.ownedTools.has("correio") && spoofSender ? spoofSender : undefined,
-      engine,
-    });
-    setSending(false);
-    update();
+    const engine = game.aiConfig.enabled
+      ? getNativeNpcBridge()?.engineFor(game.aiConfig.model.trim() || undefined)
+      : undefined;
+    try {
+      await game.sendFreeMessage(activeNpc.id, text, {
+        spoofedSender:
+          game.ownedTools.has("correio") && spoofSender ? spoofSender : undefined,
+        engine,
+      });
+    } finally {
+      setSending(false);
+      update();
+    }
   }
 
   return (

@@ -123,3 +123,66 @@ test("OpenRouter adapter rejects disallowed action IDs or provider errors and fa
   assert.equal(down.source, "offline");
   assert.equal(down.fallback, "unavailable");
 });
+
+test("native NPC event validates local turn shape and falls back on errors without secrets", async () => {
+  const { createNpcHostListener, npcEventScript } = await import("../src/main/npc-bridge.ts");
+  const calls = [];
+  const emitted = [];
+  const model = "openai/gpt-4o-mini";
+  const host = createNpcHostListener(model, async (req, override) => {
+    calls.push({ req, override });
+    if (req.playerMessage === "falha simulada") throw new Error("private");
+    return { ...respondOffline(req), reply: 'Mensagem com "aspas", nova\nlinha e acento.' };
+  }, (message) => emitted.push(message));
+
+  const event = (detail) => ({ data: { detail } });
+  await host(event({ type: "dossie:npc-status" }));
+  assert.deepEqual(emitted.pop(), { type: "dossie:npc-status", model });
+
+  for (const bad of [
+    { request: { ...sampleRequest, characterId: "constructor" } },
+    { request: { ...sampleRequest, phase: "amanhã" } },
+    { request: sampleRequest, model: "bad model" },
+    { request: { ...sampleRequest, history: [{ from: "system", text: "Not a local turn" }] } },
+  ]) {
+    await host(event({ type: "dossie:npc-turn", id: "test-1", ...bad }));
+    assert.deepEqual(emitted.pop(), { type: "dossie:npc-turn", id: "test-1", response: null });
+  }
+  assert.equal(calls.length, 0);
+
+  const playerMessage = "oi".repeat(401);
+  await host(event({
+    type: "dossie:npc-turn", id: "test-2", model,
+    request: { ...sampleRequest, playerMessage, apiKey: "not forwarded" },
+  }));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].req.playerMessage.length, 600);
+  assert.equal(Object.hasOwn(calls[0].req, "apiKey"), false);
+  assert.equal(calls[0].override, model);
+
+  const result = emitted.pop();
+  let delivered;
+  const window = { dispatchEvent: (event) => { delivered = event; } };
+  new Function("window", npcEventScript(result))(window);
+  assert.equal(delivered.type, "dossie:npc-reply");
+  assert.deepEqual(delivered.detail, result);
+
+  await host(event({
+    type: "dossie:npc-turn", id: "test-3",
+    request: { ...sampleRequest, playerMessage: "falha simulada" },
+  }));
+  assert.deepEqual(emitted.pop(), { type: "dossie:npc-turn", id: "test-3", response: null });
+});
+
+test("a lost native turn falls back exactly once and does not freeze the campaign dialogue", async () => {
+  const { Game } = await import("../src/kernel.ts");
+  const game = new Game("forense");
+  game.startCampaign();
+  const before = game.npcs.helena.messages.length;
+  const response = await game.sendFreeMessage("helena", "Sobre o relatório do jornal", {
+    engine: { async respond() { throw new Error("Falha de transporte"); } },
+  });
+  assert.equal(response.source, "offline");
+  assert.equal(response.fallback, "unavailable");
+  assert.equal(game.npcs.helena.messages.length, before + 2);
+});

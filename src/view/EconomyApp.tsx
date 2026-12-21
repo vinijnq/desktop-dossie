@@ -605,6 +605,7 @@ export function ShopApp({ game, update }: { game: Game; update: () => void }) {
               .filter((b) => b.billDue)
               .map((b) => {
                 const paid = !!game.billsPaid[b.day];
+                const amount = game.billAmount(b.day);
                 return (
                   <article key={b.day} className="record-card">
                     <div className="record-top">
@@ -612,8 +613,8 @@ export function ShopApp({ game, update }: { game: Game; update: () => void }) {
                         <h3>{b.billDue!.label}</h3>
                         <small>Vence na Noite do Dia {b.day}</small>
                       </div>
-                      <span className={"pill " + (paid ? "ok" : "warn")}>
-                        {paid ? "Pago" : `R$ ${b.billDue!.amount}`}
+                      <span className={"pill " + (paid || amount === 0 ? "ok" : "warn")}>
+                        {paid ? "Pago" : amount === 0 ? "Isento" : `R$ ${amount}`}
                       </span>
                     </div>
                     {!paid && (
@@ -625,7 +626,7 @@ export function ShopApp({ game, update }: { game: Game; update: () => void }) {
                           update();
                         }}
                       >
-                        Pagar antecipadamente (R$ {b.billDue!.amount})
+                        {amount === 0 ? "Aplicar isenção" : `Pagar antecipadamente (R$ ${amount})`}
                       </button>
                     )}
                   </article>
@@ -647,7 +648,7 @@ export function ShopApp({ game, update }: { game: Game; update: () => void }) {
               <strong>
                 R${" "}
                 {dayBeats.reduce(
-                  (sum, b) => sum + (b.billDue && !game.billsPaid[b.day] ? b.billDue.amount : 0),
+                  (sum, b) => sum + (!game.billsPaid[b.day] ? game.billAmount(b.day) : 0),
                   0,
                 )}
               </strong>

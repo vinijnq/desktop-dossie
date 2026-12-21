@@ -60,6 +60,18 @@ try {
   await front.getByRole("button", { name: /suspeitos\.txt/ }).click();
   await front.getByText("Maré Viva e Portão B +14m").waitFor();
 
+  // A discovered but locked host is selectable in Terminal, not readable in Arquivos.
+  await page.locator("nav.dock-bar").getByRole("button", { name: "Terminal" }).click();
+  await page.locator(".win.active").getByRole("button", { name: "scan", exact: true }).click();
+  await page.getByLabel("Host do terminal").selectOption("srv-jan-stage.sb");
+  await page.locator("nav.dock-bar").getByRole("button", { name: "Arquivos" }).click();
+  const activeFiles = page.locator(".win.active");
+  await activeFiles.getByRole("status").getByText(/Conecte-se primeiro/).waitFor();
+  assert.equal(await activeFiles.getByRole("searchbox").count(), 0);
+  assert.equal(await activeFiles.locator(".file-row, .doc-pre").count(), 0);
+  await activeFiles.getByLabel("Servidor ativo").selectOption("estacao-local");
+  await activeFiles.getByLabel("Buscar arquivos").waitFor();
+
   assert.deepEqual(errors, []);
   console.log("Arquivos multi-servidor & busca sem acentos no Chromium: OK.");
 } finally {
