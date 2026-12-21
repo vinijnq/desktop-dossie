@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { Icon } from "./icons";
+import { listKeys } from "./Menu";
 import type { DossierRecipient, Game, PinRelation } from "../kernel";
 import {
   deductionChaptersCatalog,
-  deductionTokenBank,
   endingsCatalog,
 } from "../case/gigs_and_deduction";
 
@@ -17,10 +18,14 @@ const relations: readonly PinRelation[] = [
 
 export function DeductionBoard({
   game,
+  request,
+  onReveal,
   update,
   restart,
 }: {
   game: Game;
+  request: { id: string } | null;
+  onReveal: () => void;
   update: () => void;
   restart: () => void;
 }) {
@@ -34,6 +39,20 @@ export function DeductionBoard({
   const [recipient, setRecipient] = useState<DossierRecipient>("mp");
   const [protectJoana, setProtectJoana] = useState(true);
   const [protectMauro, setProtectMauro] = useState(true);
+
+  const [chapter, setChapter] = useState(deductionChaptersCatalog[0].id);
+  const requestedCard = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!request || game.ending) return;
+    if (tab !== "quadro") {
+      setTab("quadro");
+      return;
+    }
+    const target = requestedCard.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    onReveal();
+  }, [request, tab, game.ending, onReveal]);
 
   if (game.ending) {
     const end = endingsCatalog[game.ending];
@@ -88,49 +107,63 @@ export function DeductionBoard({
   return (
     <div className="noir-app mural-app">
       <div className="panel-bar">
-        <span>
-          Mural Híbrido · <strong>{game.solvedChapters.size}/6</strong> capítulos confirmados ·{" "}
-          <strong>{game.pinCards.length}</strong> cartões fixados
-        </span>
         <div className="subtabs">
           <button
             type="button"
             className={"subtab" + (tab === "reconstrucao" ? " active" : "")}
+            aria-pressed={tab === "reconstrucao"}
             onClick={() => setTab("reconstrucao")}
           >
-            Reconstrução (6 Capítulos)
+            <Icon app="Contrato" />Reconstrução
           </button>
           <button
             type="button"
             className={"subtab" + (tab === "quadro" ? " active" : "")}
+            aria-pressed={tab === "quadro"}
             onClick={() => setTab("quadro")}
           >
-            Quadro Visual ({game.pinCards.length})
+            <Icon app="Mural" />Quadro Visual ({game.pinCards.length})
           </button>
           <button
             type="button"
             className={"subtab" + (tab === "entrega" ? " active" : "")}
+            aria-pressed={tab === "entrega"}
             onClick={() => setTab("entrega")}
           >
-            Entregar Dossiê
+            <Icon app="enviar" />Entregar Dossiê
           </button>
         </div>
+        <span className="chapter-progress">{game.solvedChapters.size} de 6 capítulos confirmados</span>
       </div>
 
       {tab === "reconstrucao" && (
-        <div className="chapters-list">
-          {deductionChaptersCatalog.map((ch) => {
-            const unlocked = game.isChapterUnlocked(ch.id);
-            if (!unlocked) {
+        <div className="chapter-layout">
+          <nav className="chapters-list" aria-label="Capítulos" onKeyDown={listKeys}>
+            {deductionChaptersCatalog.map((ch) => {
+              const unlocked = game.isChapterUnlocked(ch.id);
               return (
-                <article key={ch.id} className="chapter-card locked-chapter">
-                  <div className="chapter-head">
-                    <div>
-                      <h3>Capítulo {ch.number} — Fio narrativo ainda não descoberto</h3>
-                      <small>{ch.lockedTeaser ?? "Continue investigando para abrir este capítulo."}</small>
-                    </div>
-                    <span className="pill">Bloqueado</span>
-                  </div>
+                <button
+                  key={ch.id}
+                  aria-pressed={chapter === ch.id}
+                  className={unlocked ? "" : "locked-chapter"}
+                  title={unlocked ? ch.title : ch.lockedTeaser ?? "Continue investigando para abrir este capítulo."}
+                  onClick={() => setChapter(ch.id)}
+                >
+                  <span>
+                    <small>Capítulo {ch.number}<span className="chapter-dash"> — </span></small>
+                    {unlocked ? ch.title : "Fio narrativo ainda não descoberto"}
+                  </span>
+                  {!unlocked ? <Icon app="cadeado" /> : game.solvedChapters.has(ch.id) && <Icon app="marca" />}
+                </button>
+              );
+            })}
+          </nav>
+          {deductionChaptersCatalog.filter((ch) => ch.id === chapter).map((ch) => {
+            if (!game.isChapterUnlocked(ch.id)) {
+              return (
+                <article key={ch.id} className="chapter-card">
+                  <div className="chapter-head"><h3>Capítulo {ch.number} bloqueado</h3><Icon app="cadeado" /></div>
+                  <p className="literary">{ch.lockedTeaser ?? "Continue investigando para abrir este capítulo."}</p>
                 </article>
               );
             }
@@ -140,9 +173,7 @@ export function DeductionBoard({
               <article key={ch.id} className={"chapter-card" + (solved ? " solved" : "")}>
                 <div className="chapter-head">
                   <div>
-                    <h3>
-                      Capítulo {ch.number} — {ch.title}
-                    </h3>
+                    <h3>{ch.title}</h3>
                     <small>{ch.summary}</small>
                   </div>
                   <span className={"pill " + (solved ? "ok" : "")}>
@@ -160,6 +191,7 @@ export function DeductionBoard({
                     return (
                       <select
                         key={slotId}
+                        title={game.deductionAnswers[slotId] || slot.prompt}
                         aria-label={slot.prompt}
                         className={"slot-select" + (game.deductionAnswers[slotId] ? " filled" : "")}
                         disabled={solved}
@@ -227,13 +259,15 @@ export function DeductionBoard({
             >
               <input
                 type="text"
-                placeholder="Nova nota (título)..."
+                aria-label="Título da nova nota"
+                placeholder="Título da nova nota"
                 value={noteTitle}
                 onChange={(e) => setNoteTitle(e.target.value)}
               />
               <input
                 type="text"
-                placeholder="Anotação..."
+                aria-label="Anotação"
+                placeholder="Anotação"
                 value={noteBody}
                 onChange={(e) => setNoteBody(e.target.value)}
               />
@@ -244,7 +278,7 @@ export function DeductionBoard({
 
             {game.pinCards.length >= 2 && (
               <div className="connect-row">
-                <select value={linkFrom} onChange={(e) => setLinkFrom(e.target.value)}>
+                <select aria-label="Cartão de origem" value={linkFrom} onChange={(e) => setLinkFrom(e.target.value)}>
                   <option value="">Ligar cartão A...</option>
                   {game.pinCards.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -253,7 +287,7 @@ export function DeductionBoard({
                   ))}
                 </select>
                 <select
-                  value={linkRel}
+                  aria-label="Relação" value={linkRel}
                   onChange={(e) => setLinkRel(e.target.value as PinRelation)}
                 >
                   {relations.map((r) => (
@@ -262,7 +296,7 @@ export function DeductionBoard({
                     </option>
                   ))}
                 </select>
-                <select value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
+                <select aria-label="Cartão de destino" value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
                   <option value="">ao cartão B...</option>
                   {game.pinCards.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -327,6 +361,22 @@ export function DeductionBoard({
             {game.pinCards.map((c) => (
               <div
                 key={c.id}
+                ref={request?.id === c.id ? requestedCard : undefined}
+                tabIndex={0}
+                role="group"
+                aria-label={c.title}
+                title="Arraste ou use as setas para mover"
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+                  const dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+                  const dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+                  if (!dx && !dy) return;
+                  e.preventDefault();
+                  game.moveCard(c.id, c.x + dx * 10, c.y + dy * 10);
+                  update();
+                  const card = e.currentTarget;
+                  requestAnimationFrame(() => card.scrollIntoView({ block: "nearest", inline: "nearest" }));
+                }}
                 className={
                   "pin-card " +
                   c.category +
@@ -334,7 +384,7 @@ export function DeductionBoard({
                 }
                 style={{ left: c.x + "px", top: c.y + "px" }}
                 onPointerDown={(e) => {
-                  if ((e.target as Element).closest("button")) return;
+                  if (e.button !== 0 || (e.target as Element).closest("button")) return;
                   const startX = e.clientX;
                   const startY = e.clientY;
                   const origX = c.x;
@@ -345,8 +395,8 @@ export function DeductionBoard({
                     game.moveCard(c.id, origX + (ev.clientX - startX), origY + (ev.clientY - startY));
                     update();
                   };
-                  target.onpointerup = () => {
-                    target.onpointermove = target.onpointerup = null;
+                  target.onpointerup = target.onpointercancel = () => {
+                    target.onpointermove = target.onpointerup = target.onpointercancel = null;
                   };
                 }}
               >
@@ -358,6 +408,7 @@ export function DeductionBoard({
                   <button
                     type="button"
                     className="pin-wire-btn"
+                    aria-label={wireStart === c.id ? "Cancelar fio" : wireStart ? "Conectar fio aqui" : "Iniciar fio"}
                     title={
                       wireStart === c.id
                         ? "Cancelar fio"

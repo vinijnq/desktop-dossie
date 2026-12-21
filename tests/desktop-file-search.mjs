@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import config from "../electrobun.config.ts";
+import { checkWorkspace } from "./workspace.mjs";
 
 const folder = mkdtempSync(join(tmpdir(), "bruma-files-"));
 let browser;
@@ -72,6 +73,7 @@ try {
   await activeFiles.getByLabel("Servidor ativo").selectOption("estacao-local");
   await activeFiles.getByLabel("Buscar arquivos").waitFor();
 
+  await checkWorkspace(page);
   assert.deepEqual(errors, []);
   console.log("Arquivos multi-servidor & busca sem acentos no Chromium: OK.");
 } finally {

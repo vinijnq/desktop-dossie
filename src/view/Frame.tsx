@@ -1,22 +1,23 @@
 import React, { useRef, useLayoutEffect, useState } from "react";
+import { below, contextAt, Menu, type Anchor } from "./Menu";
 import { Icon, type App } from "./icons";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Action = "focus" | "close" | "min" | "max";
 export type Panel = { name: App; min: boolean; max: boolean };
 
+export const narrowScreen = "(max-width: 1039px)";
 export const workspace = (sidebarOpen = false) => {
-  const sideW = sidebarOpen && innerWidth >= 1040 ? 324 : 0;
+  const sideW = sidebarOpen && !matchMedia(narrowScreen).matches ? 300 : 0;
   return {
     x: 0,
-    y: 34,
+    y: 36,
     w: Math.max(320, innerWidth - sideW),
-    h: Math.max(140, innerHeight - 82),
+    h: Math.max(140, innerHeight - 92),
   };
 };
 
-const clamp = (n: number, min: number, max: number) =>
-  Math.max(min, Math.min(n, max));
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
 
 function fit(r: Rect, sidebarOpen: boolean) {
   const bounds = workspace(sidebarOpen);
@@ -32,19 +33,34 @@ function fit(r: Rect, sidebarOpen: boolean) {
 
 function layout(name: App, sidebarOpen: boolean) {
   const bounds = workspace(sidebarOpen);
-  const presets: Record<App, [number, number, number, number]> = {
-    Contrato: [32, 46, 780, 620],
-    Mensagens: [48, 50, 820, 610],
-    Navegador: [34, 46, 860, 600],
-    Arquivos: [46, 52, 820, 560],
-    Terminal: [76, 82, 740, 500],
-    Ferramentas: [42, 48, 860, 600],
-    Bicos: [64, 58, 780, 560],
-    Loja: [72, 60, 800, 570],
-    "Ficha RPG": [44, 48, 860, 600],
-    Mural: [24, 44, Math.min(960, bounds.w - 32), Math.min(640, bounds.h - 20)],
+  // Offset the main tools by one title bar so adjacent windows stay reachable.
+  const presets: Record<App, [number, number, number]> = {
+    Contrato: [0, 964, 638],
+    Mensagens: [0, 920, 636],
+    Navegador: [1, 914, 624],
+    Arquivos: [1, 894, 594],
+    Terminal: [2, 752, 500],
+    Ferramentas: [1, 920, 620],
+    Bicos: [1, 810, 570],
+    Loja: [2, 820, 570],
+    "Ficha RPG": [1, 900, 620],
+    Mural: [2, 944, 612],
   };
-  const [x, y, w, h] = presets[name];
+  const [step, w, h] = presets[name];
+  if (name === "Contrato" && !sidebarOpen) {
+    return fit(
+      {
+        x: Math.round((bounds.w - w) / 2),
+        y: bounds.y + Math.round((bounds.h - h) / 3),
+        w,
+        h,
+      },
+      sidebarOpen,
+    );
+  }
+  const slot = name === "Contrato" ? 0 : step + 1;
+  const x = Math.round((bounds.w - 1036) / 2) + slot * 24;
+  const y = bounds.y + Math.max(0, Math.round((bounds.h - 732) / 2)) + slot * 40;
   return fit({ x, y, w, h }, sidebarOpen);
 }
 
@@ -64,25 +80,15 @@ type Props = Panel & {
   children: React.ReactNode;
 };
 
-export default function Frame({
-  name,
-  min,
-  max,
-  active,
-  z,
-  sidebarOpen,
-  action,
-  children,
-}: Props) {
+export default function Frame({ name, min, max, active, z, sidebarOpen, action, children }: Props) {
   const ref = useRef<HTMLElement>(null);
-  const [rect, setRect] = useState(() => layout(name, sidebarOpen));
+  const [position, setPosition] = useState<Rect | null>(null);
+  const [menu, setMenu] = useState<Anchor | null>(null);
+  const rect = position ? fit(position, sidebarOpen) : layout(name, sidebarOpen);
   const [size, setSize] = useState(() => workspace(sidebarOpen));
 
   useLayoutEffect(() => {
-    const resize = () => {
-      setSize(workspace(sidebarOpen));
-      setRect((r) => fit(r, sidebarOpen));
-    };
+    const resize = () => setSize(workspace(sidebarOpen));
     resize();
     addEventListener("resize", resize);
     return () => removeEventListener("resize", resize);
@@ -90,6 +96,7 @@ export default function Frame({
 
   useLayoutEffect(() => {
     const frame = ref.current;
+    if (!active || min) setMenu(null);
     if (active && !min && frame && !frame.contains(document.activeElement)) {
       const target = frame.querySelector<HTMLElement>("[data-window-primary-focus]") ?? frame;
       target.focus({ preventScroll: true });
@@ -113,9 +120,7 @@ export default function Frame({
       else {
         const right = rect.x + rect.w;
         const bottom = rect.y + rect.h;
-        const x = edge.includes("w")
-          ? clamp(rect.x + dx, 0, right - Math.min(340, bounds.w))
-          : rect.x;
+        const x = edge.includes("w") ? clamp(rect.x + dx, 0, right - Math.min(340, bounds.w)) : rect.x;
         const y = edge.includes("n")
           ? clamp(rect.y + dy, bounds.y, bottom - Math.min(240, bounds.h))
           : rect.y;
@@ -139,28 +144,43 @@ export default function Frame({
       if (frame) cancelAnimationFrame(frame);
       handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
       node.classList.remove("moving");
-      setRect(next);
+      setPosition(next);
     };
   }
 
+  function tile(left: boolean) {
+    const b = workspace(sidebarOpen);
+    const half = Math.floor((b.w - 18) / 2);
+    if (max) action("max");
+    setPosition(fit({ x: left ? 6 : half + 12, y: b.y + 6, w: half, h: b.h - 12 }, sidebarOpen));
+  }
+
   function keys(e: React.KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+      const search = ref.current?.querySelector<HTMLInputElement>("[data-window-search]");
+      if (search) {
+        e.preventDefault();
+        search.focus();
+        search.select();
+      }
+      return;
+    }
     if (!active || min || !e.altKey || e.ctrlKey || e.metaKey) return;
     const k = e.key.toLowerCase();
     if (k === "enter") action("max");
     else if (k === "m") action("min");
     else if (k === "q") action("close");
     else if (k === "[" || k === "]") {
-      const b = workspace(sidebarOpen);
-      const half = Math.floor((b.w - 18) / 2);
-      if (max) action("max");
-      setRect(fit({ x: k === "[" ? 6 : half + 12, y: b.y + 6, w: half, h: b.h - 12 }, sidebarOpen));
+      tile(k === "[");
     } else if (!max && k.startsWith("arrow")) {
       const step = 28;
       const dx = k === "arrowright" ? step : k === "arrowleft" ? -step : 0;
       const dy = k === "arrowdown" ? step : k === "arrowup" ? -step : 0;
-      setRect((r) =>
+      setPosition(
         fit(
-          e.shiftKey ? { ...r, w: r.w + dx, h: r.h + dy } : { ...r, x: r.x + dx, y: r.y + dy },
+          e.shiftKey
+            ? { ...rect, w: rect.w + dx, h: rect.h + dy }
+            : { ...rect, x: rect.x + dx, y: rect.y + dy },
           sidebarOpen,
         ),
       );
@@ -177,24 +197,90 @@ export default function Frame({
       className={"win" + (active ? " active" : "") + (max ? " max" : "")}
       style={{ ...style(max ? size : rect), zIndex: z }}
       onPointerDown={() => !active && action("focus")}
+      onFocusCapture={() => !active && action("focus")}
       onKeyDown={keys}
     >
       <div
         className="title"
         onPointerDown={(e) => gesture(e)}
+        onContextMenu={(e) =>
+          setMenu({
+            ...contextAt(e),
+            trigger: e.currentTarget.querySelector<HTMLButtonElement>(".window-menu")!,
+          })
+        }
         onDoubleClick={(e) => !(e.target as Element).closest("button") && action("max")}
       >
-        <Icon app={name} />
-        <span>{name}</span>
+        <button
+          type="button"
+          className="window-menu"
+          aria-label={`Menu de janela de ${name}`}
+          aria-haspopup="menu"
+          aria-expanded={!!menu}
+          onClick={(e) => setMenu(menu ? null : below(e.currentTarget))}
+        >
+          <Icon app={name} />
+          {name}
+          <Icon app="seta" />
+        </button>
+        {menu && (
+          <Menu label={`Janela de ${name}`} anchor={menu} dismiss={() => setMenu(null)}>
+            <button role="menuitem" onClick={() => action("min")}>
+              Minimizar<small>Alt+M</small>
+            </button>
+            <button role="menuitem" onClick={() => action("max")}>
+              {max ? "Restaurar" : "Maximizar"}
+              <small>Alt+Enter</small>
+            </button>
+            <hr />
+            <button role="menuitem" onClick={() => tile(true)}>
+              Lado esquerdo<small>Alt+[</small>
+            </button>
+            <button role="menuitem" onClick={() => tile(false)}>
+              Lado direito<small>Alt+]</small>
+            </button>
+            <hr />
+            <button role="menuitem" onClick={() => action("close")}>
+              Fechar<small>Alt+Q</small>
+            </button>
+          </Menu>
+        )}
         <div className="controls">
-          <button type="button" aria-label="Minimizar" title="Minimizar (Alt+M)" onClick={() => action("min")}>
-            <svg width="11" height="11" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" strokeWidth="1.5" /></svg>
+          <button
+            type="button"
+            aria-label="Minimizar"
+            title="Minimizar (Alt+M)"
+            onClick={() => action("min")}
+          >
+            <svg width="11" height="11" viewBox="0 0 12 12">
+              <path d="M2 6h8" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
           </button>
-          <button type="button" aria-label={max ? "Restaurar" : "Maximizar"} title="Maximizar (Alt+Enter)" onClick={() => action("max")}>
-            <svg width="11" height="11" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
+          <button
+            type="button"
+            aria-label={max ? "Restaurar" : "Maximizar"}
+            title={max ? "Restaurar (Alt+Enter)" : "Maximizar (Alt+Enter)"}
+            onClick={() => action("max")}
+          >
+            <svg width="11" height="11" viewBox="0 0 12 12">
+              <path
+                d={max ? "M1 4h7v7H1zM4 3V1h7v7H9" : "M2 2h8v8H2z"}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.3"
+              />
+            </svg>
           </button>
-          <button type="button" className="close" aria-label="Fechar" title="Fechar (Alt+Q)" onClick={() => action("close")}>
-            <svg width="11" height="11" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.5" /></svg>
+          <button
+            type="button"
+            className="close"
+            aria-label="Fechar"
+            title="Fechar (Alt+Q)"
+            onClick={() => action("close")}
+          >
+            <svg width="11" height="11" viewBox="0 0 12 12">
+              <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
           </button>
         </div>
       </div>

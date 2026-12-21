@@ -1,15 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Game,
-  saveKey,
-  saveSlotKey,
-  type RollResult,
-  type SaveSlotId,
-  type ServerId,
-} from "../kernel";
+import { Game, saveKey, saveSlotKey, type RollResult, type SaveSlotId, type ServerId } from "../kernel";
 import { attributeMap, skillMap } from "../rpg/skills";
-import Frame, { type Action, type Panel } from "./Frame";
+import { Menu, below, type Anchor } from "./Menu";
+import Frame, { narrowScreen, type Action, type Panel } from "./Frame";
 import { apps, Icon, Waves, type App } from "./icons";
 import { Harbor } from "./Harbor";
 import { BrowserApp } from "./BrowserApp";
@@ -63,18 +57,44 @@ function Desktop() {
       return null;
     }
   });
-  const [slots, setSlots] = useState<Record<SaveSlotId, SlotSummary | null>>(() =>
-    readSlotSummaries(),
-  );
+  const [slots, setSlots] = useState<Record<SaveSlotId, SlotSummary | null>>(() => readSlotSummaries());
   const [host, setHost] = useState<ServerId>("estacao-local");
-  const [panels, setPanels] = useState<Panel[]>([
-    { name: "Contrato", min: false, max: false },
-  ]);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [panels, setPanels] = useState<Panel[]>([{ name: "Contrato", min: false, max: false }]);
+  const [narrow, setNarrow] = useState(() => matchMedia(narrowScreen).matches);
+  const [pinned, setPinned] = useState(true);
+  const [drawer, setDrawer] = useState(false);
+  const sidebarOpen = narrow || !game.started ? drawer : pinned;
+  const toggleSidebar = () => {
+    if (narrow || !game.started) setDrawer(!drawer);
+    else setPinned(!pinned);
+  };
+  const [compact, setCompact] = useState(() => {
+    try {
+      return localStorage.getItem("bruma.layout.compact") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const brand = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<Anchor | null>(null);
+
+  useEffect(() => {
+    const media = matchMedia(narrowScreen);
+    const resize = () => {
+      setNarrow(media.matches);
+      setDrawer(false);
+    };
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
   const [rainOn, setRainOn] = useState(false);
   const [activeRoll, setActiveRoll] = useState<RollResult | null>(null);
   const [eventResult, setEventResult] = useState<string>("");
+  const [pinRequest, setPinRequest] = useState<{ id: string } | null>(null);
+  function showPin(id: string) {
+    setPinRequest({ id });
+    action("Mural");
+  }
   const [feedback, setFeedback] = useState("");
   const [, render] = useState(0);
   const lastAutosavedDay = useRef(1);
@@ -171,7 +191,8 @@ function Desktop() {
   }
 
   function action(name: App, op: Action = "focus") {
-    setMenuOpen(false);
+    setMenu(null);
+    setDrawer(false);
     setPanels((all) => {
       const panel = all.find((p) => p.name === name) ?? {
         name,
@@ -190,8 +211,10 @@ function Desktop() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || game.activeEvent || game.dailyModal) return;
       if (e.key === "Escape") {
-        setMenuOpen(false);
+        setMenu(null);
+        setDrawer(false);
         setActiveRoll(null);
         return;
       }
@@ -199,10 +222,11 @@ function Desktop() {
       const k = e.key.toLowerCase();
       if (k === "b") {
         e.preventDefault();
-        setMenuOpen((m) => !m);
+        if (menu) brand.current?.focus();
+        setMenu(menu ? null : below(brand.current!));
       } else if (k === "f") {
         e.preventDefault();
-        setSidebarOpen((s) => !s);
+        toggleSidebar();
       } else if (k === "j") {
         e.preventDefault();
         const visible = panels.filter((p) => !p.min);
@@ -220,7 +244,7 @@ function Desktop() {
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [panels]);
+  });
 
   const unreadCount = Object.entries(game.npcs).filter(
     ([id, st]) => game.unlockedNpcs.has(id as keyof typeof game.npcs) && st.unread,
@@ -246,16 +270,12 @@ function Desktop() {
         );
       case "Mensagens":
         return (
-          <CommsApp
-            game={game}
-            update={update}
-            onRoll={(r) => setActiveRoll(r)}
-          />
+          <CommsApp showPin={showPin} game={game} update={update} onRoll={(r) => setActiveRoll(r)} />
         );
       case "Navegador":
         return <BrowserApp game={game} update={update} openApp={(a) => action(a)} />;
       case "Arquivos":
-        return <FilesApp game={game} host={host} setHost={setHost} update={update} />;
+        return <FilesApp showPin={showPin} game={game} host={host} setHost={setHost} update={update} />;
       case "Terminal":
         return <TerminalApp game={game} host={host} setHost={setHost} update={update} />;
       case "Ferramentas":
@@ -267,7 +287,15 @@ function Desktop() {
       case "Ficha RPG":
         return <RpgSheetApp game={game} update={update} />;
       case "Mural":
-        return <DeductionBoard game={game} update={update} restart={restart} />;
+        return (
+          <DeductionBoard
+            request={pinRequest}
+            onReveal={() => setPinRequest(null)}
+            game={game}
+            update={update}
+            restart={restart}
+          />
+        );
     }
   }
 
@@ -275,7 +303,7 @@ function Desktop() {
     <main
       className={
         "desktop" +
-        (sidebarOpen ? " has-flux" : "") +
+        (compact ? " compact" : "") +
         (game.expurgoActive ? " expurgo-alert" : "") +
         (game.settings.fontScale === "large" ? " font-large" : "")
       }
@@ -287,98 +315,131 @@ function Desktop() {
         <button
           type="button"
           className="brand"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((m) => !m)}
+          ref={brand}
+          aria-label="Santa Bruma"
+          aria-haspopup="menu"
+          aria-expanded={!!menu}
+          onClick={(e) => setMenu(menu ? null : below(e.currentTarget))}
         >
           <Waves />
           <span>Santa Bruma</span>
+          <Icon app="seta" />
         </button>
 
         {active && <span className="current">{active.name}</span>}
 
         <div className="hud-pills">
-          <span className="hud-chip day-chip" title="Dia e Turno">
-            Dia {game.day}/7 · {game.phase}
-          </span>
-          <span className="hud-chip cash-chip" title="Saldo disponível">
-            R$ {game.cash}
-          </span>
-          <span
-            className={"hud-chip heat-chip" + (game.heat >= 60 ? " danger" : "")}
-            title="Calor / Rastreamento da Linha Clara"
-          >
-            Calor {game.heat}%{game.expurgoActive ? " · EXPURGO!" : ""}
-          </span>
-          <span className="hud-chip vital-chip" title="Fôlego (Saúde) e Moral (Sanidade)">
-            Fôlego {game.health}/{game.maxHealth} · Moral {game.morale}/{game.maxMorale}
-          </span>
+          <div className="hud-stats">
+            <span className="hud-chip day-chip" title="Dia e Turno">
+              <Icon app="relogio" /> Dia {game.day}/7 · {game.phase}
+            </span>
+            <span className="hud-chip cash-chip" title="Saldo disponível">
+              R$ {game.cash}
+            </span>
+            <span
+              className={"hud-chip heat-chip" + (game.heat >= 60 ? " danger" : "")}
+              title="Calor / Rastreamento da Linha Clara"
+            >
+              Calor {game.heat}%{game.expurgoActive ? " · EXPURGO!" : ""}
+            </span>
+            <span className="hud-chip vital-chip" title="Fôlego (Saúde) e Moral (Sanidade)">
+              Fôlego {game.health}/{game.maxHealth} · Moral {game.morale}/{game.maxMorale}
+            </span>
+          </div>
           {game.started && !game.ending && (
             <button
               type="button"
               className="hud-action"
+              aria-label="Avançar Turno"
+              title="Avançar Turno"
               onClick={() => {
                 game.advancePhase("Avanço de turno");
                 update();
               }}
             >
-              Avançar Turno
+              <Icon app="passo" />
+              <span>Avançar Turno</span>
             </button>
           )}
           <button
             type="button"
             className="hud-toggle"
+            aria-label="Chuva"
             aria-pressed={rainOn}
             title="Alternar ambiente sonoro (Chuva & Buzina do Porto)"
             onClick={() => setRainOn(sound.toggleAmbient())}
           >
+            <Icon app="chuva" />
             <span>{rainOn ? "Chuva: ON" : "Chuva"}</span>
           </button>
           <button
             type="button"
             className="hud-toggle"
+            aria-label="Fluxo Mental"
             aria-pressed={sidebarOpen}
             title="Alternar Fluxo Mental (Alt+F)"
-            onClick={() => setSidebarOpen((s) => !s)}
+            onClick={toggleSidebar}
           >
-            <Icon app="fluxo" />
+            <Icon app="painel" />
             <span>Fluxo</span>
           </button>
         </div>
       </header>
 
-      {menuOpen && (
-        <div className="dropdown" role="menu">
+      {menu && (
+        <Menu label="Santa Bruma" anchor={menu} dismiss={() => setMenu(null)}>
           {apps.map((name, idx) => (
-            <button
-              key={name}
-              type="button"
-              role="menuitem"
-              onClick={() => action(name)}
-            >
+            <button key={name} type="button" role="menuitem" onClick={() => action(name)}>
               <Icon app={name} />
               <span>{name}</span>
               <small>Alt+{idx === 9 ? 0 : idx + 1}</small>
             </button>
           ))}
-        </div>
+          <hr />
+          <button role="menuitemcheckbox" aria-checked={sidebarOpen} onClick={toggleSidebar}>
+            <Icon app="painel" />
+            Fluxo Mental<small>Alt+F</small>
+          </button>
+          <button
+            role="menuitemcheckbox"
+            aria-checked={compact}
+            onClick={() => {
+              setCompact(!compact);
+              try {
+                localStorage.setItem("bruma.layout.compact", String(!compact));
+              } catch {}
+            }}
+          >
+            <Icon app="fluxo" />
+            Layout compacto{compact && <Icon app="marca" />}
+          </button>
+        </Menu>
       )}
 
-      {panels.map((p, i) => (
-        <Frame
-          key={p.name}
-          {...p}
-          active={active?.name === p.name}
-          z={i + 2}
-          sidebarOpen={sidebarOpen}
-          action={(op) => action(p.name, op)}
-        >
-          {renderApp(p.name)}
-        </Frame>
-      ))}
+      {/* Keep mounted frames in a stable DOM order. Reparenting a focused
+          input during pointerdown would lose its caret and window shortcuts. */}
+      {apps.map((name) => {
+        const i = panels.findIndex((panel) => panel.name === name);
+        if (i < 0) return null;
+        const p = panels[i];
+        return (
+          <Frame
+            key={p.name}
+            {...p}
+            active={active?.name === p.name}
+            z={i + 2}
+            sidebarOpen={sidebarOpen}
+            action={(op) => action(p.name, op)}
+          >
+            {renderApp(p.name)}
+          </Frame>
+        );
+      })}
 
-      {sidebarOpen && (
-        <FluxoMental game={game} update={update} openApp={(a) => action(a)} />
+      {narrow && sidebarOpen && (
+        <button className="drawer-backdrop" aria-label="Fechar Fluxo Mental" onClick={toggleSidebar} />
       )}
+      {sidebarOpen && <FluxoMental game={game} update={update} openApp={(a) => action(a)} />}
 
       <DiceOverlay roll={activeRoll} onClose={() => setActiveRoll(null)} />
 
@@ -392,7 +453,12 @@ function Desktop() {
       )}
 
       {game.activeEvent && !game.dailyModal && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Evento em Santa Bruma">
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Evento em Santa Bruma"
+        >
           <div className="newspaper-modal event-modal">
             <div className="case-stamp">{game.activeEvent.kicker.toUpperCase()}</div>
             <h2>{game.activeEvent.title}</h2>
@@ -437,9 +503,7 @@ function Desktop() {
       {game.dailyModal && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Edição Matinal">
           <div className="newspaper-modal">
-            <div className="case-stamp">
-              JORNAL DA VOLTA · DIA {game.dailyModal.day} DE 7 · MANHÃ
-            </div>
+            <div className="case-stamp">JORNAL DA VOLTA · DIA {game.dailyModal.day} DE 7 · MANHÃ</div>
             <h2>{game.dailyModal.headline}</h2>
             <p className="literary">{game.dailyModal.subhead}</p>
             {game.dailyModal.notes.length > 0 && (
@@ -479,9 +543,10 @@ function Desktop() {
             <button
               key={name}
               type="button"
-              className={
-                (isCurrent ? "current-app" : "") + (open ? " open-app" : "")
-              }
+              className={(isCurrent ? "current-app" : "") + (open ? " open-app" : "")}
+              title={`${name} (Alt+${(apps.indexOf(name) + 1) % 10})`}
+              aria-label={name}
+              aria-current={isCurrent || undefined}
               onClick={() => action(name, isCurrent ? "min" : "focus")}
             >
               <Icon app={name} />

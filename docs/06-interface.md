@@ -9,23 +9,18 @@ A estação serve à investigação do Jornal da Volta. Quem consulta uma prova 
 - Em **Arquivos**, siga a [prévia do Finder](https://support.apple.com/en-gb/guide/mac-help/mchl1e4644c2/27/mac/27). Em **Processos**, use as [colunas e a inspeção do Monitor de Atividade](https://support.apple.com/en-bh/guide/activity-monitor/actmntr1001/mac). Em **Logs**, combine busca e filtro como no [Console](https://support.apple.com/en-mide/guide/console/cnslbf30b61a/1.1/mac/27).
 - [Linear](https://linear.app/now/behind-the-latest-design-refresh) é uma referência secundária para reduzir a competição entre títulos, ícones e conteúdo. A carta da baía, os símbolos e os dados são próprios de Santa Bruma.
 
-## Como compor uma ferramenta
+## Estação de Operação Tabela Zero
 
-1. Use os tokens de `src/view/style.css`. A lista usa grafite `#18191b`, o painel lateral `#222325` e o texto `#e5e5e6`. Um filete de 1 px separa regiões. Evite cartões aninhados, sombras internas, pílulas de estado e desfoque indiscriminado.
-2. Use Manrope a 12–13 px nos controles, algarismos tabulares em horas e PIDs, monoespaçada no terminal e Lora no texto editorial. Compare a linha de base de ícones de 15 px com as letras ao lado. Corrija o desenho sem reduzir o alvo de clique.
-3. Mantenha seleção e detalhes sincronizados. No evento de extração, a hora da máquina pertence aos metadados e a hora da publicação continua no texto de `copia.txt`. Nunca invente linhas para preencher uma tabela.
+Em **Santa Bruma** (`Alt+B`), escolha um aplicativo ou ative **Layout compacto** para reduzir a altura das linhas e das barras. A preferência de densidade fica neste computador, separada do save. O tamanho da fonte continua nas preferências do Contrato.
 
-## Checklist de revisão
+- Use `Alt+1` a `Alt+0` na ordem dos aplicativos do Dock. `Alt+J` percorre as janelas abertas. Clique no nome da janela ou com o botão direito na barra de título para ver os comandos.
+- Arraste pela barra, redimensione pelas bordas ou use `Alt` + setas para mover e `Alt+Shift` + setas para redimensionar. Use `Alt+[` e `Alt+]` para dividir a área de trabalho. Duplo clique na barra ou `Alt+Enter` maximiza ou restaura. `Alt+M` minimiza e `Alt+Q` fecha.
+- Abaixo de 1040 px, o **Fluxo Mental** abre sobre a janela quando solicitado. `Alt+F` alterna o painel e `Esc` o recolhe.
+- Em **Mensagens**, os rascunhos ficam separados por contato e aparelho enquanto a janela está aberta. Em pouco espaço, clique em **Manobras de habilidade** para expandir as opções.
+- Em **Arquivos**, use `Ctrl+F` ou `Cmd+F`. A busca começa na pasta atual e pode abranger o disco da estação selecionada. A busca ignora acentos e só encontra arquivos cifrados pelo nome. Use as setas para percorrer resultados, `Enter` para abrir e `Esc` no campo para limpar.
+- Clique com o botão direito em um arquivo, pressione `Shift+F10` na lista ou abra **…** na prévia. O menu mostra as ações disponíveis para aquele arquivo. As setas, `Home`, `End`, `Enter` e `Esc` funcionam nos menus.
+- Depois de fixar uma fala ou arquivo, **Ver no Mural** leva ao cartão correspondente. Arraste o cartão ou mova-o com as setas enquanto ele estiver em foco. Em **Reconstrução**, selecione um capítulo bloqueado para reler a pista de abertura.
 
-- [ ] Em 1280 × 800, coloque Logs e Processos lado a lado com `Alt+[` e `Alt+]`. Alterne com `Alt+J`. A seleção deve continuar visível na janela inativa.
-- [ ] Confira busca com `Ctrl+F`, setas, Home, End e Esc. Ordene por nome ou PID. Abra o menu com `Alt+B` e navegue sem mouse.
-- [ ] Teste F9 para o inspetor ou a ajuda do terminal. Arraste o divisor ou use Tab e as setas. Duplo clique restaura a largura inicial. Em janelas estreitas, os detalhes ficam abaixo da lista.
-- [ ] Confira o caso completo, o estado desligado, a busca vazia e as permissões. Revise os recortes em 390 px e o contraste com movimento reduzido.
+## Conferência no Chromium
 
-### Buscar em Arquivos
-
-A busca começa na pasta aberta. Assim que digitar, escolha **Disco de Redação** ou **Disco de Chuva** para ampliar a busca às três pastas daquela estação virtual. Use termos separados por espaços, sem precisar repetir os acentos. A coluna **Pasta** distingue arquivos com o mesmo nome; o inspetor indica se os termos aparecem no nome ou no texto. Fontes protegidas só são encontradas pelo nome enquanto não puderem ser lidas.
-
-Clique duas vezes, pressione Enter sobre o resultado ou use **Mostrar na pasta** no menu de contexto. O arquivo fica selecionado na pasta correta; **Voltar** reabre a pasta anterior. A busca não altera arquivos ou atravessa estações.
-
-Teste no Chromium com o mesmo entrypoint do jogo: `node tests/desktop-file-search.mjs`. Use `BRUMA_SEARCH_SCREENSHOTS` para gravar capturas de 1280 e 430 px.
+Com as dependências instaladas e o Bun no PATH, execute `CHROMIUM_PATH=/caminho/do/chromium npm run test:all`. A suíte empacota `src/view/index.ts` e serve os arquivos declarados no Electrobun localmente. Para reproduzir as capturas do primeiro dia, defina `BRUMA_WORKSPACE_SHOTS` com o diretório de saída e execute `npm run test:files:ui`. A janela nativa exige uma sessão gráfica e uma execução separada com `npm run dev`.

@@ -15,7 +15,18 @@ export const apps = [
 
 export type App = (typeof apps)[number];
 
-const paths: Record<App | "busca" | "cadeado" | "fluxo", string> = {
+const paths = {
+  mais: "M5 12h.1M12 12h.1M19 12h.1",
+  seta: "M6 9l6 6 6-6",
+  marca: "M5 12l4 4L19 6",
+  fixar: "M9 3h6l-1 7 4 4v1H6v-1l4-4zM12 15v6",
+  chuva: "M6 14a5 5 0 0 1 0-10 7 7 0 0 1 12 4 3 3 0 0 1 0 6H6M8 17l-1 3m6-3-1 3m6-3-1 3",
+  painel: "M3 4h18v16H3zM15 4v16",
+  enviar: "M3 4l18 8-18 8 3-8zM6 12h15",
+  celular: "M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2zM11 18h2",
+  relogio: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM12 7v5l3 2",
+  nota: "M4 5h16v10l-5 5H4zM15 20v-5h5M8 10h8",
+  passo: "M5 6l6 6-6 6m8-12 6 6-6 6",
   Contrato: "M5 2.5H14L19 7.5V21.5H5ZM14 3V8H19M9 12H15M9 16H13",
   Mensagens: "M2.5 5H21.5V19H2.5ZM3 6L12 13L21 6M3 18L9 11M21 18L15 11",
   Navegador: "M12 2.5A9.5 9.5 0 1 0 12 21.5A9.5 9.5 0 1 0 12 2.5ZM2.5 12H21.5M12 2.5C15 6 15 18 12 21.5M12 2.5C9 6 9 18 12 21.5",
@@ -40,7 +51,7 @@ export function Icon({ app }: { app: keyof typeof paths }) {
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth={app === "mais" ? 3.6 : 1.7}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
