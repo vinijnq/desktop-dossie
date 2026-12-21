@@ -1,23 +1,35 @@
 import type { ElectrobunConfig } from "electrobun";
 
+const assets = [
+  "portrait_helena.jpg",
+  "portrait_lia.jpg",
+  "portrait_mauro.jpg",
+  "portrait_joana.jpg",
+  "portrait_nina.jpg",
+  "portrait_viana.jpg",
+  "portrait_dario.jpg",
+  "portrait_otavio.jpg",
+  "portrait_sergio.jpg",
+  "portrait_tereza.jpg",
+  "portrait_rui.jpg",
+  "portrait_renato.jpg",
+  "evidence_pier4.jpg",
+  "evidence_flood_2021.jpg",
+];
+
 export default {
   app: {
     name: "Desktop Dossiê",
     identifier: "br.santabruma.desktop-dossie",
-    version: "0.1.0",
+    version: "0.3.0",
   },
   build: {
     mainProcess: "bun",
     bun: { entrypoint: "src/main/index.ts" },
     views: {
       desktop: { entrypoint: "src/view/index.ts" },
-      "ai-lab": { entrypoint: "src/view/ai-lab.ts" },
     },
     copy: {
-      "src/view/ai-lab.html": "views/ai-lab/index.html",
-      "src/view/ai-lab.css": "views/ai-lab/lab.css",
-      // Both sandboxed entry points use the same scoped styles.
-      "./src/view/ai-lab.css": "views/desktop/lab.css",
       "node_modules/@fontsource-variable/lora/LICENSE":
         "views/desktop/LICENSE-Lora.txt",
       "node_modules/@fontsource-variable/manrope/LICENSE":
@@ -31,7 +43,13 @@ export default {
         "views/desktop/lora-latin-wght-normal.woff2",
       "src/view/index.html": "views/desktop/index.html",
       "src/view/style.css": "views/desktop/style.css",
-      "src/view/tools.css": "views/desktop/tools.css",
+      "src/view/noir.css": "views/desktop/noir.css",
+      ...Object.fromEntries(
+        assets.map((name) => [
+          `src/view/assets/${name}`,
+          `views/desktop/assets/${name}`,
+        ]),
+      ),
     },
   },
 } satisfies ElectrobunConfig;

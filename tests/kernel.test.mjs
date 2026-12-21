@@ -1,55 +1,355 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Case, line } from "../src/kernel.ts";
+import { Game } from "../src/kernel.ts";
+import { deductionChaptersCatalog } from "../src/case/gigs_and_deduction.ts";
+import { roll2d6, rollChance } from "../src/rpg/skills.ts";
 
-test("permissões, relógio e procedência", () => {
-  const game = new Case();
-  const run = (cmd) => game.execute("Chuva", cmd);
-  assert.match(game.execute("Redação", "ler revisao.txt"), /contrato/);
-  assert.match(run("recuperar"), /contrato/);
-  game.accepted = true;
-  assert.match(run("ler lote.sb"), /reservada/);
-  assert.match(run("recuperar"), /2 segundos/);
-  run("recuperar");
-  run("avancar");
-  assert.match(run("processos"), /#3  extrator  aguardando/);
-  assert.match(run("fixar"), /ausente/);
-  run("salvar");
-  run("avancar");
-  assert.match(run("processos"), /#3  extrator  encerrado/);
-  assert.match(run("ler copia.txt"), /22h53/);
-  run("fixar");
-  run("fixar");
-  assert.equal(game.board.length, 1);
-  assert.equal(game.board[0].file.body, run("ler copia.txt"));
-  assert.ok(run("logs").startsWith(line(game.board[0])));
-  const before = structuredClone(game.machines.Chuva.state);
-  run("restaurar");
-  run("avancar");
-  assert.deepEqual(game.machines.Chuva.state, before);
-  run("reiniciar");
-  assert.equal(run("ler copia.txt"), game.board[0].file.body);
+test("RPG 2d6 dice math: critical 6+6, snake eyes 1+1, and exact probability bounds", () => {
+  const crit = roll2d6("logica", 1, 20, [], () => 0.99);
+  assert.equal(crit.d1, 6);
+  assert.equal(crit.d2, 6);
+  assert.equal(crit.outcome, "critico");
+  assert.equal(crit.success, true);
+
+  const fail = roll2d6("logica", 10, 2, [], () => 0.0);
+  assert.equal(fail.d1, 1);
+  assert.equal(fail.d2, 1);
+  assert.equal(fail.outcome, "desastre");
+  assert.equal(fail.success, false);
+
+  assert.equal(rollChance(20, 0), 3); // only 6+6 (1/36 = 2.78 -> 3%)
+  assert.equal(rollChance(2, 10), 97); // everything except 1+1 (35/36 = 97.2 -> 97%)
 });
-test("isolamento, cancelamento e restauração", () => {
-  const game = new Case();
-  game.accepted = true;
-  game.execute("Redação", "reiniciar");
-  const other = structuredClone(game.machines.Redação.state);
-  const run = (cmd) => game.execute("Chuva", cmd);
-  run("recuperar");
-  run("desligar");
-  assert.match(run("listar"), /desligada/);
-  run("ligar");
-  run("avancar");
-  run("avancar");
-  assert.doesNotMatch(run("listar"), /copia/);
-  run("recuperar");
-  run("avancar");
-  run("avancar");
-  run("fixar");
-  run("restaurar");
-  assert.doesNotMatch(run("listar"), /copia/);
-  assert.equal(game.board.length, 1);
-  assert.deepEqual(other, game.machines.Redação.state);
-  assert.doesNotMatch(game.execute("Redação", "listar"), /lote/);
+
+test("Full 7-day investigation loop: side-gigs, hacking tools, multi-hop servers, Lia SOS, and True Ending", async () => {
+  const game = new Game("forense");
+  game.startCampaign("forense");
+  assert.equal(game.started, true);
+  assert.equal(game.cash, 750); // 450 start + 300 retainer
+
+  // 1. Trigger passive skill checks on local file
+  const post = game.readServerFile("estacao-local", "post-despedida-2347.eml");
+  assert.equal(post.ok, true);
+  assert.ok(game.discoveredClues.has("post_2347"));
+  assert.ok(game.flux.length >= 2);
+
+  // 2. Complete Side-Gig #1 (Fatura Fantasma) -> +R$ 250 + unlocks sites & staging
+  const g1 = game.submitSideGig("gig_fatura", "a");
+  assert.equal(g1.ok, true);
+  assert.equal(game.cash, 1000);
+  assert.equal(game.phase, "Tarde"); // advanced 1 phase
+  assert.ok(game.discoveredServers.has("srv-jan-stage.sb"));
+
+  // 3. Buy Chaveiro, Espectro, Traço, Clonador, GhostTrace (add cash from gigs/advances)
+  assert.equal(game.buyTool("chaveiro").ok, true);
+  assert.equal(game.buyTool("espectro").ok, true);
+
+  // 4. Crack srv-jan-stage.sb via Chaveiro using OSINT keyword 'janela2021'
+  assert.equal(game.crackHash("hash_stage_svc", "wrongpass").ok, false);
+  const crackStage = game.crackHash("hash_stage_svc", "janela2021");
+  assert.equal(crackStage.ok, true);
+  assert.ok(game.unlockedServers.has("srv-jan-stage.sb"));
+
+  // 5. Scan VLAN from srv-jan-stage.sb -> discovers & pivots to srv-saude-sync.sb + srv-clara-ops.sb
+  const vlan = game.scanNetwork("srv-jan-stage.sb");
+  assert.ok(vlan.length >= 1);
+  assert.ok(game.unlockedServers.has("srv-saude-sync.sb"));
+  assert.ok(game.discoveredServers.has("srv-clara-ops.sb"));
+
+  // 6. Read sync-obito.sh & fila-cirurgia-alerta.txt -> unlocks Thought Cabinet thoughts
+  assert.equal(game.readServerFile("srv-saude-sync.sb", "sync-obito.sh").ok, true);
+  assert.equal(game.readServerFile("srv-saude-sync.sb", "fila-cirurgia-alerta.txt").ok, true);
+  assert.ok(game.thoughts.cadastro_sincronizado.status !== "locked");
+  assert.equal(game.startThought("cadastro_sincronizado"), true);
+
+  // 7. Advance phases until Day 2 -> complete Side-Gig #2 (Última Barca -> +14m skew)
+  game.advancePhase(); // Dia 1 Noite
+  game.advancePhase(); // Dia 2 Manhã
+  assert.equal(game.day, 2);
+  assert.equal(game.thoughts.cadastro_sincronizado.status, "completed");
+
+  const g2 = game.submitSideGig("gig_barca", "a");
+  assert.equal(g2.ok, true);
+  assert.ok(game.discoveredClues.has("clock_skew"));
+  assert.ok(game.unlockedServers.has("term-mares.sb"));
+
+  // 8. Crack Renato's draga server via Chaveiro ('netuno409') and spoof AIS to save Lia
+  assert.equal(game.crackHash("hash_renato_draga", "netuno409").ok, true);
+  assert.ok(game.unlockedServers.has("srv-draga-09.sb"));
+  assert.equal(game.readServerFile("srv-draga-09.sb", "scada-comporta-2021.log").ok, true);
+  assert.ok(game.discoveredClues.has("valvula_2021"));
+
+  // 9. Decode Lia's SOS from farol-tx.sb using Espectro
+  game.discoveredServers.add("farol-tx.sb");
+  game.unlockedServers.add("farol-tx.sb");
+  const sos = game.decodeWithEspectro("farol-tx.sb", "farol-telemetria.bin");
+  assert.equal(sos.ok, true);
+  assert.match(sos.decoded, /LIA_VIVA/);
+  assert.match(sos.decoded, /NAO_CONFIE_NA_HELENA/);
+  assert.match(sos.decoded, /BAIXADA14/);
+  assert.ok(game.unlockedNpcs.has("lia"));
+
+  // 10. Crack Helena's mail server + tabla_zero.db cofre using Lia's salt BAIXADA14
+  assert.equal(game.crackHash("hash_helena_mail", "volta2021").ok, true);
+  assert.equal(game.readServerFile("mail.jornaldavolta.sb", "enviado-2158-viana.eml").ok, true);
+  assert.ok(game.discoveredClues.has("helena_betrayal"));
+
+  assert.equal(game.crackHash("hash_clara_ops", "BAIXADA14").ok, true);
+  assert.equal(game.readServerFile("srv-clara-ops.sb", "tabela_zero.db").ok, true);
+
+  // 11. Divert Draga Maré-IX to save Lia
+  const rescue = game.spoofAisDivert();
+  assert.equal(rescue.ok, true);
+  assert.ok(game.flags.has("lia_saved"));
+
+  // 12. Hybrid Deduction Board: verify partial error ("close") vs full solve across all 6 chapters
+  const ch1 = deductionChaptersCatalog[0];
+  for (const s of ch1.slots) game.setDeductionSlot(s.id, s.answer);
+  game.setDeductionSlot(ch1.slots[0].id, "Lia Vidal"); // 1 deliberate error
+  assert.equal(game.verifyChapter(ch1.id).status, "close");
+
+  for (const ch of deductionChaptersCatalog) {
+    for (const s of ch.slots) game.setDeductionSlot(s.id, s.answer);
+    assert.equal(game.verifyChapter(ch.id).status, "solved");
+  }
+  assert.equal(game.solvedChapters.size, 6);
+
+  // 13. Deliver final dossier -> True Ending ("luz_no_cais")
+  const ending = game.deliverFinalDossier({
+    recipient: "mp",
+    protectJoana: true,
+    protectMauro: true,
+  });
+  assert.equal(ending, "luz_no_cais");
+
+  // 14. Save/Resume roundtrip preserves state
+  const restored = Game.resume(game.checkpoint());
+  assert.ok(restored);
+  assert.equal(restored.ending, "luz_no_cais");
+  assert.equal(restored.solvedChapters.size, 6);
+  assert.ok(restored.unlockedServers.has("srv-clara-ops.sb"));
 });
+
+test("White Check locking & unlocking on skill upgrade + Red Check fail-forward + alternate endings", () => {
+  const game = new Game("camaleao");
+  game.startCampaign("camaleao");
+
+  // Force a White Check failure on Joana honest empathy check (roll 1+1)
+  const failRes = game.attemptDialogueCheck("chk_joana_honest", false, () => 0.0);
+  assert.equal(failRes.ok, false);
+  assert.equal(game.getCheckModifiers("chk_joana_honest").locked, true);
+
+  // Upgrading empatia immediately unlocks the failed White Check!
+  assert.equal(game.upgradeSkill("empatia"), true);
+  assert.equal(game.getCheckModifiers("chk_joana_honest").locked, false);
+
+  // Force success (6+6)
+  const winRes = game.attemptDialogueCheck("chk_joana_honest", false, () => 0.99);
+  assert.equal(winRes.ok, true);
+  assert.ok(game.discoveredClues.has("joana_confession"));
+
+  // Alternate corrupt ending (Viana bribe)
+  const bribeGame = new Game("quebrado");
+  bribeGame.startCampaign("quebrado");
+  bribeGame.flags.add("viana_bribe_available");
+  assert.equal(
+    bribeGame.deliverFinalDossier({
+      recipient: "viana_bribe",
+      protectJoana: false,
+      protectMauro: false,
+    }),
+    "acordo_mare",
+  );
+  assert.equal(bribeGame.cash, 4750);
+
+  // Helena trap ending when cap_5 isn't solved
+  const trapGame = new Game("forense");
+  trapGame.startCampaign("forense");
+  assert.equal(
+    trapGame.deliverFinalDossier({
+      recipient: "helena",
+      protectJoana: true,
+      protectMauro: true,
+    }),
+    "edicao_controlada",
+  );
+});
+
+test("Commercial content scale: 100+ passive voices, 16 random events, 8 multi-stage gigs, and spoiler-free progressive Mural", async () => {
+  const { passiveChecksCatalog, sideGigsCatalog } = await import("../src/case/gigs_and_deduction.ts");
+  const { randomEventsCatalog } = await import("../src/case/voices_and_events.ts");
+  const { serversCatalog } = await import("../src/case/servers.ts");
+
+  assert.ok(passiveChecksCatalog.length >= 100, `Expected 100+ passive voices, got ${passiveChecksCatalog.length}`);
+  assert.ok(randomEventsCatalog.length >= 16, `Expected 16+ random events, got ${randomEventsCatalog.length}`);
+  assert.equal(sideGigsCatalog.length, 8);
+  const totalFiles = serversCatalog.reduce((sum, s) => sum + s.files.length, 0);
+  assert.ok(totalFiles >= 60, `Expected 60+ server files, got ${totalFiles}`);
+
+  // Day 1 spoiler-free Mural check
+  const g = new Game("forense");
+  g.startCampaign("forense");
+  assert.equal(g.isChapterUnlocked("cap_1"), true);
+  assert.equal(g.isChapterUnlocked("cap_2"), true);
+  assert.equal(g.isChapterUnlocked("cap_3"), false);
+  assert.equal(g.isChapterUnlocked("cap_4"), false);
+  assert.equal(g.isChapterUnlocked("cap_5"), false);
+  assert.equal(g.isChapterUnlocked("cap_6"), false);
+
+  const day1Provas = g.getAvailableTokens("prova");
+  const day1Pessoas = g.getAvailableTokens("pessoa");
+  const day1Motivos = g.getAvailableTokens("motivo");
+  assert.equal(day1Provas.includes("VALVULA_03_HOLD"), false);
+  assert.equal(day1Provas.includes("BAIXADA14"), false);
+  assert.equal(day1Motivos.includes("Patrocínio de R$ 480 mil do Porto Sul"), false);
+  assert.equal(day1Pessoas.includes("Fábio Nogueira"), true);
+  assert.equal(day1Provas.includes("Queda de energia elétrica"), true);
+
+  // Unlocking clues progressively unlocks chapters and tokens
+  g.unlockClue("valvula_2021");
+  assert.equal(g.isChapterUnlocked("cap_3"), true);
+  assert.equal(g.getAvailableTokens("prova").includes("VALVULA_03_HOLD"), true);
+
+  g.unlockClue("lia_sos_decoded");
+  assert.equal(g.isChapterUnlocked("cap_6"), true);
+  assert.equal(g.getAvailableTokens("prova").includes("BAIXADA14"), true);
+});
+
+test("Tactile forensics, interactive random events, multi-stage side-gigs, and settings persistence", () => {
+  const g = new Game("forense");
+  g.startCampaign("forense");
+  g.cash = 2000;
+  assert.equal(g.buyTool("espectro").ok, true);
+  assert.equal(g.buyTool("traco").ok, true);
+  assert.equal(g.buyTool("comparador").ok, true);
+
+  // 1. Espectro Audio Notch Filter (140Hz)
+  assert.equal(g.tuneEspectroAudio(90).ok, false);
+  const notch = g.tuneEspectroAudio(140);
+  assert.equal(notch.ok, true);
+  assert.match(notch.decoded ?? "", /TABELA_ZERO/);
+
+  // 2. Espectro Hex Offset Slicer (0x40)
+  g.discoveredServers.add("farol-tx.sb");
+  g.unlockedServers.add("farol-tx.sb");
+  assert.equal(g.sliceEspectroHex(0x10).ok, false);
+  const hexRes = g.sliceEspectroHex(0x40);
+  assert.equal(hexRes.ok, true);
+  assert.match(hexRes.decoded ?? "", /BAIXADA14/);
+
+  // 3. Traço Clock-Skew Calibration (-14 min)
+  assert.equal(g.alignTracoOffset(-5).ok, false);
+  const skew = g.alignTracoOffset(-14);
+  assert.equal(skew.ok, true);
+  assert.equal(skew.shiftedMauro, "22:38:09");
+  assert.ok(g.discoveredClues.has("clock_skew"));
+
+  // 4. Comparador Clickable Line-by-Line Diff
+  assert.equal(g.flagComparadorLine("porto_07", 0).ok, false);
+  assert.equal(g.flagComparadorLine("porto_07", 2).ok, true);
+  assert.ok(g.discoveredClues.has("diff_r4_r5"));
+  assert.equal(g.flagComparadorLine("saude_2021", 1).ok, true);
+  assert.ok(g.discoveredClues.has("otavio_diff_2021"));
+
+  // 5. Multi-stage Side-Gig ethical choice (Comunidade vs Submundo)
+  const cashBefore = g.cash;
+  const gigRes = g.submitSideGig("gig_fatura", "a", "comunidade");
+  assert.equal(gigRes.ok, true);
+  assert.equal(g.cash, cashBefore + 150); // 250 base - 100 community discount
+
+  // 6. Interactive Random Event with 2d6 skill check
+  g.activeEvent = null;
+  const ev = g.triggerRandomEvent(() => 0.0);
+  assert.ok(ev, "Should trigger an eligible random event");
+  const choice = ev.choices[0];
+  const resolved = g.resolveRandomEvent(choice.id, () => 0.99);
+  assert.equal(resolved.ok, true);
+  assert.equal(g.activeEvent, null);
+
+  // 7. Settings & new state survive checkpoint/resume
+  g.settings.fontScale = "large";
+  g.settings.rainVol = 0.8;
+  const copy = Game.resume(g.checkpoint());
+  assert.ok(copy);
+  assert.equal(copy.settings.fontScale, "large");
+  assert.equal(copy.settings.rainVol, 0.8);
+  assert.ok(copy.comparadorSolved.has("porto_07"));
+  assert.ok(copy.seenEvents.size >= 1);
+});
+
+test("Deep economy: Heat Surge pricing, Office & Mk.II upgrades, Retainers, Intel Brokerage, Loan Shark, Outages, Vice & Ledger", () => {
+  const g = new Game("forense");
+  g.startCampaign("forense");
+  assert.ok(g.ledger.length >= 1, "Helena retainer should be logged in ledger");
+
+  // 1. Heat Surge Pricing (+25% at >=40, +50% at >=60)
+  assert.equal(g.getEffectivePrice(400), 400);
+  g.heat = 45;
+  assert.equal(g.getEffectivePrice(400), 500);
+  g.heat = 65;
+  assert.equal(g.getEffectivePrice(400), 600);
+  g.heat = 10;
+
+  // 2. Emergency Loan Shark (+R$ 500, owes R$ 700) & Repay
+  const cashBeforeLoan = g.cash;
+  assert.equal(g.takeLoan().ok, true);
+  assert.equal(g.cash, cashBeforeLoan + 500);
+  assert.equal(g.loanDue, 700);
+  assert.equal(g.repayLoan().ok, true);
+  assert.equal(g.loanDue, 0);
+
+  // 3. Office Upgrades (SSD -> 4th Thought slot; Cafeteira -> +2 morning health) & Mk.II Tool Upgrades
+  g.cash = 3000;
+  assert.equal(g.maxResearchingThoughts, 3);
+  assert.equal(g.buyOfficeUpgrade("ssd_ram_extra").ok, true);
+  assert.equal(g.maxResearchingThoughts, 4);
+  assert.equal(g.buyOfficeUpgrade("cafeteira_mesa").ok, true);
+
+  assert.equal(g.buyTool("chaveiro").ok, true);
+  assert.equal(g.buyToolUpgrade("chaveiro_v2").ok, true);
+  const heatBeforeMiss = g.heat;
+  assert.equal(g.crackHash("hash_stage_svc", "badguess").ok, false);
+  assert.equal(g.heat, heatBeforeMiss, "Chaveiro Mk.II should add 0% heat on wrong guess");
+
+  assert.equal(g.buyTool("ghosttrace").ok, true);
+  assert.equal(g.buyToolUpgrade("ghosttrace_v2").ok, true);
+  g.heat = 65;
+  assert.equal(g.runGhostTrace().ok, true);
+  assert.equal(g.heat, 10, "GhostTrace Mk.II should reduce Heat by 55%");
+
+  // 4. Daily Retainers & Intel Brokerage (3 competing buyers)
+  assert.equal(g.toggleRetainer("vpn_dedicada").ok, true);
+  assert.ok(g.activeRetainers.has("vpn_dedicada"));
+  g.unlockClue("diff_r4_r5");
+  const cashBeforeBroker = g.cash;
+  assert.equal(g.brokerIntel("intel_ch07_diff", "camila").ok, true);
+  assert.equal(g.cash, cashBeforeBroker + 180);
+  assert.equal(g.brokerIntel("intel_ch07_diff", "rui").ok, false, "Cannot sell same intel twice");
+
+  // 5. Unpaid Day 3 Fiber Cut -> blocked remote connect -> Pier Wi-Fi fallback -> Reconnect
+  g.fiberCut = true;
+  assert.equal(g.connectServer("srv-jan-stage.sb", "janela2021").ok, false);
+  assert.equal(g.togglePierWifi().ok, true);
+  assert.equal(g.connectServer("srv-jan-stage.sb", "janela2021").ok, true);
+  assert.equal(g.payReconnectFiber().ok, true);
+  assert.equal(g.fiberCut, false);
+
+  // 6. Vice Dependency Arc (3 uses of Uísque/Cigarro unlocks sabor_ferrugem)
+  g.consumables.cigarro_paraguaio = 3;
+  g.useConsumable("cigarro_paraguaio");
+  g.useConsumable("cigarro_paraguaio");
+  g.useConsumable("cigarro_paraguaio");
+  assert.equal(g.thoughts.sabor_ferrugem.status, "available");
+
+  // 7. Full Checkpoint/Resume roundtrip for new economy fields
+  const restored = Game.resume(g.checkpoint());
+  assert.ok(restored);
+  assert.ok(restored.officeUpgrades.has("ssd_ram_extra"));
+  assert.ok(restored.toolUpgrades.has("chaveiro_v2"));
+  assert.ok(restored.activeRetainers.has("vpn_dedicada"));
+  assert.ok(restored.brokeredIntel.has("intel_ch07_diff"));
+  assert.ok(restored.ledger.length >= 6);
+  assert.equal(restored.viceUses, 3);
+});
+
+

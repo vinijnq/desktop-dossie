@@ -1,38 +1,20 @@
-# Caso piloto: O arquivo que sumiu
+# Operação Tabela Zero — Caso Único (7 Dias em Santa Bruma)
 
-**Spoilers de design. Duração alvo: 15–20 minutos.**
+**Spoilers de design. Campanha fechada e totalmente autoral.**
 
-## Contrato
+## Premissa
+O jogo foi pivotado para um **único caso profundo e sombrio** ambientado em Santa Bruma ao longo de **7 dias** (`Manhã`, `Tarde`, `Noite`). Não há geração procedural de casos: cada arquivo, servidor comprometido, site, registro de balsa, pacote hexadecimal, bico lateral e traição é escrito à mão.
 
-O Jornal da Volta recebeu um orçamento interno de um projeto do porto. A Linha Clara diz que Lia, analista terceirizada, publicou o arquivo às 23h14. O editor quer saber se há base pra repetir a acusação. Lia topa conversar e empresta ao jogador um aparelho simulado com a conversa do turno.
+## As 3 Reviravoltas
+1. **O Suicídio Forjado (Dias 1–3):** Lia Vidal não pulou do Cais 4 e não publicou o bilhete das `23:47`. O registro do Portão B do Terminal das Marés está adiantado em `+14 min` (provando que Mauro embarcou às `22:38`, não `22:52`), Mauro foi chantageado com a fila cirúrgica da filha no posto da Baixada para derrubar a câmera `cam-cais-04` às `23:32`, e o post das `23:47` partiu de uma sessão clonada dentro do Anexo do Cais.
+2. **Tabela Zero e a Enchente de 2021 (Dias 4–5):** Em novembro de 2021, **Carlos Viana** (Linha Clara / Porto Sul) atrasou manualmente a abertura da Comporta 3 (`VALVULA_03_HOLD`, 47 min) para alagar a Baixada do Canal, condenar o `Lote 14-B` e transferi-lo à fachada **Maré Viva** (**Renato Dantas**). **14 moradores morreram.** Para abafar homicídio culposo, Viana criou o daemon `sync-obito` / `tabela_zero` no portal *Janela*, coagindo o **Dr. Otávio Lemos** a apagar os 14 nomes como *"endereço inválido / emigrado"*.
+3. **A Traição e o Sinal do Farol (Dias 5–7):** Decodificando bytes "corrompidos" no farol meteorológico (`farol-tx.sb`) com o `Espectro`, surge um SOS de Lia: **ela está viva**, resgatada no Cais 4 por **Joana Reis** (`@marebaixa`), e alerta: *"NÃO CONFIE NA HELENA"*. Invadindo `mail.jornaldavolta.sb`, o jogador descobre que sua própria cliente (**Helena Prado**) repassava seus relatórios a Viana. Resta desviar o matador **Dário Braga (`@corvo_mar`)**, sobreviver ao `expurgo` de Viana e fechar os 6 capítulos do Mural antes da meia-noite do Dia 7.
 
-## A verdade fixa
-
-- **22h36** — Lia revisa a planilha internamente; o histórico a associa à versão, não à publicação.
-- **22h48** — Mauro, supervisor do plantão, publica por engano um anexo interno junto a uma nota pública e percebe a troca mais tarde.
-- **22h53** — O Arquivo da Chuva guarda uma cópia da página com o anexo.
-- **23h14** — Mauro gera um novo link para o mesmo documento e trata esse horário como se fosse o da primeira publicação.
-- **23h18** — Ao falar com o editor, Mauro cita a revisão de Lia como evidência contra ela. Ele está tentando proteger o próprio emprego.
-
-## Personagens
-
-**Lia.** Sabe que revisou o arquivo, não viu a primeira publicação e evita passar o nome de uma colega.  
-**Mauro.** Tem medo de assumir a troca. Pode admitir o engano se confrontado com a cópia e o registro, ou encerrar quando pressionado cedo demais.  
-**Nina, arquivista.** Tem o snapshot e sabe quando o arquivou. Não sabe quem publicou. Pode encaminhar o original ou indicar a página pública do arquivo.
-
-## As três provas centrais
-
-1. **Cópia arquivada, 22h53.** Prova que a publicação já existia antes de 23h14.
-2. **Registro fictício de publicação, 22h48.** Liga a conta de plantão de Mauro à versão que apareceu no arquivo.
-3. **Confirmação da autoria.** Uma conversa anterior confirma que Mauro publicou a nota e percebeu o anexo trocado. Pode ser corroborada pelo próprio Mauro ou pelo recibo do turno. A conta sozinha não identifica a pessoa com certeza.
-
-O histórico de revisão é uma pista que sustenta inicialmente a hipótese errada: autoria editorial não é autoria da publicação.
-
-## Duas rotas
-
-- **Por pessoas.** Conversar com Lia → localizar Nina → obter a cópia → confrontar Mauro com a inconsistência → corroborar com o registro de plantão.
-- **Por documentos.** Achar a cópia pelo índice do Arquivo → comparar versões → obter registro e recibo pelo painel fictício disponibilizado no caso → usar mensagens para verificar interpretações, sem depender de confissão.
-
-## Desfecho
-
-**Sólido:** o dossiê demonstra a publicação anterior, distingue revisão de publicação e sustenta a atribuição a Mauro com fontes independentes. **Parcial:** inocenta Lia da publicação das 23h14, mas não sustenta quem publicou de fato. **Fraco:** acusa com base no nome da última pessoa que editou ou trata a negativa de Mauro como prova. O jogador pode entregar ao editor evidências com o nome da fonte ocultado, desde que a conclusão ainda seja verificável.
+## Sistemas Integrados
+- **RPG estilo Disco Elysium:** 4 atributos × 4 vozes internas (`Fluxo Mental`), testes `2d6` Brancos e Vermelhos com modificadores de pista, `Gabinete de Ideias` (10 pensamentos internalizáveis por turno), `Fôlego`, `Moral`, XP/níveis, equipamentos de mesa e consumíveis.
+- **10 Sites Simulados (`Navegador`):** `janela.santabruma.sb`, `chuva.arq.sb`, `jornaldavolta.sb`, `ais.portobr.sb`, `mareviva-log.sb`, `cais-escuro.onion.sb`, `nautica-dantas.sb`, `saude-baixada.sb`, `clima-farol.sb`, `webmail.sb`.
+- **9 Servidores Fictícios (`Terminal` + `Ferramentas`):** `estacao-local`, `chuva-node.sb`, `term-mares.sb`, `farol-tx.sb`, `mail.jornaldavolta.sb`, `srv-jan-stage.sb`, `srv-saude-sync.sb`, `srv-draga-09.sb`, `srv-clara-ops.sb`.
+- **10 Ferramentas Interativas:** `NetMap`, `Comparador`, `ExifScope`, `Chaveiro`, `ProxyChain`, `Traço`, `Espectro`, `Correio Mascarado`, `Clonador`, `GhostTrace`.
+- **4 Dispositivos / Identidades:** `Detetive`, `Lia · Aparelho`, `Mauro · Plantão-2`, `@corvo_mar`.
+- **7 Bicos Laterais + Economia + Calor (`Expurgo`):** Contas a pagar nos Dias 3, 5 e 6; cada bico rende dinheiro e destrava pistas reais da conspiração principal.
+- **Mural Híbrido:** Quadro visual livre com fios tipados + Reconstrução em 6 capítulos verificados em lote + 6 finais distintos.

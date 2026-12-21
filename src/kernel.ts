@@ -1,895 +1,2581 @@
 import {
-  archivedCopy, claims, evaluate, interviews, isClaim, isFinding, isInterview,
-  newsroom, readers, sources, type Claim, type Finding, type Interview,
-  type Reader, type Report, type SourceId,
-} from "./pilot.ts";
-export type { Finding, Reader } from "./pilot.ts";
+  archetypes,
+  consumableMap,
+  gearMap,
+  roll2d6,
+  rollChance,
+  skillMap,
+  skills,
+  thoughtMap,
+  type ArchetypeId,
+  type CheckModifier,
+  type ConsumableId,
+  type GearId,
+  type RollResult,
+  type SkillId,
+  type ThoughtId,
+} from "./rpg/skills.ts";
+import {
+  characterMap,
+  charactersCatalog,
+  checkMap,
+  devicesCatalog,
+  dialogueChecksCatalog,
+} from "./case/characters.ts";
+import {
+  dayBeats,
+  deductionChaptersCatalog,
+  deductionTokenBank,
+  deductionTokenRequirements,
+  endingsCatalog,
+  passiveChecksCatalog,
+  sideGigsCatalog,
+} from "./case/gigs_and_deduction.ts";
+import {
+  randomEventsCatalog,
+  type RandomEventDef,
+} from "./case/voices_and_events.ts";
+import {
+  intelDropMap,
+  officeUpgradeMap,
+  retainerMap,
+  toolUpgradeMap,
+  type IntelBuyerId,
+  type OfficeUpgradeId,
+  type RetainerId,
+  type ToolUpgradeId,
+} from "./case/economy.ts";
+import {
+  hashTargets,
+  serverMap,
+  serversCatalog,
+  toolMap,
+  toolsCatalog,
+} from "./case/servers.ts";
+import { websiteMap, websitesCatalog } from "./case/websites.ts";
+import {
+  phases,
+  type CharacterId,
+  type DeviceId,
+  type EndingId,
+  type Phase,
+  type ServerFileDef,
+  type ServerId,
+  type ToolId,
+} from "./case/types.ts";
+import {
+  respondOffline,
+  type NpcEngine,
+  type NpcTurnResponse,
+} from "./ai/npc-contracts.ts";
 
-export const hosts = ["Redação", "Chuva"] as const;
-export type Host = (typeof hosts)[number];
+export { phases };
+export type {
+  ArchetypeId,
+  CharacterId,
+  ConsumableId,
+  DeviceId,
+  EndingId,
+  GearId,
+  IntelBuyerId,
+  OfficeUpgradeId,
+  Phase,
+  RandomEventDef,
+  RetainerId,
+  RollResult,
+  ServerId,
+  SkillId,
+  ThoughtId,
+  ToolId,
+  ToolUpgradeId,
+};
+
+export const saveKey = "desktop-dossie.tabela-zero.v1";
+export type SaveSlotId = "autosave" | "slot1" | "slot2" | "slot3";
+export const saveSlotKey = (slot: SaveSlotId) =>
+  slot === "autosave" ? `${saveKey}.autosave` : `${saveKey}.${slot}`;
+export type GameSettings = {
+  fontScale: "normal" | "large";
+  sfxVol: number;
+  rainVol: number;
+};
+export type LedgerEntry = {
+  id: number;
+  day: number;
+  phase: Phase;
+  label: string;
+  amount: number;
+  balanceAfter: number;
+};
 export const folders = ["Fontes", "Trabalho", "Arquivo"] as const;
 export type Folder = (typeof folders)[number];
+export type Host = ServerId;
+
 export type WorkFile = {
   id: number;
   name: string;
   body: string;
   folder: Exclude<Folder, "Fontes">;
 };
-export type Change = {
-  op: "criar" | "editar" | "renomear" | "mover" | "copiar";
-  name: string;
-  target?: string;
-  body?: string;
-};
-export type Outcome = { error: string; file?: WorkFile };
-export const commands = [
-  ["pasta", "Ir para Fontes, Trabalho ou Arquivo"],
-  ["voltar", "Pasta anterior"],
-  ["listar", "Listar a pasta"],
-  ["ler", "Ler por nome"],
-  ["buscar", "Buscar texto nesta pasta"],
-  ["criar", "NOME TEXTO"],
-  ["editar", "NOME TEXTO"],
-  ["renomear", "NOME NOVO"],
-  ["copiar", "NOME NOVO"],
-  ["mover", "NOME PASTA"],
-  ["catalogar", "Inventário em Trabalho"],
-  ["processos", "Consultar estados"],
-  ["pausar", "Suspender por PID"],
-  ["retomar", "Continuar por PID"],
-  ["cancelar", "Cancelar por PID"],
-  ["logs", "Consultar eventos"],
-  ["recuperar", "Extrair em Chuva"],
-  ["avancar", "Avançar um segundo"],
-  ["fixar", "Enviar cópia ou fonte por nome ao mural"],
-  ["salvar", "Salvar snapshot"],
-  ["restaurar", "Repor snapshot"],
-  ["desligar", "Desligar estação"],
-  ["ligar", "Ligar estação"],
-  ["reiniciar", "Reiniciar estação"],
-  ["ajuda", "Listar comandos"],
-] as const;
-const fold = (s: string) => s.normalize("NFC").toLowerCase();
-const validName = (name: string) => /^[\p{L}\d][\p{L}\d._-]{0,47}$/u.test(name);
-const folderByName = (name: string) =>
-  folders.find((f) => fold(f) === fold(name));
-export const isJob = (p: Process) => p.status !== "encerrado" && !!p.duration;
 
-type FileEntry = {
-  name: string;
-  body: string;
-  access: "livre" | "contrato" | "sistema";
-  proof?: string;
-};
-type Process = {
-  pid: number;
-  name: string;
-  duration?: number;
-  left?: number;
-  status: "pausado" | "ativo" | "aguardando" | "encerrado";
-  due?: number;
-};
-type Event = {
-  time: number;
+export type MachineLog = {
+  time: string;
   pid: number;
   text: string;
+  clueId?: string;
   workId?: number;
-  file?: FileEntry;
 };
-type State = {
+
+export type MachineState = {
   folder: Folder;
   back: Folder[];
   forward: Folder[];
   work: WorkFile[];
   nextFile: number;
   online: boolean;
-  time: number;
-  next: number;
-  processes: Process[];
-  disk: FileEntry[];
-  log: Event[];
+  nextPid: number;
+  disk: ServerFileDef[];
+  log: MachineLog[];
 };
 
-export function clock(seconds: number) {
-  return [
-    Math.floor(seconds / 3600) % 24,
-    Math.floor(seconds / 60) % 60,
-    seconds % 60,
-  ]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
-}
+export type FluxEntry = {
+  id: number;
+  day: number;
+  phase: Phase;
+  kind: "passive" | "roll" | "thought" | "shivers" | "system";
+  skill?: SkillId;
+  title: string;
+  text: string;
+  roll?: RollResult;
+};
 
-export function line(e: Event) {
-  return `${clock(e.time)}  #${e.pid}  ${e.text}${e.file ? " · " + e.file.name + " · " + e.file.body : ""}`;
-}
+export type ChatMessage = {
+  id: string;
+  from: "npc" | "player" | "lia_past" | "system";
+  device: DeviceId;
+  spoofedSender?: string;
+  time: string;
+  text: string;
+  moodCue?: string;
+  roll?: RollResult;
+};
 
-function initial(host: Host): State {
-  const disk: FileEntry[] =
-    host === "Redação"
-      ? Object.entries(newsroom).map(([name, record]) => ({
-          name,
-          access: "contrato",
-          body: record.body,
-        }))
-      : [
-          {
-            name: "indice.txt",
-            access: "livre",
-            body: "Acervo da noite · nota 07, obras do cais. Use Recuperar cópia para extrair a página.",
-          },
-          {
-            name: "lote.sb",
-            access: "sistema",
-            body: archivedCopy.body,
-          },
-        ];
-  return {
-    folder: "Fontes",
-    back: [],
-    forward: [],
-    work: [],
-    nextFile: 1,
-    online: false,
-    time: 23 * 3600 + 24 * 60,
-    next: 1,
-    disk,
-    processes: [],
-    log: [],
-  };
-}
+export type NpcRuntime = {
+  trust: number;
+  suspicion: number;
+  fear: number;
+  blocked: boolean;
+  unread: boolean;
+  messages: ChatMessage[];
+};
 
-class Machine {
-  state: State;
-  snapshot: State;
-  // Each virtual desktop has its own clipboard. Never touch the host clipboard.
+export type PinRelation =
+  | "Confirma"
+  | "Contradiz"
+  | "Mesma Pessoa"
+  | "Paga"
+  | "Coage"
+  | "Encobre";
+
+export type PinCard = {
+  id: string;
+  title: string;
+  source: string;
+  excerpt: string;
+  category: "prova" | "log" | "chat" | "site" | "nota";
+  x: number;
+  y: number;
+};
+
+export type PinLink = {
+  id: string;
+  from: string;
+  to: string;
+  relation: PinRelation;
+};
+
+export type ThoughtProgress = {
+  status: "locked" | "available" | "researching" | "completed";
+  phasesDone: number;
+};
+
+export type WhiteCheckLock = {
+  locked: boolean;
+  skillLevelAtFail: number;
+  clueCountAtFail: number;
+};
+
+export type DossierRecipient = "mp" | "chuva" | "helena" | "viana_bribe";
+
+const fold = (s: string) => s.normalize("NFC").toLowerCase();
+const norm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+const validName = (name: string) => /^[\p{L}\d][\p{L}\d._-]{0,47}$/u.test(name);
+const folderByName = (name: string) =>
+  folders.find((f) => fold(f) === fold(name));
+
+export const terminalCommands = [
+  ["ajuda", "Listar comandos do terminal"],
+  ["status", "Ver Dia, Turno, Calor, Proxy e host atual"],
+  ["scan", "Varrer rede / VLAN com NetMap"],
+  ["connect", "HOST [SENHA] · Conectar ou desbloquear servidor"],
+  ["proxy", "Ligar/desligar Tormenta ProxyChain"],
+  ["listar", "Listar arquivos da pasta atual"],
+  ["pasta", "Ir para Fontes, Trabalho ou Arquivo"],
+  ["voltar", "Voltar à pasta anterior"],
+  ["ler", "ARQUIVO · Ler conteúdo"],
+  ["buscar", "TERMO · Buscar nesta pasta"],
+  ["exif", "ARQUIVO · Inspecionar metadados com ExifScope"],
+  ["diff", "ARQUIVO · Comparar versão com Comparador"],
+  ["hexdump", "ARQUIVO · Decodificar hex com Espectro"],
+  ["crack", "ALVO PALAVRA · Quebrar hash com Chaveiro"],
+  ["correlate", "HOST_A HOST_B · Cruzar logs com Traço"],
+  ["clone", "mauro|corvo · Clonar token com Clonador"],
+  ["wipe-log", "Apagar rastros do host com GhostTrace"],
+  ["spoof-ais", "Desviar Draga Maré-IX para Doca Norte (em srv-draga-09.sb)"],
+  ["expurgo-kill", "Neutralizar bloqueio civil (em srv-clara-ops.sb)"],
+  ["criar", "NOME TEXTO · Criar nota em Trabalho/Arquivo"],
+  ["editar", "NOME TEXTO · Editar nota local"],
+  ["logs", "Listar eventos do servidor atual"],
+] as const;
+
+export class VirtualMachine {
+  id: ServerId;
+  state: MachineState;
   clipboard?: WorkFile;
-  commandLine = "";
-  copy(id: number) {
-    const f = this.working.find((x) => x.id === id);
-    if (!this.state.online || !f) return false;
-    this.clipboard = { ...f };
-    return true;
-  }
-  paste(name = this.clipboard?.name): Outcome {
-    const clip = this.clipboard;
-    if (!clip || !name) return { error: "Nada para colar" };
-    const result = this.change({ op: "criar", name, body: clip.body });
-    if (result.file) {
-      const event = this.state.log.at(-1)!;
-      event.text =
-        "Colagem · " +
-        clip.folder +
-        "/" +
-        clip.name +
-        " → " +
-        result.file.folder +
-        "/" +
-        result.file.name;
-    }
-    return result;
-  }
-  constructor(host: Host) {
-    this.state = initial(host);
-    this.power("ligar");
-    this.snapshot = structuredClone(this.state);
-  }
-  spawn(name: string, due?: number) {
-    const p: Process = {
-      pid: this.state.next++,
-      name,
-      status: due ? "aguardando" : "ativo",
-      duration: due ? due - this.state.time : undefined,
-      due,
+
+  constructor(id: ServerId) {
+    const def = serverMap[id];
+    this.id = id;
+    this.state = {
+      folder: "Fontes",
+      back: [],
+      forward: [],
+      work: [],
+      nextFile: 1,
+      online: true,
+      nextPid: 500,
+      disk: [...def.files],
+      log: def.logs.map((l) => ({ ...l })),
     };
-    this.state.processes.push(p);
-    return p.pid;
-  }
-  record(pid: number, text: string, file?: FileEntry) {
-    this.state.log.push({ time: this.state.time, pid, text, file });
-  }
-  power(op: string) {
-    const s = this.state;
-    if (op === "salvar") {
-      this.snapshot = structuredClone(s);
-      return "Snapshot salvo";
-    }
-    if (op === "restaurar") {
-      this.clipboard = undefined;
-      this.state = structuredClone(this.snapshot);
-      return "Snapshot restaurado";
-    }
-    if (s.online && op !== "ligar") {
-      this.record(this.kernel(), "Desligamento");
-      for (const p of s.processes) {
-        p.status = "encerrado";
-        delete p.due;
-        delete p.left;
-      }
-      s.online = false;
-    }
-    if (!s.online && op !== "desligar") {
-      s.online = true;
-      this.record(this.spawn("núcleo"), "Inicialização");
-      this.spawn("console");
-    }
-    return s.online ? "Ligada" : "Desligada";
-  }
-  kernel() {
-    return this.state.processes.find(
-      (p) => p.name === "núcleo" && p.status === "ativo",
-    )!.pid;
   }
 
   navigate(folder: Folder) {
-    const s = this.state;
-    if (!s.online || s.folder === folder) return;
-    s.back = [...s.back.slice(-31), s.folder];
-    s.forward = [];
-    s.folder = folder;
+    if (!this.state.online || this.state.folder === folder) return;
+    this.state.back = [...this.state.back.slice(-31), this.state.folder];
+    this.state.forward = [];
+    this.state.folder = folder;
   }
+
   history(forward: boolean) {
-    const s = this.state;
-    if (!s.online) return;
-    const next = (forward ? s.forward : s.back).pop();
+    if (!this.state.online) return;
+    const next = (forward ? this.state.forward : this.state.back).pop();
     if (next) {
-      (forward ? s.back : s.forward).push(s.folder);
-      s.folder = next;
+      (forward ? this.state.back : this.state.forward).push(this.state.folder);
+      this.state.folder = next;
     }
   }
+
   get working() {
     return this.state.work.filter((f) => f.folder === this.state.folder);
   }
-  // Virtual names are labels. They are never resolved as operating system paths.
-  change({ op, name, target = "", body = "" }: Change): Outcome {
+
+  record(text: string, clueId?: string, workId?: number) {
+    const pid = this.state.nextPid++;
+    const now = new Date();
+    const t = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+    this.state.log.push({ time: t, pid, text, clueId, workId });
+  }
+
+  change(args: {
+    op: "criar" | "editar" | "renomear" | "mover" | "copiar";
+    name: string;
+    target?: string;
+    body?: string;
+  }): { error: string; file?: WorkFile } {
     const s = this.state;
     if (!s.online) return { error: "Máquina desligada" };
     if (s.folder === "Fontes") return { error: "Fontes somente para leitura" };
+    const { op, name, target = "", body = "" } = args;
     const source = this.working.find((f) => fold(f.name) === fold(name));
     if (op !== "criar" && !source) return { error: "Arquivo ausente" };
-    const folder = op === "mover" ? folderByName(target) : s.folder;
-    if (!folder || folder === "Fontes")
-      return { error: "Escolha Trabalho ou Arquivo" };
-    if (op === "mover" && folder === s.folder)
-      return { error: "O arquivo já está nessa pasta" };
-    const dest = (
-      op === "copiar" || op === "renomear" ? target : (source?.name ?? name)
-    ).normalize("NFC");
-    if (!validName(dest))
-      return {
-        error:
-          "Use até 48 letras ou números, ponto, hífen ou sublinhado. Comece com letra ou número.",
+    const destFolder = op === "mover" ? folderByName(target) : s.folder;
+    if (!destFolder || destFolder === "Fontes")
+      return { error: "Pasta inválida (use Trabalho ou Arquivo)" };
+    const finalName = op === "renomear" || op === "copiar" ? target : name;
+    if (!validName(finalName))
+      return { error: "Use até 48 letras, números, ., _ ou - sem espaços" };
+    if (body.length > 4000) return { error: "Limite de 4.000 caracteres" };
+
+    const collision = s.work.some(
+      (f) =>
+        f.folder === destFolder &&
+        fold(f.name) === fold(finalName) &&
+        f.id !== (op === "editar" || op === "renomear" || op === "mover" ? source?.id : -1),
+    );
+    if (collision && op !== "editar") return { error: "Já existe arquivo com esse nome" };
+
+    if (op === "criar") {
+      if (s.work.length >= 120) return { error: "Limite de 120 arquivos" };
+      const file: WorkFile = {
+        id: s.nextFile++,
+        name: finalName,
+        body,
+        folder: destFolder,
       };
-    if (
-      op !== "editar" &&
-      s.work.some((f) => f.folder === folder && fold(f.name) === fold(dest))
-    )
-      return { error: "Já existe um arquivo com esse nome" };
-    if (body.length > 4000) return { error: "O texto excede 4.000 caracteres" };
-    const create = op === "criar" || op === "copiar";
-    if (create && s.work.length >= 120)
-      return { error: "A estação atingiu o limite de 120 arquivos" };
-    const file: WorkFile = create
-      ? {
-          id: s.nextFile++,
-          name: dest,
-          folder,
-          body: op === "copiar" ? source!.body : body,
-        }
-      : source!;
-    const previous = source?.name;
-    if (create) s.work.push(file);
-    else {
-      file.folder = folder;
-      file.name = dest;
-      if (op === "editar") file.body = body;
+      s.work.push(file);
+      this.record(`Criado ${destFolder}/${file.name}`, undefined, file.id);
+      return { error: "", file };
     }
-    const label = {
-      criar: "Criação",
-      editar: "Edição",
-      renomear: "Renomeação",
-      copiar: "Cópia",
-      mover: "Transferência",
-    }[op];
-    const from = previous && previous !== dest ? previous + " → " : "";
-    const pid = s.processes.find(
-      (p) => p.name === "console" && p.status === "ativo",
-    )!.pid;
-    s.log.push({
-      time: s.time,
-      pid,
-      text: label + " · " + from + folder + "/" + dest,
-      workId: file.id,
-    });
-    return { error: "", file };
-  }
-  report(prefix: string, body: string, pid: number) {
-    const s = this.state;
-    if (s.work.length >= 120) return undefined;
-    let index = s.nextFile;
-    let name = prefix + "-" + index + ".txt";
-    while (
-      s.work.some((f) => f.folder === "Trabalho" && fold(f.name) === fold(name))
-    )
-      name = prefix + "-" + ++index + ".txt";
-    const file: WorkFile = {
+    if (op === "editar") {
+      source!.body = body;
+      this.record(`Editado ${source!.folder}/${source!.name}`, undefined, source!.id);
+      return { error: "", file: source! };
+    }
+    if (op === "renomear") {
+      const old = source!.name;
+      source!.name = finalName;
+      this.record(`Renomeado ${old} → ${finalName}`, undefined, source!.id);
+      return { error: "", file: source! };
+    }
+    if (op === "mover") {
+      source!.folder = destFolder;
+      this.record(`Movido ${source!.name} → ${destFolder}`, undefined, source!.id);
+      return { error: "", file: source! };
+    }
+    // copiar
+    if (s.work.length >= 120) return { error: "Limite de 120 arquivos" };
+    const copy: WorkFile = {
       id: s.nextFile++,
-      folder: "Trabalho",
-      name,
-      body: body.slice(0, 4000),
+      name: finalName,
+      body: source!.body,
+      folder: destFolder,
     };
-    s.work.push(file);
-    s.log.push({
-      time: s.time,
-      pid,
-      text: "Relatório · Trabalho/" + name,
-      workId: file.id,
-    });
-    return file;
+    s.work.push(copy);
+    this.record(`Copiado ${source!.name} → ${copy.name}`, undefined, copy.id);
+    return { error: "", file: copy };
   }
-  exportLog(indices: number[]) {
-    const s = this.state;
-    if (!s.online || !indices.length) return undefined;
-    const body = indices
-      .map((i) => s.log[i])
-      .filter(Boolean)
-      .map(line)
-      .join("\n");
-    if (!body || body.length > 4000) return undefined;
-    return this.report(
-      "eventos",
-      body,
-      s.processes.find((p) => p.name === "console" && p.status === "ativo")!
-        .pid,
-    );
+
+  copy(id: number) {
+    const f = this.working.find((x) => x.id === id);
+    if (!f) return false;
+    this.clipboard = { ...f };
+    return true;
   }
-  control(cmd: string, pid: number) {
-    if (!this.state.online) return "Máquina desligada";
-    const s = this.state;
-    const p = s.processes.find((p) => p.pid === pid);
-    if (!p || !isJob(p)) return "Tarefa ausente, encerrada ou protegida";
-    if (cmd === "pausar" && p.due) {
-      p.left = p.due - s.time;
-      delete p.due;
-      p.status = "pausado";
-    } else if (cmd === "retomar" && p.left) {
-      p.due = s.time + p.left;
-      delete p.left;
-      p.status = "aguardando";
-    } else if (cmd === "cancelar") {
-      p.status = "encerrado";
-      delete p.due;
-      delete p.left;
-    } else return "Ação indisponível neste estado";
-    const message =
-      cmd === "pausar"
-        ? "Tarefa pausada"
-        : cmd === "retomar"
-          ? "Tarefa retomada"
-          : "Tarefa cancelada";
-    this.record(pid, message);
-    return message;
-  }
-  advance() {
-    const s = this.state;
-    s.time++;
-    for (const p of s.processes) {
-      if (p.due !== s.time) continue;
-      if (p.name === "catálogo") {
-        p.status = "encerrado";
-        delete p.due;
-        const inventory = s.work
-          .map(
-            (f) =>
-              f.folder + "/" + f.name + " · " + f.body.length + " caracteres",
-          )
-          .join("\n");
-        if (
-          inventory.length > 4000 ||
-          !this.report("catalogo", inventory, p.pid)
-        )
-          this.record(p.pid, "Catálogo excede o limite de espaço");
-        continue;
-      }
-      const source = s.disk.find((f) => f.name === "lote.sb")!;
-      const file: FileEntry = {
-        name: "copia.txt",
-        body: source.body,
-        access: "contrato",
-        proof: "CH-07",
-      };
-      s.disk.push(file);
-      this.record(p.pid, "Extração CH-07", file);
-      p.status = "encerrado";
-      delete p.due;
-    }
+
+  paste(name = this.clipboard?.name) {
+    if (!this.clipboard || !name) return { error: "Nada para colar" };
+    return this.change({ op: "criar", name, body: this.clipboard.body });
   }
 }
 
-// Saved stations contain game data only. Rebuild protected sources and the
-// shared event/file identity instead of trusting the serialized disk.
-function restoreState(h: Host, s: State): State {
-  function check(ok: unknown) {
-    if (!ok) throw Error("Estação inválida");
-  }
-  const clean = initial(h);
-  check(
-    typeof s.online === "boolean" &&
-      Number.isSafeInteger(s.time) &&
-      s.time >= clean.time,
-  );
-  check(folders.includes(s.folder));
-  for (const list of [s.back, s.forward])
-    check(
-      Array.isArray(list) &&
-        list.length <= 32 &&
-        list.every((f) => folders.includes(f)),
-    );
-  check(
-    Array.isArray(s.work) &&
-      s.work.length <= 120 &&
-      s.nextFile === s.work.length + 1,
-  );
-  const names = new Set<string>();
-  for (const [i, f] of s.work.entries()) {
-    check(
-      f.id === i + 1 &&
-        (f.folder === "Trabalho" || f.folder === "Arquivo") &&
-        typeof f.name === "string" &&
-        validName(f.name) &&
-        typeof f.body === "string" &&
-        f.body.length <= 4000,
-    );
-    const key = f.folder + "/" + fold(f.name);
-    check(!names.has(key));
-    names.add(key);
-  }
-  check(Array.isArray(s.processes) && s.next === s.processes.length + 1);
-  for (const [i, p] of s.processes.entries()) {
-    const service = p.name === "núcleo" || p.name === "console";
-    check(
-      p.pid === i + 1 &&
-        (service ||
-          p.name === "catálogo" ||
-          (p.name === "extrator" && h === "Chuva")),
-    );
-    check(p.duration === (service ? undefined : p.name === "catálogo" ? 3 : 2));
-    if (p.status === "encerrado" || p.status === "ativo") {
-      check(!p.due && !p.left && (p.status !== "ativo" || service));
-    } else {
-      check(s.online && !service);
-      const remaining = p.status === "pausado" ? p.left : p.due! - s.time;
-      check(
-        Number.isSafeInteger(remaining) &&
-          remaining! > 0 &&
-          remaining! <= p.duration!,
-      );
-      check(
-        p.status === "pausado"
-          ? p.due === undefined
-          : p.status === "aguardando" &&
-              p.left === undefined &&
-              Number.isSafeInteger(p.due),
-      );
-    }
-  }
-  for (const name of ["núcleo", "console"])
-    check(
-      s.processes.filter((p) => p.name === name && p.status === "ativo")
-        .length === Number(s.online),
-    );
-  check(Array.isArray(s.log));
-  for (const e of s.log) {
-    check(
-      Number.isInteger(e.pid) &&
-        s.processes[e.pid - 1] &&
-        Number.isSafeInteger(e.time) &&
-        e.time >= clean.time &&
-        e.time <= s.time &&
-        typeof e.text === "string",
-    );
-    if (e.workId !== undefined)
-      check(Number.isInteger(e.workId) && s.work[e.workId - 1]);
-    if (e.file) {
-      check(
-        h === "Chuva" &&
-          clean.disk.length === 2 &&
-          e.text === "Extração CH-07" &&
-          s.processes[e.pid - 1].name === "extrator" &&
-          s.processes[e.pid - 1].status === "encerrado",
-      );
-      e.file = {
-        name: "copia.txt",
-        body: clean.disk.find((f) => f.name === "lote.sb")!.body,
-        access: "contrato",
-        proof: "CH-07",
-      };
-      clean.disk.push(e.file);
-    }
-  }
-  s.disk = clean.disk;
-  return s;
-}
-export const decisions = {
-  fraca:
-    "Conclusão fraca. A revisão não comprova publicação. Confira o horário da cópia.",
-  parcial:
-    "Dossiê parcial entregue. A cópia antecede as 23h14 em 21 minutos. O jornal suspendeu a acusação. A autoria segue em aberto.",
-};
-export type Decision = keyof typeof decisions | "solida" | "";
-export const saveKey = "desktop-dossie.piloto";
+export class Game {
+  // Campaign setup & clock
+  started = false;
+  archetype: ArchetypeId = "forense";
+  day = 1;
+  phaseIndex = 0; // 0 Manhã, 1 Tarde, 2 Noite
+  ending: EndingId | null = null;
+  crisisMode: "health" | "morale" | null = null;
+  dailyModal: {
+    day: number;
+    headline: string;
+    subhead: string;
+    notes: string[];
+  } | null = null;
 
-export class Case {
-  machines = { Redação: new Machine("Redação"), Chuva: new Machine("Chuva") };
-  accepted = false;
-  board: Event[] = [];
-
-  read: Record<Reader, boolean> = { Lia: false, Nina: false, Mauro: false };
-  findings: Finding[] = [];
-  decision: Decision = "";
-  drafts: Record<Reader, string> = { Lia: "", Nina: "", Mauro: "" };
-  interviews: Interview[] = [];
-  report: Report | null = null;
-  reportDraft: { claim: Claim | ""; citations: SourceId[]; redactWitness: boolean } = {
-    claim: "", citations: [], redactWitness: false,
+  // RPG stats (Disco Elysium)
+  baseSkills: Record<SkillId, number>;
+  xp = 0;
+  level = 1;
+  skillPoints = 2; // Start with 2 free points to customize right away!
+  health = 4;
+  maxHealth = 4;
+  morale = 4;
+  maxMorale = 4;
+  tempSkillMods: Partial<Record<SkillId, number>> = {};
+  ownedGear: GearId[] = [];
+  equippedGear: Partial<Record<"mesa" | "vestuario" | "bolso", GearId>> = {};
+  consumables: Record<ConsumableId, number> = {
+    cafe_cais: 1,
+    camomila: 1,
+    uisque_barato: 0,
+    cigarro_paraguaio: 0,
   };
-  get canContactMauro() {
-    return this.accepted && (
-      this.board.length > 0 ||
-      this.findings.some((f) => f !== "revisao.txt") ||
-      this.interviews.some((id) => interviews[id].who === "Mauro")
-    );
-  }
-  get knownSources() {
-    const ids: SourceId[] = this.findings.map((f) => newsroom[f].id);
-    if (this.board.some((e) => e.file?.proof === "CH-07")) ids.push("CH-07");
-    if (this.interviews.includes("mauroChallenge")) ids.push("MA-01");
-    return sources.filter((source) => ids.includes(source.id));
-  }
-  canInterview(id: Interview) {
-    const who = interviews[id].who;
-    return this.accepted &&
-      !this.interviews.includes(id) &&
-      (who !== "Mauro" || this.canContactMauro) &&
-      (id !== "mauroChallenge" ||
-        ["CH-07", "LC-48"].every((proof) => this.knownSources.some((s) => s.id === proof)));
-  }
-  interview(id: Interview) {
-    if (!this.canInterview(id)) return false;
-    this.interviews.push(id);
-    this.read[interviews[id].who] = true;
-    return true;
-  }
-  pinFinding(host: Host, name: string) {
-    if (host !== "Redação" || !this.accepted || !this.machines[host].state.online || !isFinding(name))
-      return false;
-    if (!this.findings.includes(name)) this.findings.push(name);
-    return true;
-  }
-  unpinFinding(name: Finding) {
-    const id = newsroom[name].id;
-    if (this.report?.citations.includes(id)) return false;
-    this.findings = this.findings.filter((current) => current !== name);
-    this.reportDraft.citations = this.reportDraft.citations.filter((source) => source !== id);
-    if (id === "RT-50") this.reportDraft.redactWitness = false;
-    return true;
-  }
-  submitReport(claim: Claim, citations: readonly SourceId[], redactWitness: boolean) {
-    if (!this.accepted || this.report || !isClaim(claim)) return false;
-    if (!citations.length || new Set(citations).size !== citations.length ||
-        !citations.every((id) => this.knownSources.some((source) => source.id === id))) return false;
-    this.report = {
-      claim,
-      citations: [...citations],
-      redactWitness: redactWitness && citations.includes("RT-50"),
-    };
-    this.decision = evaluate(this.report).grade;
-    this.reportDraft = { claim: "", citations: [], redactWitness: false };
-    return true;
-  }
-  reopenReport() {
-    if (this.report) this.reportDraft = {
-      claim: this.report.claim,
-      citations: [...this.report.citations],
-      redactWitness: this.report.redactWitness,
-    };
-    this.report = null;
-    this.decision = "";
-  }
-  exportReport() {
-    const m = this.machines.Redação;
-    if (!this.report) return { error: "Entregue um dossiê antes de exportar." };
-    if (!m.state.online) return { error: "Ligue a Redação para exportar." };
-    const verdict = evaluate(this.report);
-    const citations = sources.filter((source) => this.report!.citations.includes(source.id));
-    const body = [
-      "Jornal da Volta / Caso 01",
-      claims[this.report.claim],
-      "",
-      verdict.title + ": " + verdict.outcome,
-      verdict.reason,
-      "",
-      "Fontes citadas",
-      ...citations.map((source) => {
-        if (source.id === "RT-50")
-          return "RT-50 | " + (this.report!.redactWitness ? "Testemunha com identidade preservada" : "Recibo de Joana") + ". " + source.establish;
-        return source.id + " | " + source.label + " | " + source.time + ": " + source.establish;
-      }),
-    ].join("\n");
-    const file = m.report("dossie", body, m.kernel());
-    return file ? { error: "", file } : { error: "Sem espaço em Redação / Trabalho." };
-  }
-  notes: { host: Host; name: string; body: string }[] = [];
-  pinNote(host: Host, file: WorkFile) {
-    if (!this.accepted) return;
-    if (
-      !this.notes.some(
-        (n) => n.host === host && n.name === file.name && n.body === file.body,
-      )
-    )
-      this.notes.push({ host, name: file.name, body: file.body });
-  }
-  includeStations = false;
-  // Standard saves never include typed text. Extended saves require explicit opt-in.
-  checkpoint(include = this.includeStations) {
-    const proof = this.board[0];
-    return JSON.stringify({
-      version: include ? 2 : 1,
-      ...(include
-        ? {
-            drafts: this.drafts,
-            notes: this.notes,
-            stations: Object.fromEntries(
-              hosts.map((h) => {
-                const m = this.machines[h];
-                const pack = (state: State) => ({
-                  ...state,
-                  disk: undefined,
-                  log: state.log.map((e) => ({
-                    ...e,
-                    file: e.file ? true : undefined,
-                  })),
-                });
-                return [
-                  h,
-                  { state: pack(m.state), snapshot: pack(m.snapshot) },
-                ];
-              }),
-            ),
-          }
-        : {}),
-      accepted: this.accepted,
-      read: this.read,
-      findings: this.findings,
-      decision: this.decision,
-      ...(this.interviews.length ? { interviews: this.interviews } : {}),
-      ...(this.report ? { report: this.report } : {}),
-      ...(this.reportDraft.claim || this.reportDraft.citations.length ? { reportDraft: this.reportDraft } : {}),
-      proof: proof ? { pid: proof.pid, time: proof.time } : null,
+  thoughts: Record<ThoughtId, ThoughtProgress>;
+  flux: FluxEntry[] = [];
+  private nextFluxId = 1;
+  triggeredPassives = new Set<string>();
+
+  // Economy, Bills, Heat & Tools
+  cash = 450;
+  heat = 5;
+  expurgoActive = false;
+  proxyEnabled = false;
+  proxyCharges = 0;
+  billsPaid: Record<number, boolean> = {};
+  unpaidBillCount = 0;
+  ownedTools = new Set<ToolId>(["netmap"]);
+  crackedHashes = new Set<string>();
+  decodedFiles = new Set<string>();
+  completedGigs = new Set<string>();
+  flags = new Set<string>();
+
+  // World & Servers & Websites
+  machines: Record<ServerId, VirtualMachine>;
+  discoveredServers = new Set<ServerId>();
+  unlockedServers = new Set<ServerId>();
+  discoveredWebsites = new Set<string>();
+  visitedWebsites = new Set<string>();
+  discoveredClues = new Set<string>();
+  unlockedDevices = new Set<DeviceId>();
+  activeDevice: DeviceId = "detetive";
+
+  // Characters & Checks
+  npcs: Record<CharacterId, NpcRuntime>;
+  unlockedNpcs = new Set<CharacterId>();
+  completedChecks = new Set<string>();
+  failedRedChecks = new Set<string>();
+  whiteCheckLocks: Record<string, WhiteCheckLock> = {};
+
+  // Hybrid Deduction Board
+  pinCards: PinCard[] = [];
+  pinLinks: PinLink[] = [];
+  deductionAnswers: Record<string, string> = {};
+  solvedChapters = new Set<string>();
+  chapterFeedback: Record<string, string> = {};
+  finalDelivery: {
+    recipient: DossierRecipient;
+    protectJoana: boolean;
+    protectMauro: boolean;
+    ending: EndingId;
+  } | null = null;
+
+  // Optional OpenRouter configuration (stays offline unless explicitly toggled on)
+  aiConfig: { enabled: boolean; model: string } = {
+    enabled: false,
+    model: "openai/gpt-4o-mini",
+  };
+
+  // Interactive Random Events, Tactile Forensics & QoL Settings
+  activeEvent: RandomEventDef | null = null;
+  seenEvents = new Set<string>();
+  comparadorSolved = new Set<string>();
+  settings: GameSettings = {
+    fontScale: "normal",
+    sfxVol: 0.7,
+    rainVol: 0.5,
+  };
+
+  // Deep Economy: Ledger, Office & Tool Mk.II Upgrades, Retainers, Brokerage, Outages, Loan Shark, Vice
+  ledger: LedgerEntry[] = [];
+  private nextLedgerId = 1;
+  officeUpgrades = new Set<OfficeUpgradeId>();
+  toolUpgrades = new Set<ToolUpgradeId>();
+  activeRetainers = new Set<RetainerId>();
+  brokeredIntel = new Set<string>();
+  fiberCut = false;
+  pierWifiActive = false;
+  powerSaverMode = false;
+  loanPrincipal = 0;
+  loanDue = 0;
+  loanDefaulted = false;
+  viceUses = 0;
+
+  constructor(archetypeId: ArchetypeId = "forense") {
+    this.baseSkills = Object.fromEntries(
+      skills.map((s) => [s.id, 2]),
+    ) as Record<SkillId, number>;
+    this.thoughts = Object.fromEntries(
+      Object.keys(thoughtMap).map((id) => [
+        id,
+        { status: "locked", phasesDone: 0 },
+      ]),
+    ) as Record<ThoughtId, ThoughtProgress>;
+    this.machines = Object.fromEntries(
+      serversCatalog.map((s) => [s.id, new VirtualMachine(s.id)]),
+    ) as Record<ServerId, VirtualMachine>;
+    this.npcs = Object.fromEntries(
+      charactersCatalog.map((c) => [
+        c.id,
+        {
+          trust: c.startingTrust,
+          suspicion: c.startingSuspicion,
+          fear: c.startingFear,
+          blocked: false,
+          unread: c.unlockedByDefault === true,
+          messages: c.initialMessages.map((m) => ({
+            id: m.id,
+            from: m.from,
+            device: m.device,
+            time: m.time,
+            text: m.text,
+          })),
+        },
+      ]),
+    ) as Record<CharacterId, NpcRuntime>;
+
+    for (const s of serversCatalog) {
+      if (s.discoveredByDefault) this.discoveredServers.add(s.id);
+      if (s.unlockedByDefault) this.unlockedServers.add(s.id);
+    }
+    for (const w of websitesCatalog) {
+      if (w.discoveredByDefault) this.discoveredWebsites.add(w.domain);
+    }
+    for (const d of devicesCatalog) {
+      if (d.unlockedByDefault) this.unlockedDevices.add(d.id);
+    }
+    for (const c of charactersCatalog) {
+      if (c.unlockedByDefault) this.unlockedNpcs.add(c.id);
+    }
+
+    this.applyArchetype(archetypeId);
+    this.unlockClue("briefing_helena", false);
+    this.pinCard({
+      id: "card_briefing",
+      title: "Desaparecimento no Cais 4",
+      source: "contrato-helena.txt",
+      excerpt: "Lia sumiu após deixar celular reserva na redação. Post 23h47 parece suicídio; Linha Clara culpa Lia por 23h14.",
+      category: "prova",
     });
   }
-  static resume(raw: string) {
+
+  get phase(): Phase {
+    return phases[this.phaseIndex];
+  }
+
+  get currentBeat() {
+    return dayBeats[Math.min(this.day - 1, dayBeats.length - 1)];
+  }
+
+  get totalCluesCount() {
+    return this.discoveredClues.size;
+  }
+
+  applyArchetype(id: ArchetypeId) {
+    const def = archetypes.find((a) => a.id === id) ?? archetypes[0];
+    this.archetype = def.id;
+    for (const s of skills) {
+      const base = def.attributes[s.attribute];
+      const extra = def.bonuses[s.id] ?? 0;
+      this.baseSkills[s.id] = base + extra;
+    }
+    this.maxHealth = def.maxHealth;
+    this.health = def.maxHealth;
+    this.maxMorale = def.maxMorale;
+    this.morale = def.maxMorale;
+  }
+
+  get maxResearchingThoughts(): number {
+    return this.officeUpgrades.has("ssd_ram_extra") ? 4 : 3;
+  }
+
+  getHeatSurgeMultiplier(): number {
+    if (this.heat >= 60) return 1.5;
+    if (this.heat >= 40) return 1.25;
+    return 1.0;
+  }
+
+  getEffectivePrice(baseCost: number): number {
+    return Math.round(baseCost * this.getHeatSurgeMultiplier());
+  }
+
+  recordCash(delta: number, label: string) {
+    if (delta === 0) return;
+    this.cash = Math.max(0, this.cash + delta);
+    this.ledger.unshift({
+      id: this.nextLedgerId++,
+      day: this.day,
+      phase: this.phase,
+      label,
+      amount: delta,
+      balanceAfter: this.cash,
+    });
+    if (this.ledger.length > 60) this.ledger.length = 60;
+  }
+
+  startCampaign(archetypeId?: ArchetypeId) {
+    if (archetypeId) this.applyArchetype(archetypeId);
+    if (this.started) return;
+    this.started = true;
+    this.recordCash(300, "Adiantamento · Jornal da Volta (Helena Prado)");
+    this.pushFlux({
+      kind: "shivers",
+      skill: "espirito",
+      title: "Dia 1 · Manhã em Santa Bruma",
+      text: dayBeats[0].shiversLine,
+    });
+    this.pushFlux({
+      kind: "passive",
+      skill: "paranoia",
+      title: "Retainer recebido (R$ 300)",
+      text: "Helena Prado pagou adiantado e colocou o celular de uma mulher desaparecida na sua mesa. Abra os arquivos locais, o Navegador e o Celular de Lia em Mensagens.",
+    });
+  }
+
+  pushFlux(entry: Omit<FluxEntry, "id" | "day" | "phase">) {
+    this.flux.unshift({
+      id: this.nextFluxId++,
+      day: this.day,
+      phase: this.phase,
+      ...entry,
+    });
+    if (this.flux.length > 80) this.flux.length = 80;
+  }
+
+  getSkill(id: SkillId): number {
+    let val = this.baseSkills[id] ?? 2;
+    for (const gearId of Object.values(this.equippedGear)) {
+      if (gearId && gearMap[gearId]?.modifiers[id]) {
+        val += gearMap[gearId].modifiers[id]!;
+      }
+    }
+    for (const [tid, prog] of Object.entries(this.thoughts) as [
+      ThoughtId,
+      ThoughtProgress,
+    ][]) {
+      const tdef = thoughtMap[tid];
+      if (!tdef) continue;
+      if (prog.status === "researching" && tdef.researchPenalty[id]) {
+        val += tdef.researchPenalty[id]!;
+      } else if (prog.status === "completed" && tdef.completedBonus[id]) {
+        val += tdef.completedBonus[id]!;
+      }
+    }
+    if (this.tempSkillMods[id]) val += this.tempSkillMods[id]!;
+    return Math.max(1, val);
+  }
+
+  gainXp(amount: number) {
+    this.xp += amount;
+    while (this.xp >= this.level * 100) {
+      this.xp -= this.level * 100;
+      this.level += 1;
+      this.skillPoints += 1;
+      this.pushFlux({
+        kind: "system",
+        title: `Nível ${this.level} alcançado!`,
+        text: "Você ganhou +1 Ponto de Habilidade. Invista em uma voz na janela Ficha RPG (também destrava testes Brancos falhos daquela voz).",
+      });
+    }
+  }
+
+  upgradeSkill(id: SkillId): boolean {
+    if (this.skillPoints <= 0 || this.baseSkills[id] >= 10) return false;
+    this.skillPoints -= 1;
+    this.baseSkills[id] += 1;
+    // Unlock any failed White Checks of this skill!
+    for (const chk of dialogueChecksCatalog) {
+      if (chk.kind === "white" && chk.skill === id && this.whiteCheckLocks[chk.id]?.locked) {
+        this.whiteCheckLocks[chk.id].locked = false;
+      }
+    }
+    this.pushFlux({
+      kind: "system",
+      skill: id,
+      title: `${skillMap[id].name} aumentou para ${this.getSkill(id)}`,
+      text: skillMap[id].voice,
+    });
+    return true;
+  }
+
+  adjustVitals(healthDelta: number, moraleDelta: number) {
+    if (
+      moraleDelta < 0 &&
+      this.thoughts.olhos_comporta.status === "completed" &&
+      !this.flags.has("morale_shield_used")
+    ) {
+      this.flags.add("morale_shield_used");
+      this.pushFlux({
+        kind: "thought",
+        skill: "vontade",
+        title: "47 Minutos de Água (Proteção)",
+        text: "A raiva fria segurou sua Moral intacta diante da pressão.",
+      });
+      moraleDelta = 0;
+    }
+    this.health = Math.max(0, Math.min(this.maxHealth, this.health + healthDelta));
+    this.morale = Math.max(0, Math.min(this.maxMorale, this.morale + moraleDelta));
+    if (this.health === 0) {
+      this.crisisMode = "health";
+      this.pushFlux({
+        kind: "system",
+        skill: "insonia",
+        title: "CRISE DE FÔLEGO (0)",
+        text: "Sua visão escureceu de exaustão. Tome Café ou descanse avançando o turno antes que o corpo desabe!",
+      });
+    } else if (this.morale === 0) {
+      this.crisisMode = "morale";
+      this.pushFlux({
+        kind: "system",
+        skill: "vontade",
+        title: "CRISE DE MORAL (0)",
+        text: "O peso de Santa Bruma quebrou sua linha de defesa. Use Chá & Ansiolítico ou Uísque agora para estabilizar!",
+      });
+    } else {
+      this.crisisMode = null;
+    }
+  }
+
+  addHeat(amount: number) {
+    if (amount <= 0) return;
+    let effective = amount;
+    if (this.phase === "Noite") {
+      effective = Math.round(effective * (this.thoughts.vigilia_salobra.status === "completed" ? 0.35 : 0.5));
+      if (this.officeUpgrades.has("trava_porta")) {
+        effective = Math.max(1, effective - 2);
+      }
+    } else if (this.activeRetainers.has("vpn_dedicada")) {
+      effective = Math.round(effective * 0.6);
+    }
+    if (this.proxyEnabled && this.proxyCharges > 0) {
+      effective = Math.round(effective * 0.45);
+      this.proxyCharges -= 1;
+      if (this.proxyCharges === 0) this.proxyEnabled = false;
+    }
+    this.heat = Math.min(100, this.heat + Math.max(2, effective));
+    if (this.heat >= 70 && !this.expurgoActive) {
+      this.expurgoActive = true;
+      this.unlockThought("ultimo_homem_pe");
+      this.adjustVitals(0, -1);
+      this.pushFlux({
+        kind: "system",
+        skill: "paranoia",
+        title: "ALERTA CRÍTICO · EXPURGO ACIONADO!",
+        text: "Carlos Viana rastreou seu IP! Seu cadastro no Janela entrou em bloqueio: gastos na loja congelados até rodar `GhostTrace` ou `expurgo-kill` em `srv-clara-ops.sb`!",
+      });
+    }
+  }
+
+  unlockThought(id: ThoughtId) {
+    if (this.thoughts[id].status === "locked") {
+      this.thoughts[id].status = "available";
+      this.pushFlux({
+        kind: "thought",
+        title: `Novo Pensamento: ${thoughtMap[id].name}`,
+        text: `${thoughtMap[id].tagline} Abra a Ficha RPG → Gabinete de Ideias para internalizar.`,
+      });
+    }
+  }
+
+  startThought(id: ThoughtId): boolean {
+    const t = this.thoughts[id];
+    const researchingCount = Object.values(this.thoughts).filter(
+      (x) => x.status === "researching",
+    ).length;
+    if (!t || t.status !== "available" || researchingCount >= this.maxResearchingThoughts) return false;
+    t.status = "researching";
+    t.phasesDone = 0;
+    this.pushFlux({
+      kind: "thought",
+      title: `Internalizando: ${thoughtMap[id].name}`,
+      text: thoughtMap[id].problemText,
+    });
+    return true;
+  }
+
+  triggerPassiveChecks(trigger: string) {
+    for (const pc of passiveChecksCatalog) {
+      if (pc.trigger !== trigger || this.triggeredPassives.has(pc.id)) continue;
+      // Passive checks in Disco Elysium succeed if (Skill + 6 >= difficulty)
+      const val = this.getSkill(pc.skill);
+      if (val + 6 >= pc.difficulty) {
+        this.triggeredPassives.add(pc.id);
+        this.pushFlux({
+          kind: "passive",
+          skill: pc.skill,
+          title: `[${skillMap[pc.skill].name} · Passivo]`,
+          text: pc.text,
+        });
+        if (pc.unlocksThought) this.unlockThought(pc.unlocksThought);
+        if (pc.unlocksClue) this.unlockClue(pc.unlocksClue, false);
+      }
+    }
+  }
+
+  unlockClue(clueId: string, awardXp = true) {
+    if (!clueId || this.discoveredClues.has(clueId)) return;
+    this.discoveredClues.add(clueId);
+    if (awardXp) this.gainXp(15);
+
+    // Re-open white checks whose clue count increased!
+    for (const [checkId, lock] of Object.entries(this.whiteCheckLocks)) {
+      if (lock.locked && this.discoveredClues.size > lock.clueCountAtFail) {
+        lock.locked = false;
+      }
+    }
+
+    // Unlock characters gated on this clue
+    for (const npc of charactersCatalog) {
+      if (npc.unlockedByClue === clueId && !this.unlockedNpcs.has(npc.id)) {
+        this.unlockedNpcs.add(npc.id);
+        this.npcs[npc.id].unread = true;
+        this.pushFlux({
+          kind: "system",
+          title: `Novo contato disponível: ${npc.name}`,
+          text: `Canal liberado em Mensagens (${npc.role}).`,
+        });
+      }
+    }
+
+    // Unlock servers / sites naturally from clues
+    if (clueId === "staging_hint" || clueId === "diff_r4_r5") {
+      this.discoveredServers.add("srv-jan-stage.sb");
+      this.discoveredWebsites.add("mareviva-log.sb");
+    }
+    if (clueId === "lote_14b_mareviva") {
+      this.discoveredWebsites.add("mareviva-log.sb");
+      this.discoveredWebsites.add("webmail.sb");
+    }
+    if (clueId === "mareviva_exif" || clueId === "renato_osint") {
+      this.discoveredWebsites.add("nautica-dantas.sb");
+      this.discoveredServers.add("srv-draga-09.sb");
+    }
+    if (clueId === "vlan_map") {
+      this.discoveredServers.add("srv-saude-sync.sb");
+      this.unlockedServers.add("srv-saude-sync.sb");
+      this.discoveredServers.add("srv-clara-ops.sb");
+    }
+    if (clueId === "farol_discovered" || clueId === "farol_raw") {
+      this.discoveredWebsites.add("clima-farol.sb");
+      this.discoveredServers.add("farol-tx.sb");
+      this.unlockedServers.add("farol-tx.sb");
+    }
+    if (clueId === "lia_sos_decoded") {
+      this.discoveredServers.add("mail.jornaldavolta.sb");
+      this.discoveredServers.add("srv-clara-ops.sb");
+      this.unlockedServers.add("srv-clara-ops.sb");
+      this.unlockThought("jornalismo_aluguel");
+    }
+    if (clueId === "helena_mail_hint") {
+      this.discoveredServers.add("mail.jornaldavolta.sb");
+    }
+    if (clueId === "otavio_coerced" || clueId === "mauro_blackmail") {
+      this.discoveredWebsites.add("saude-baixada.sb");
+    }
+    if (clueId === "clara_ops_access") {
+      this.discoveredServers.add("srv-clara-ops.sb");
+      this.unlockedServers.add("srv-clara-ops.sb");
+    }
+    if (clueId === "mares_access") {
+      this.discoveredServers.add("term-mares.sb");
+      this.unlockedServers.add("term-mares.sb");
+    }
+    this.triggerPassiveChecks(`clue:${clueId}`);
+  }
+
+  triggerRandomEvent(rng: () => number = Math.random): RandomEventDef | null {
+    if (this.ending || this.activeEvent) return null;
+    const pool = randomEventsCatalog.filter(
+      (ev) =>
+        !this.seenEvents.has(ev.id) &&
+        this.day >= ev.minDay &&
+        this.day <= ev.maxDay &&
+        (!ev.phases || ev.phases.includes(this.phase)),
+    );
+    if (!pool.length) return null;
+    const picked = pool[Math.floor(rng() * pool.length) % pool.length];
+    this.seenEvents.add(picked.id);
+    this.activeEvent = picked;
+    this.pushFlux({
+      kind: "shivers",
+      skill: picked.voice,
+      title: `Evento · ${picked.title}`,
+      text: picked.body,
+    });
+    return picked;
+  }
+
+  resolveRandomEvent(
+    choiceId: string,
+    rng: () => number = Math.random,
+  ): { ok: boolean; roll?: RollResult; text: string } {
+    const ev = this.activeEvent;
+    if (!ev) return { ok: false, text: "Nenhum evento ativo." };
+    const choice = ev.choices.find((c) => c.id === choiceId);
+    if (!choice) return { ok: false, text: "Opção inválida." };
+    if (choice.costCash && this.cash < choice.costCash) {
+      return { ok: false, text: `Saldo insuficiente (precisa de R$ ${choice.costCash}).` };
+    }
+
+    let roll: RollResult | undefined;
+    let outcome = choice.outcome;
+    let succeeded = true;
+
+    if (choice.skillCheck) {
+      roll = roll2d6(
+        choice.skillCheck.skill,
+        this.getSkill(choice.skillCheck.skill),
+        choice.skillCheck.target,
+        [],
+        rng,
+      );
+      succeeded = roll.success;
+      if (!roll.success && choice.failOutcome) {
+        outcome = choice.failOutcome;
+      }
+    }
+
+    if (outcome.cashDelta) this.recordCash(outcome.cashDelta, `Evento · ${ev.title}`);
+    if (outcome.heatDelta) {
+      if (outcome.heatDelta > 0) this.addHeat(outcome.heatDelta);
+      else this.heat = Math.max(0, this.heat + outcome.heatDelta);
+    }
+    let moraleDelta = outcome.moraleDelta ?? 0;
+    if (
+      moraleDelta < 0 &&
+      this.officeUpgrades.has("trava_porta") &&
+      ev.id === "ev_visita_corredor_noite"
+    ) {
+      moraleDelta = 0;
+    }
+    if (outcome.healthDelta || moraleDelta) {
+      this.adjustVitals(outcome.healthDelta ?? 0, moraleDelta);
+    }
+    if ("xp" in outcome && outcome.xp) this.gainXp(outcome.xp);
+    if (outcome.unlocksClue) this.unlockClue(outcome.unlocksClue);
+    if ("unlocksThought" in outcome && outcome.unlocksThought) {
+      this.unlockThought(outcome.unlocksThought);
+    }
+    if ("unlocksServer" in outcome && outcome.unlocksServer) {
+      this.discoveredServers.add(outcome.unlocksServer);
+    }
+
+    this.pushFlux({
+      kind: roll ? "roll" : "passive",
+      skill: choice.skillCheck?.skill ?? ev.voice,
+      title: roll
+        ? `${ev.title} · ${roll.outcome.toUpperCase()} (${roll.d1}+${roll.d2} → ${roll.total}/${roll.target})`
+        : `${ev.title} · Resolvido`,
+      text: outcome.text,
+      roll,
+    });
+    this.activeEvent = null;
+    return { ok: succeeded, roll, text: outcome.text };
+  }
+
+  advancePhase(reason = "Tempo avançado", triggerEvents = true): string {
+    if (this.ending) return "Campanha encerrada.";
+    this.tempSkillMods = {};
+
+    // Progress researching thoughts
+    for (const [tid, prog] of Object.entries(this.thoughts) as [
+      ThoughtId,
+      ThoughtProgress,
+    ][]) {
+      if (prog.status !== "researching") continue;
+      prog.phasesDone += 1;
+      const tdef = thoughtMap[tid];
+      if (prog.phasesDone >= tdef.phasesRequired) {
+        prog.status = "completed";
+        this.gainXp(25);
+        this.pushFlux({
+          kind: "thought",
+          title: `Pensamento Internalizado: ${tdef.name}`,
+          text: `${tdef.solutionText} (${tdef.perkLabel})`,
+        });
+      }
+    }
+
+    if (this.phaseIndex < 2) {
+      this.phaseIndex += 1;
+      // Nighttime perks & upgrades
+      if (this.phase === "Noite") {
+        if (this.getSkill("insonia") >= 4) {
+          this.unlockThought("vigilia_salobra");
+        }
+        if (this.toolUpgrades.has("tormenta_v2") && this.ownedTools.has("proxychain")) {
+          this.proxyCharges += 1;
+          this.proxyEnabled = true;
+          this.pushFlux({
+            kind: "system",
+            skill: "intrusao",
+            title: "Tormenta Mk.II · Rotação Noturna",
+            text: "+1 carga gratuita de ProxyChain adicionada automaticamente.",
+          });
+        }
+        if (this.officeUpgrades.has("antena_yagi")) {
+          this.gainXp(15);
+          if (this.day >= 3) this.discoveredServers.add("farol-tx.sb");
+          this.pushFlux({
+            kind: "passive",
+            skill: "percepcao",
+            title: "Antena Yagi · Escuta da Barra Sul",
+            text: "Sua antena direcional captou rajadas curtas VHF no canal — movimentação portuária registrada (+15 XP).",
+          });
+        }
+      }
+      this.pushFlux({
+        kind: "system",
+        title: `Dia ${this.day} · ${this.phase}`,
+        text: `${reason}. ${this.phase === "Noite" ? "Janela de manutenção noturna aberta (Calor reduzido em servidores!)." : "Expediente ativo em Santa Bruma."}`,
+      });
+      if (triggerEvents && this.started && !this.activeEvent && !this.dailyModal) {
+        this.triggerRandomEvent();
+      }
+      return `Dia ${this.day} · ${this.phase}`;
+    }
+
+    // End of Day transition!
+    const notes: string[] = [];
+    const currentBeat = this.currentBeat;
+    if (currentBeat.billDue && !this.billsPaid[this.day]) {
+      const amount =
+        this.day === 6 && this.heat < 40 ? 0 : currentBeat.billDue.amount;
+      if (amount === 0) {
+        this.billsPaid[this.day] = true;
+        notes.push("Calor baixo no Dia 6: taxa de cobertura zerada!");
+      } else if (this.cash >= amount) {
+        this.recordCash(-amount, `Boleto · ${currentBeat.billDue.label}`);
+        this.billsPaid[this.day] = true;
+        notes.push(`Conta paga automaticamente: ${currentBeat.billDue.label} (-R$ ${amount}).`);
+      } else {
+        this.unpaidBillCount += 1;
+        this.adjustVitals(-1, -1);
+        notes.push(`BOLETO EM ATRASO: ${currentBeat.billDue.label} (R$ ${amount}). -1 Fôlego, -1 Moral.`);
+        if (this.day === 3) {
+          this.fiberCut = true;
+          notes.push("FIBRA CORTADA: Sem acesso remoto até pagar reconexão (R$ 140) ou usar o Wi-Fi público do Cais (+Calor)!");
+        }
+        if (this.day === 5) {
+          this.powerSaverMode = true;
+          notes.push("MODO ECONOMIA DE BATERIA: Força bruta no Chaveiro desabilitada até quitar energia!");
+        }
+      }
+    }
+
+    // Loan Shark due on Day 6 midnight!
+    if (this.day === 6 && this.loanDue > 0) {
+      if (this.cash >= this.loanDue) {
+        const paid = this.loanDue;
+        this.recordCash(-paid, "Quitação Empréstimo · @ponte_zero");
+        this.loanDue = 0;
+        this.loanPrincipal = 0;
+        notes.push(`Empréstimo de @ponte_zero quitado automaticamente (-R$ ${paid}).`);
+      } else {
+        this.loanDefaulted = true;
+        this.addHeat(25);
+        this.adjustVitals(0, -1);
+        notes.push("CALOTE NO CAIS ESCURO: Loja bloqueada por @ponte_zero e +25% Calor (Dário foi avisado) até quitar R$ 700!");
+      }
+    }
+
+    // Day 7 midnight -> Time's up!
+    if (this.day >= 7) {
+      this.ending = "desvinculado";
+      return "Meia-noite do Dia 7 — prazo encerrado.";
+    }
+
+    this.day += 1;
+    this.phaseIndex = 0;
+    // Sleep recovers +1 Health (+1 extra if Cafeteira Elétrica installed)
+    const morningHealth = this.officeUpgrades.has("cafeteira_mesa") ? 2 : 1;
+    this.health = Math.min(this.maxHealth, this.health + morningHealth);
+    if (this.officeUpgrades.has("cafeteira_mesa")) {
+      notes.push("Cafeteira Elétrica: café fresco na mesa (+1 Fôlego extra).");
+    }
+    this.crisisMode = null;
+
+    // Charge active daily retainers each morning
+    for (const rid of [...this.activeRetainers]) {
+      const rdef = retainerMap[rid];
+      if (this.cash >= rdef.dailyCost) {
+        this.recordCash(-rdef.dailyCost, `Assinatura Diária · ${rdef.name}`);
+        if (rid === "olheiros_cais") {
+          this.heat = Math.max(0, this.heat - 6);
+          notes.push(`Olheiros do Cais (-R$ ${rdef.dailyCost}): rua vigiada e -6% Calor.`);
+        } else {
+          notes.push(`VPN Dedicada renovada (-R$ ${rdef.dailyCost}).`);
+        }
+      } else {
+        this.activeRetainers.delete(rid);
+        notes.push(`Assinatura cancelada por falta de saldo: ${rdef.name}.`);
+      }
+    }
+
+    // Scripted world escalations by day
+    if (this.day === 3) {
+      notes.push("Bico 'Endereço Inválido' (Tereza) e 'O Bode Expiatório de 2023' (Camila) disponíveis.");
+      if (this.discoveredClues.has("copia_ch07") && !this.flags.has("helena_bonus_paid")) {
+        notes.push("Helena Prado aguarda relatório parcial (bônus de R$ 400 disponível em Mensagens — mas pense bem no que contar).");
+      }
+    }
+    if (this.day === 4) {
+      notes.push("Bico 'Lista de Espera' aberto. Rumores no Posto Central da Baixada.");
+      this.discoveredWebsites.add("saude-baixada.sb");
+    }
+    if (this.day === 5) {
+      notes.push("Anomalia detectada no Farol Velho (`clima-farol.sb` / Bico 'Sinal Morto no Cais').");
+      this.discoveredWebsites.add("clima-farol.sb");
+      this.discoveredServers.add("farol-tx.sb");
+      this.unlockedServers.add("farol-tx.sb");
+      this.unlockedNpcs.add("viana");
+      this.npcs.viana.unread = true;
+      this.flags.add("viana_bribe_available");
+      this.triggerPassiveChecks("event:viana_bribe");
+      notes.push("Carlos Viana entrou em contato oferecendo R$ 4.000 pelo seu silêncio.");
+    }
+    if (this.day === 6) {
+      notes.push("ALERTA: Draga Maré-IX agendou varredura do Farol Velho para esta Noite!");
+      if (this.heat >= 60 && !this.expurgoActive) {
+        this.expurgoActive = true;
+        notes.push("EXPURGO ATIVADO: Viana bloqueou seu cadastro civil! Neutralize com GhostTrace ou `expurgo-kill`.");
+      }
+    }
+    if (this.day === 7) {
+      if (!this.flags.has("lia_saved") && !this.discoveredClues.has("lia_rescued")) {
+        notes.push("O transmissor do Farol Velho silenciou durante a madrugada...");
+      } else {
+        notes.push("A Draga Maré-IX caiu na isca da Doca Norte — Lia segue segura no Farol!");
+      }
+      notes.push("DIA FINAL: Entregue o Dossiê no Mural antes da meia-noite.");
+    }
+
+    const nextBeat = this.currentBeat;
+    this.dailyModal = {
+      day: this.day,
+      headline: nextBeat.headline,
+      subhead: nextBeat.subhead,
+      notes,
+    };
+    this.pushFlux({
+      kind: "shivers",
+      skill: "espirito",
+      title: `Dia ${this.day} · Manhã em Santa Bruma`,
+      text: nextBeat.shiversLine,
+    });
+    return `Dia ${this.day} · Manhã`;
+  }
+
+  buyTool(id: ToolId): { ok: boolean; message: string } {
+    if (this.loanDefaulted) {
+      return { ok: false, message: "Loja bloqueada por @ponte_zero até quitar a dívida do Cais Escuro!" };
+    }
+    if (this.expurgoActive && id !== "ghosttrace") {
+      return { ok: false, message: "Conta congelada pelo Expurgo! Apenas GhostTrace pode ser adquirido no mercado paralelo." };
+    }
+    if (this.ownedTools.has(id)) return { ok: false, message: "Ferramenta já instalada." };
+    const def = toolMap[id];
+    const cost = this.getEffectivePrice(def.cost);
+    if (this.cash < cost) return { ok: false, message: `Saldo insuficiente (precisa de R$ ${cost}).` };
+    this.recordCash(-cost, `Ferramenta · ${def.name}`);
+    this.ownedTools.add(id);
+    if (id === "proxychain") {
+      this.proxyCharges += 3;
+      this.proxyEnabled = true;
+    }
+    this.gainXp(15);
+    this.pushFlux({
+      kind: "system",
+      skill: "intrusao",
+      title: `Ferramenta instalada: ${def.name}`,
+      text: def.usageHint,
+    });
+    return { ok: true, message: `${def.name} instalada (-R$ ${cost}).` };
+  }
+
+  buyToolUpgrade(id: ToolUpgradeId): { ok: boolean; message: string } {
+    if (this.loanDefaulted) {
+      return { ok: false, message: "Loja bloqueada por dívida pendente com @ponte_zero." };
+    }
+    if (this.expurgoActive) return { ok: false, message: "Conta congelada pelo Expurgo." };
+    const def = toolUpgradeMap[id];
+    if (!this.ownedTools.has(def.baseTool)) {
+      return { ok: false, message: `Instale primeiro a ferramenta base (${toolMap[def.baseTool].name}).` };
+    }
+    if (this.toolUpgrades.has(id)) return { ok: false, message: "Melhoria Mk.II já instalada." };
+    const cost = this.getEffectivePrice(def.cost);
+    if (this.cash < cost) return { ok: false, message: `Saldo insuficiente (precisa de R$ ${cost}).` };
+    this.recordCash(-cost, `Upgrade Mk.II · ${def.name}`);
+    this.toolUpgrades.add(id);
+    this.gainXp(25);
+    this.pushFlux({
+      kind: "system",
+      skill: "intrusao",
+      title: `Upgrade Instalado: ${def.name}`,
+      text: def.effectLabel,
+    });
+    return { ok: true, message: `${def.name} instalada (-R$ ${cost}).` };
+  }
+
+  buyOfficeUpgrade(id: OfficeUpgradeId): { ok: boolean; message: string } {
+    if (this.expurgoActive) return { ok: false, message: "Conta congelada pelo Expurgo." };
+    if (this.officeUpgrades.has(id)) return { ok: false, message: "Melhoria já instalada no escritório." };
+    const def = officeUpgradeMap[id];
+    if (this.cash < def.cost) return { ok: false, message: `Saldo insuficiente (precisa de R$ ${def.cost}).` };
+    this.recordCash(-def.cost, `Escritório · ${def.name}`);
+    this.officeUpgrades.add(id);
+    this.gainXp(25);
+    this.pushFlux({
+      kind: "system",
+      skill: "espirito",
+      title: `Sala 304 Atualizada: ${def.name}`,
+      text: def.effectLabel,
+    });
+    return { ok: true, message: `${def.name} instalada (-R$ ${def.cost}).` };
+  }
+
+  toggleRetainer(id: RetainerId): { ok: boolean; message: string } {
+    const def = retainerMap[id];
+    if (this.activeRetainers.has(id)) {
+      this.activeRetainers.delete(id);
+      return { ok: true, message: `Assinatura '${def.name}' cancelada.` };
+    }
+    if (this.expurgoActive) return { ok: false, message: "Conta congelada pelo Expurgo." };
+    if (this.cash < def.dailyCost) {
+      return { ok: false, message: `Saldo insuficiente para o primeiro dia (R$ ${def.dailyCost}).` };
+    }
+    this.recordCash(-def.dailyCost, `Assinatura (1º dia) · ${def.name}`);
+    this.activeRetainers.add(id);
+    return { ok: true, message: `${def.name} ativada (-R$ ${def.dailyCost}/dia).` };
+  }
+
+  brokerIntel(intelId: string, buyer: IntelBuyerId): { ok: boolean; message: string } {
+    const drop = intelDropMap[intelId];
+    if (!drop) return { ok: false, message: "Pacote de inteligência inválido." };
+    if (!this.discoveredClues.has(drop.requiredClue)) {
+      return { ok: false, message: "Você ainda não coletou esta prova na investigação." };
+    }
+    if (this.brokeredIntel.has(intelId)) {
+      return { ok: false, message: "Este pacote já foi distribuído." };
+    }
+    const offer = drop.offers[buyer];
+    this.brokeredIntel.add(intelId);
+    const thoughtBonus =
+      buyer === "rui" && this.thoughts.preco_silencio.status === "completed" ? 100 : 0;
+    const totalCash = offer.cash + thoughtBonus;
+    if (totalCash > 0) {
+      this.recordCash(totalCash, `Corretora (${offer.label}) · ${drop.title}`);
+    }
+    if (offer.heatDelta > 0) this.addHeat(offer.heatDelta);
+    else if (offer.heatDelta < 0) this.heat = Math.max(0, this.heat + offer.heatDelta);
+    if (offer.moraleDelta) this.adjustVitals(0, offer.moraleDelta);
+    this.gainXp(offer.xp);
+
+    this.pushFlux({
+      kind: "passive",
+      skill: buyer === "rui" ? "submundo" : buyer === "nina" ? "empatia" : "retorica",
+      title: `Intel Repassada → ${offer.label}`,
+      text: offer.note,
+    });
+    return {
+      ok: true,
+      message: `${offer.note}${totalCash > 0 ? ` (+R$ ${totalCash})` : ""} (+${offer.xp} XP)`,
+    };
+  }
+
+  takeLoan(): { ok: boolean; message: string } {
+    if (this.loanDue > 0) {
+      return { ok: false, message: `Você já tem uma dívida ativa de R$ ${this.loanDue} com @ponte_zero.` };
+    }
+    this.loanPrincipal = 500;
+    this.loanDue = 700;
+    this.recordCash(500, "Empréstimo de Emergência · @ponte_zero (40% juros · vence Dia 6)");
+    this.unlockThought("preco_silencio");
+    this.pushFlux({
+      kind: "passive",
+      skill: "eletroquimica",
+      title: "Empréstimo no Cais Escuro (+R$ 500)",
+      text: "Rui entrega as notas molhadas: 'Setecentos reais na minha mão até a Noite do Dia 6. Não testa minha paciência.'",
+    });
+    return { ok: true, message: "R$ 500 creditados. Pague R$ 700 até a Noite do Dia 6!" };
+  }
+
+  repayLoan(): { ok: boolean; message: string } {
+    if (this.loanDue <= 0) return { ok: false, message: "Nenhuma dívida ativa." };
+    if (this.cash < this.loanDue) {
+      return { ok: false, message: `Precisa de R$ ${this.loanDue} para quitar o empréstimo.` };
+    }
+    const due = this.loanDue;
+    this.recordCash(-due, "Quitação Empréstimo · @ponte_zero");
+    this.loanDue = 0;
+    this.loanPrincipal = 0;
+    this.loanDefaulted = false;
+    return { ok: true, message: `Dívida de R$ ${due} quitada! Acesso ao Cais Escuro regularizado.` };
+  }
+
+  payReconnectFiber(): { ok: boolean; message: string } {
+    if (!this.fiberCut) return { ok: false, message: "Sua fibra está ativa normalmente." };
+    if (this.cash < 140) return { ok: false, message: "Precisa de R$ 140 para religar a fibra." };
+    this.recordCash(-140, "Taxa de Religação · Fibra Óptica Sala 304");
+    this.fiberCut = false;
+    this.pierWifiActive = false;
+    return { ok: true, message: "Fibra óptica religada! Acesso remoto seguro restaurado." };
+  }
+
+  togglePierWifi(): { ok: boolean; message: string } {
+    if (!this.fiberCut) return { ok: false, message: "Fibra ativa — não precisa do Wi-Fi público." };
+    this.pierWifiActive = !this.pierWifiActive;
+    return {
+      ok: true,
+      message: this.pierWifiActive
+        ? "Conectado ao Wi-Fi aberto do Cais (acesso restaurado, mas conexões geram +6% Calor extra)."
+        : "Desconectado do Wi-Fi aberto do Cais.",
+    };
+  }
+
+  payEmergencyPower(): { ok: boolean; message: string } {
+    if (!this.powerSaverMode) return { ok: false, message: "Energia da Sala 304 normal." };
+    if (this.cash < 160) return { ok: false, message: "Precisa de R$ 160 para religar a rede elétrica." };
+    this.recordCash(-160, "Religação Elétrica · Sala 304");
+    this.powerSaverMode = false;
+    return { ok: true, message: "Energia restabelecida — Chaveiro liberado em potência total!" };
+  }
+
+  refillProxy(): { ok: boolean; message: string } {
+    if (this.loanDefaulted) return { ok: false, message: "Loja bloqueada por dívida com @ponte_zero." };
+    if (!this.ownedTools.has("proxychain")) return { ok: false, message: "Compre Tormenta ProxyChain primeiro." };
+    const cost = this.getEffectivePrice(100);
+    if (this.cash < cost) return { ok: false, message: `Precisa de R$ ${cost} para recarregar 3 saltos.` };
+    this.recordCash(-cost, "Recarga Tormenta ProxyChain (+3 saltos)");
+    this.proxyCharges += 3;
+    this.proxyEnabled = true;
+    return { ok: true, message: `+3 cargas de ProxyChain adicionadas (-R$ ${cost}).` };
+  }
+
+  buyGear(id: GearId): { ok: boolean; message: string } {
+    if (this.loanDefaulted) return { ok: false, message: "Loja bloqueada por dívida com @ponte_zero." };
+    if (this.expurgoActive) return { ok: false, message: "Conta congelada pelo Expurgo." };
+    if (this.ownedGear.includes(id)) return { ok: false, message: "Item já adquirido." };
+    const g = gearMap[id];
+    const cost = this.getEffectivePrice(g.cost);
+    if (this.cash < cost) return { ok: false, message: `Saldo insuficiente (R$ ${cost}).` };
+    this.recordCash(-cost, `Equipamento · ${g.name}`);
+    this.ownedGear.push(id);
+    this.equippedGear[g.slot] = id;
+    return { ok: true, message: `${g.name} equipado (-R$ ${cost}).` };
+  }
+
+  toggleEquipGear(id: GearId) {
+    if (!this.ownedGear.includes(id)) return;
+    const g = gearMap[id];
+    this.equippedGear[g.slot] = this.equippedGear[g.slot] === id ? undefined : id;
+  }
+
+  buyConsumable(id: ConsumableId): { ok: boolean; message: string } {
+    const c = consumableMap[id];
+    if (this.cash < c.cost) return { ok: false, message: `Precisa de R$ ${c.cost}.` };
+    this.recordCash(-c.cost, `Consumível · ${c.name}`);
+    this.consumables[id] = (this.consumables[id] ?? 0) + 1;
+    return { ok: true, message: `Comprou ${c.name}.` };
+  }
+
+  useConsumable(id: ConsumableId): { ok: boolean; message: string } {
+    if ((this.consumables[id] ?? 0) <= 0) return { ok: false, message: "Sem unidades no estoque." };
+    const c = consumableMap[id];
+    this.consumables[id] -= 1;
+    const isVice = id === "uisque_barato" || id === "cigarro_paraguaio";
+    const healthDelta =
+      isVice && c.healthDelta < 0 && this.thoughts.sabor_ferrugem.status === "completed"
+        ? 0
+        : c.healthDelta;
+    this.adjustVitals(healthDelta, c.moraleDelta);
+    for (const [k, v] of Object.entries(c.tempModifiers) as [SkillId, number][]) {
+      this.tempSkillMods[k] = (this.tempSkillMods[k] ?? 0) + v;
+    }
+    if (isVice) {
+      this.viceUses += 1;
+      if (this.viceUses >= 3) {
+        this.unlockThought("sabor_ferrugem");
+      }
+    }
+    this.pushFlux({
+      kind: "system",
+      skill: "eletroquimica",
+      title: `Usou ${c.name}`,
+      text: c.description,
+    });
+    return { ok: true, message: `${c.name} consumido.` };
+  }
+
+  payBillNow(day: number): { ok: boolean; message: string } {
+    const beat = dayBeats[day - 1];
+    if (!beat?.billDue || this.billsPaid[day]) return { ok: false, message: "Nenhuma conta pendente para este dia." };
+    if (this.cash < beat.billDue.amount) return { ok: false, message: `Saldo insuficiente (R$ ${beat.billDue.amount}).` };
+    this.recordCash(-beat.billDue.amount, `Boleto Pago · ${beat.billDue.label}`);
+    this.billsPaid[day] = true;
+    if (day === 3) {
+      this.fiberCut = false;
+      this.pierWifiActive = false;
+    }
+    if (day === 5) this.powerSaverMode = false;
+    return { ok: true, message: `${beat.billDue.label} paga!` };
+  }
+
+  // --- Hacking & Forensic Tool Operations ---
+
+  scanNetwork(fromHost: ServerId): string[] {
+    const found: string[] = [];
+    for (const s of serversCatalog) {
+      if (this.discoveredServers.has(s.id)) continue;
+      if (
+        (fromHost === "estacao-local" && (s.id === "term-mares.sb" || s.id === "srv-jan-stage.sb")) ||
+        (fromHost === "term-mares.sb" && s.id === "farol-tx.sb") ||
+        (fromHost === "srv-jan-stage.sb" && (s.id === "srv-saude-sync.sb" || s.id === "srv-clara-ops.sb")) ||
+        (fromHost === "chuva-node.sb" && (s.id === "srv-jan-stage.sb" || s.id === "mail.jornaldavolta.sb"))
+      ) {
+        this.discoveredServers.add(s.id);
+        found.push(`${s.id} (${s.ip}) — portas: ${s.ports.join(", ")}`);
+      }
+    }
+    if (fromHost === "srv-jan-stage.sb" && this.unlockedServers.has("srv-jan-stage.sb")) {
+      this.unlockClue("vlan_map");
+    }
+    if (found.length) {
+      this.gainXp(15);
+      this.pushFlux({
+        kind: "passive",
+        skill: "intrusao",
+        title: `NetMap a partir de ${fromHost}`,
+        text: `Novos alvos mapeados na rede: ${found.join(" | ")}`,
+      });
+    }
+    return found;
+  }
+
+  connectServer(id: ServerId, password = ""): { ok: boolean; message: string } {
+    const def = serverMap[id];
+    if (!def) return { ok: false, message: "Servidor desconhecido." };
+    if (id !== "estacao-local" && this.fiberCut && !this.pierWifiActive) {
+      return {
+        ok: false,
+        message: "FIBRA CORTADA: Sem conexão remota! Pague a religação (R$ 140) ou ative o Wi-Fi público do Cais em Loja → Boletos.",
+      };
+    }
+    this.discoveredServers.add(id);
+
+    if (def.pivotFrom && !this.unlockedServers.has(def.pivotFrom)) {
+      return { ok: false, message: `Acesso bloqueado: exige pivot prévio em ${def.pivotFrom}.` };
+    }
+
+    if (!this.unlockedServers.has(id)) {
+      const cleanPass = norm(password.trim());
+      const passMatch =
+        !!cleanPass &&
+        (def.passwordClues?.some((p) => norm(p) === cleanPass) ?? false);
+      const clueMatch = !!(def.requiredClue && this.discoveredClues.has(def.requiredClue));
+
+      if (!passMatch && !clueMatch) {
+        this.addHeat(Math.ceil(def.heatCost / 2));
+        return { ok: false, message: `Credenciais inválidas para ${id}. Dica: ${def.accessHint}` };
+      }
+      this.unlockedServers.add(id);
+      this.addHeat(def.heatCost + (this.fiberCut && this.pierWifiActive ? 6 : 0));
+      this.gainXp(35);
+      this.machines[id].record(`Sessão remota estabelecida (${this.proxyEnabled ? "via Tormenta" : this.pierWifiActive ? "Wi-Fi Público Cais" : "IP direto"})`);
+      if (id === "srv-jan-stage.sb") this.unlockClue("staging_creds");
+      if (id === "srv-draga-09.sb") this.unlockClue("draga_creds");
+      if (id === "mail.jornaldavolta.sb") this.unlockClue("helena_mail_creds");
+      if (id === "srv-clara-ops.sb") this.unlockClue("clara_ops_access");
+      if (id === "term-mares.sb") this.unlockClue("mares_access");
+      return { ok: true, message: `Conectado com sucesso em ${id} (${def.ip}).` };
+    }
+
+    return { ok: true, message: `Sessão ativa em ${id}.` };
+  }
+
+  readServerFile(host: ServerId, fileName: string): { ok: boolean; file?: ServerFileDef; error?: string } {
+    if (!this.unlockedServers.has(host)) {
+      return { ok: false, error: `Conecte-se primeiro em ${host}.` };
+    }
+    const f = this.machines[host].state.disk.find((x) => fold(x.name) === fold(fileName));
+    if (!f) return { ok: false, error: "Arquivo não encontrado." };
+    if (f.lockedByHash && !this.crackedHashes.has(f.lockedByHash)) {
+      return {
+        ok: false,
+        file: f,
+        error: `Arquivo cifrado! Use a ferramenta Chaveiro no alvo '${f.lockedByHash}' (dica: salt de Lia ou código 2FA).`,
+      };
+    }
+    if (f.clueId) this.unlockClue(f.clueId);
+    this.triggerPassiveChecks(`file:${f.name}`);
+    return { ok: true, file: f };
+  }
+
+  inspectFileExif(host: ServerId, fileName: string): { ok: boolean; exif?: Record<string, string>; message: string } {
+    if (!this.ownedTools.has("exifscope")) {
+      return { ok: false, message: "Compre `ExifScope` na Loja do Cais Escuro para ler metadados ocultos." };
+    }
+    const res = this.readServerFile(host, fileName);
+    if (!res.ok || !res.file) return { ok: false, message: res.error ?? "Arquivo ausente." };
+    if (!res.file.exif) return { ok: false, message: "Nenhum metadado EXIF oculto neste arquivo." };
+    if (fileName === "post-despedida-2347.eml") this.unlockClue("spoofed_suicide");
+    if (fileName === "cftv-cais-04.log") this.unlockClue("cam_reboot");
+    if (fileName === "contrato-mv14.pdf") this.unlockClue("contrato_mv14");
+    this.gainXp(15);
+    return { ok: true, exif: res.file.exif, message: `EXIF extraído de ${fileName}.` };
+  }
+
+  runDiff(host: ServerId, fileName: string): { ok: boolean; diff?: ServerFileDef["diffAgainst"]; message: string } {
+    if (!this.ownedTools.has("comparador")) {
+      return { ok: false, message: "Compre `Comparador` na Loja para fazer diff de versões." };
+    }
+    const res = this.readServerFile(host, fileName);
+    if (!res.ok || !res.file?.diffAgainst) {
+      return { ok: false, message: "Não há versão contrastante registrada para este arquivo." };
+    }
+    this.unlockClue("diff_r4_r5");
+    this.gainXp(20);
+    return { ok: true, diff: res.file.diffAgainst, message: "Diferença cirúrgica isolada!" };
+  }
+
+  crackHash(targetId: string, rawInput: string): { ok: boolean; message: string } {
+    if (!this.ownedTools.has("chaveiro")) {
+      return { ok: false, message: "Compre `Chaveiro` na Loja do Cais Escuro." };
+    }
+    if (this.powerSaverMode) {
+      return {
+        ok: false,
+        message: "MODO ECONOMIA DE BATERIA: Chaveiro bloqueado por falta de energia! Quite o boleto do Dia 5 ou pague religação (R$ 160) em Loja → Boletos.",
+      };
+    }
+    const target = hashTargets.find((h) => h.id === targetId);
+    if (!target) return { ok: false, message: "Alvo de hash inválido." };
+    if (this.crackedHashes.has(targetId)) return { ok: true, message: target.decryptedPreview };
+    const clean = norm(rawInput).replace(/[^a-z0-9_-]/g, "");
+    const hit = target.acceptedKeywords.some((kw) => clean.includes(norm(kw).replace(/[^a-z0-9_-]/g, "")));
+    if (!hit) {
+      if (!this.toolUpgrades.has("chaveiro_v2")) this.addHeat(4);
+      return {
+        ok: false,
+        message: `Lista não quebrou o hash${this.toolUpgrades.has("chaveiro_v2") ? " (Mk.II: 0% Calor)" : ""}. Dica: ${target.hint}`,
+      };
+    }
+    this.crackedHashes.add(targetId);
+    this.unlockClue(target.unlocksClue);
+    if (target.unlocksServer) {
+      this.discoveredServers.add(target.unlocksServer);
+      this.unlockedServers.add(target.unlocksServer);
+    }
+    if (targetId === "hash_clara_ops") {
+      this.unlockClue("tabela_zero_master");
+    }
+    this.gainXp(40);
+    this.pushFlux({
+      kind: "passive",
+      skill: "intrusao",
+      title: `Chaveiro · Hash quebrado`,
+      text: target.decryptedPreview,
+    });
+    return { ok: true, message: target.decryptedPreview };
+  }
+
+  decodeWithEspectro(host: ServerId, fileName: string): { ok: boolean; decoded?: string; message: string } {
+    if (!this.ownedTools.has("espectro")) {
+      return { ok: false, message: "Compre `Espectro` na Loja para decodificar dumps hexadecimais." };
+    }
+    const res = this.readServerFile(host, fileName);
+    if (!res.ok || !res.file?.decodedText) {
+      return { ok: false, message: "Nenhum sinal oculto detectado neste arquivo." };
+    }
+    this.decodedFiles.add(`${host}/${fileName}`);
+    if (fileName === "farol-telemetria.bin") {
+      this.unlockClue("lia_sos_decoded");
+      this.pinCard({
+        id: "card_lia_sos",
+        title: "SOS DECODIFICADO · LIA VIVA!",
+        source: "farol-tx.sb / Espectro",
+        excerpt: res.file.decodedText,
+        category: "log",
+      });
+      this.pushFlux({
+        kind: "shivers",
+        skill: "espirito",
+        title: "LIA ESTÁ VIVA NO FAROL VELHO!",
+        text: "Os oitenta e cinco bytes se alinham na tela como um grito no nevoeiro: NÃO CONFIE NA HELENA. SALT=BAIXADA14. O Canal do Farol acabou de abrir em Mensagens!",
+      });
+    }
+    this.gainXp(45);
+    return { ok: true, decoded: res.file.decodedText, message: res.file.decodedText };
+  }
+
+  correlateServers(a: ServerId, b: ServerId): { ok: boolean; report: string } {
+    if (!this.ownedTools.has("traco")) {
+      return { ok: false, report: "Compre `Traço` na Loja para correlacionar logs entre servidores." };
+    }
+    const pair = [a, b].sort().join("+");
+    if (pair.includes("term-mares.sb")) {
+      this.unlockClue("clock_skew");
+      this.unlockClue("cam_reboot");
+      this.gainXp(25);
+      return {
+        ok: true,
+        report:
+          "CORRELAÇÃO TRAÇO · DESVIO CRÍTICO DETECTADO:\n" +
+          "• Portão B (term-mares.sb): +14 min adiantado vs. Rádio Oficial NTP.\n" +
+          "• Mauro Costa (TC-8841) embarcou na Barca 22h40 às 22h38 reais (NÃO às 22h52).\n" +
+          "• IP 187.44.91.12 (VPN Mauro) renovou o link às 23h14 e derrubou CAM-CAIS-04 às 23h32.",
+      };
+    }
+    if (pair.includes("srv-jan-stage.sb")) {
+      this.unlockClue("scrub_r5_log");
+      this.unlockClue("spoofed_suicide");
+      this.gainXp(25);
+      return {
+        ok: true,
+        report:
+          "CORRELAÇÃO TRAÇO · TRÊS ORIGENS DISTINTAS:\n" +
+          "• 22h48 (Publicação r4): 10.14.2.19 (TERM-04 LAN — Joana na conta Plantão-2)\n" +
+          "• 23h09 (scrub_r5.sh): cviana via srv-clara-ops.sb\n" +
+          "• 23h14 (Renovação r5): 187.44.91.12 (VPN Residencial de Mauro)\n" +
+          "• 23h47 (Post 'suicídio' de Lia): 10.14.8.44 (Anexo do Cais · SIM clonado!)",
+      };
+    }
+    return {
+      ok: true,
+      report: `Logs de ${a} e ${b} alinhados sem anomalias novas. Experimente cruzar \`term-mares.sb\` ou \`srv-jan-stage.sb\`.`,
+    };
+  }
+
+  // --- Tactile Hands-On Forensic Puzzles ---
+
+  tuneEspectroAudio(freqHz: number): { ok: boolean; clarity: number; message: string; decoded?: string } {
+    if (!this.ownedTools.has("espectro")) {
+      return { ok: false, clarity: 0, message: "Compre `Espectro` na Loja para filtrar faixas de áudio." };
+    }
+    const dist = Math.abs(freqHz - 140);
+    const tol = this.toolUpgrades.has("espectro_v2") ? 15 : 5;
+    const clarity = Math.max(0, Math.min(100, Math.round(100 - dist * 1.4)));
+    if (dist <= tol) {
+      const res = this.decodeWithEspectro("estacao-local", "transcricao-audio-lia.txt");
+      this.unlockClue("audio_lia_2122");
+      if (this.toolUpgrades.has("espectro_v2")) this.gainXp(10);
+      return {
+        ok: true,
+        clarity: 100,
+        decoded: res.decoded,
+        message: `Filtro notch travado em ${freqHz}Hz — buzina da barca removida! Sussurro isolado: ${res.decoded}`,
+      };
+    }
+    const dir = freqHz < 140 ? "subir" : "baixar";
+    return {
+      ok: false,
+      clarity,
+      message: `Estática da buzina em ${freqHz}Hz (clareza ${clarity}%). Tente ${dir} a frequência do filtro notch.`,
+    };
+  }
+
+  sliceEspectroHex(offsetHex: number): { ok: boolean; preview: string; decoded?: string; message: string } {
+    if (!this.ownedTools.has("espectro")) {
+      return { ok: false, preview: "", message: "Compre `Espectro` na Loja para fatiar pacotes binários." };
+    }
+    if (!this.unlockedServers.has("farol-tx.sb")) {
+      return { ok: false, preview: "", message: "Conecte-se primeiro em `farol-tx.sb` para carregar `farol-telemetria.bin`." };
+    }
+    if (offsetHex === 0x40) {
+      const res = this.decodeWithEspectro("farol-tx.sb", "farol-telemetria.bin");
+      return {
+        ok: res.ok,
+        preview: res.decoded ?? "",
+        decoded: res.decoded,
+        message: `Offset 0x40 isolado (85 bytes ASCII válidos)! ${res.decoded ?? ""}`,
+      };
+    }
+    if (offsetHex < 0x40) {
+      return {
+        ok: false,
+        preview: `0x${offsetHex.toString(16).padStart(2, "0")}: [CABEÇALHO METEOROLÓGICO BINÁRIO · VENTO 28KT SE · PRESSÃO 1008hPa]`,
+        message: `Offset 0x${offsetHex.toString(16).padStart(2, "0")} ainda está dentro dos 64 bytes do cabeçalho padrão.`,
+      };
+    }
+    return {
+      ok: false,
+      preview: `0x${offsetHex.toString(16).padStart(2, "0")}: ...F4C_56454C484F (quadro ASCII truncado no meio da mensagem)`,
+      message: `Offset 0x${offsetHex.toString(16).padStart(2, "0")} passou do início do payload oculto — recue para o fim exato do cabeçalho de 64 bytes.`,
+    };
+  }
+
+  alignTracoOffset(minutesOffset: number): { ok: boolean; shiftedMauro: string; message: string } {
+    if (!this.ownedTools.has("traco")) {
+      return { ok: false, shiftedMauro: "22:52:09", message: "Compre `Traço` na Loja para calibrar desvios de relógio." };
+    }
+    // Base local Portão B time for Mauro TC-8841 is 22:52:09 (1372 min)
+    const totalMin = 22 * 60 + 52 + minutesOffset;
+    const hh = String(Math.floor(((totalMin % 1440) + 1440) % 1440 / 60)).padStart(2, "0");
+    const mm = String(((totalMin % 60) + 60) % 60).padStart(2, "0");
+    const shiftedMauro = `${hh}:${mm}:09`;
+    if (minutesOffset === -14) {
+      this.unlockClue("clock_skew");
+      this.unlockClue("catraca_mauro");
+      this.gainXp(30);
+      this.pushFlux({
+        kind: "passive",
+        skill: "forense",
+        title: "Traço · Desvio +14 min comprovado!",
+        text: "Com ajuste de -14 min, toda a fila do Portão B alinha no segundo exato com o rádio da Capitania: Mauro (TC-8841) embarcou às 22:38:09 — dez minutos antes do vazamento!",
+      });
+      return {
+        ok: true,
+        shiftedMauro,
+        message: `SINCRO PERFEITA (${minutesOffset} min)! Portão B 22:52:09 → ${shiftedMauro} UTC-3, batendo exatamente com a prancha da Barca 22h40!`,
+      };
+    }
+    return {
+      ok: false,
+      shiftedMauro,
+      message: `Ajuste ${minutesOffset >= 0 ? "+" : ""}${minutesOffset} min → TC-8841 fica em ${shiftedMauro} (ainda fora da janela oficial 22:38:09 do rádio do porto).`,
+    };
+  }
+
+  flagComparadorLine(targetId: "porto_07" | "saude_2021", lineIdx: number): { ok: boolean; message: string } {
+    if (!this.ownedTools.has("comparador")) {
+      return { ok: false, message: "Compre `Comparador` na Loja para auditar diferenças linha a linha." };
+    }
+    if (targetId === "porto_07") {
+      if (lineIdx === 2 || lineIdx === 3) {
+        this.comparadorSolved.add("porto_07");
+        this.unlockClue("diff_r4_r5");
+        this.unlockClue("copia_ch07");
+        this.gainXp(25);
+        return {
+          ok: true,
+          message: "ADULTERAÇÃO CONFIRMADA: Linha 14 (R$ 4,2M → Maré Viva / Lote 14-B) e o comentário sobre `tabela_zero` foram removidos em `scrub_r5` às 23h09!",
+        };
+      }
+      return { ok: false, message: "Esta linha permaneceu idêntica entre r4 e r5 — procure a linha removida ou sobrescrita." };
+    }
+    // saude_2021
+    if (lineIdx === 1 || lineIdx === 2) {
+      this.comparadorSolved.add("saude_2021");
+      this.unlockClue("otavio_diff_2021");
+      this.gainXp(25);
+      return {
+        ok: true,
+        message: "FALSIFICAÇÃO CONFIRMADA: os 14 óbitos oficiais de 2021 foram reescritos para '0 óbitos · 14 famílias deslocadas (ENDEREÇO INVÁLIDO)'!",
+      };
+    }
+    return { ok: false, message: "Esta linha do cabeçalho não foi adulterada — clique na linha onde os números de 2021 sumiram." };
+  }
+
+  cloneDevice(target: "mauro_session" | "corvo_burner"): { ok: boolean; message: string } {
+    if (!this.ownedTools.has("clonador")) {
+      return { ok: false, message: "Compre `Clonador` na Loja do Cais Escuro." };
+    }
+    if (target === "mauro_session") {
+      if (!this.unlockedServers.has("srv-jan-stage.sb")) {
+        return { ok: false, message: "Invada `srv-jan-stage.sb` primeiro para capturar `sessao-plantao2.tok`." };
+      }
+      this.unlockedDevices.add("mauro_session");
+      this.activeDevice = "mauro_session";
+      this.unlockClue("mauro_session_cloned");
+      this.gainXp(35);
+      return { ok: true, message: "Sessão Plantão-2 de Mauro clonada! Seletor de dispositivos atualizado." };
+    }
+    if (!this.unlockedServers.has("srv-draga-09.sb")) {
+      return { ok: false, message: "Invada `srv-draga-09.sb` primeiro para capturar `burner-corvo.key`." };
+    }
+    this.unlockedDevices.add("corvo_burner");
+    this.activeDevice = "corvo_burner";
+    this.unlockClue("corvo_burner_cloned");
+    this.gainXp(45);
+    return { ok: true, message: "Burner @corvo_mar de Dário Braga clonado! Agora você pode desviá-lo da rota do Farol." };
+  }
+
+  runGhostTrace(host?: ServerId): { ok: boolean; message: string } {
+    if (!this.ownedTools.has("ghosttrace")) {
+      return { ok: false, message: "Compre `GhostTrace` na Loja do Cais Escuro." };
+    }
+    const drop = this.toolUpgrades.has("ghosttrace_v2") ? 55 : 35;
+    this.heat = Math.max(0, this.heat - drop);
+    if (this.expurgoActive) {
+      this.expurgoActive = false;
+      this.flags.add("expurgo_neutralized");
+      this.gainXp(30);
+      return { ok: true, message: `Rastros limpos${host ? ` em ${host}` : ""} (-${drop}% Calor) e bloqueio EXPURGO neutralizado! Calor: ${this.heat}%.` };
+    }
+    return { ok: true, message: `Logs de invasão limpos${host ? ` em ${host}` : ""} (-${drop}% Calor). Calor caiu para ${this.heat}%.` };
+  }
+
+  spoofAisDivert(): { ok: boolean; message: string } {
+    if (!this.unlockedServers.has("srv-draga-09.sb")) {
+      return { ok: false, message: "Conecte-se em `srv-draga-09.sb` primeiro." };
+    }
+    this.flags.add("lia_saved");
+    this.unlockClue("lia_rescued");
+    this.gainXp(75);
+    this.pushFlux({
+      kind: "shivers",
+      skill: "espirito",
+      title: "DRAGA MARÉ-IX DESVIADA VIA AIS!",
+      text: "Você injetou um falso alerta da Capitania no console da draga. A Maré-IX desligou a varredura do Farol Velho e rumou para a Doca Norte. Lia está fora de perigo!",
+    });
+    return { ok: true, message: "Sinal AIS injetado! Draga Maré-IX desviada para a Doca Norte — Lia está a salvo." };
+  }
+
+  // --- Websites ---
+
+  visitWebsite(domain: string) {
+    const site = websiteMap[domain];
+    if (!site) return null;
+    this.discoveredWebsites.add(domain);
+    this.visitedWebsites.add(domain);
+    if (site.clueOnVisit) this.unlockClue(site.clueOnVisit);
+    this.triggerPassiveChecks(`site:${domain}`);
+    return site;
+  }
+
+  inspectWebsite(domain: string): { ok: boolean; comment?: string; exif?: Record<string, string>; message: string } {
+    if (!this.ownedTools.has("exifscope")) {
+      return { ok: false, message: "Compre `ExifScope` na Loja para inspecionar HTML oculto e EXIF de sites." };
+    }
+    const site = websiteMap[domain];
+    if (!site) return { ok: false, message: "Site não encontrado." };
+    if (site.clueOnInspect) this.unlockClue(site.clueOnInspect);
+    this.gainXp(15);
+    return {
+      ok: true,
+      comment: site.htmlComment,
+      exif: site.exif,
+      message: site.htmlComment || site.exif ? "Metadados e comentários extraídos!" : "Nenhum comentário oculto neste site.",
+    };
+  }
+
+  diffWebsite(domain: string): { ok: boolean; message: string } {
+    if (!this.ownedTools.has("comparador")) {
+      return { ok: false, message: "Compre `Comparador` na Loja para comparar páginas com o Arquivo da Chuva." };
+    }
+    const site = websiteMap[domain];
+    if (!site?.archivedSnapshot) return { ok: false, message: "Sem snapshot arquivado para este domínio." };
+    if (site.clueOnDiff) this.unlockClue(site.clueOnDiff);
+    this.gainXp(20);
+    return { ok: true, message: site.archivedSnapshot.diffHighlight ?? "Diferenças destacadas." };
+  }
+
+  // --- Terminal Command Interpreter ---
+
+  execute(host: ServerId, rawInput: string): string {
+    const input = rawInput.trim();
+    if (!input) return "";
+    const [cmdRaw, arg = "", ...rest] = input.split(/\s+/);
+    const cmd = fold(cmdRaw);
+    const m = this.machines[host];
+
+    if (cmd === "ajuda" || cmd === "help") {
+      return terminalCommands.map(([c, h]) => `${c.padEnd(14)}${h}`).join("\n");
+    }
+    if (cmd === "status") {
+      return [
+        `Dia ${this.day} · ${this.phase} · Saldo: R$ ${this.cash} · Calor: ${this.heat}%`,
+        `Fôlego: ${this.health}/${this.maxHealth} · Moral: ${this.morale}/${this.maxMorale}`,
+        `Host: ${host} (${serverMap[host].ip}) · ProxyChain: ${this.proxyEnabled ? `ATIVO (${this.proxyCharges} cargas)` : "DESLIGADO"}`,
+        this.expurgoActive ? "ALERTA: EXPURGO ATIVO!" : "Cadastro civil: normal",
+      ].join("\n");
+    }
+    if (cmd === "scan") {
+      const found = this.scanNetwork(host);
+      return found.length
+        ? `NetMap encontrou:\n${found.join("\n")}`
+        : `Nenhum novo nó alcançável diretamente de ${host}. Portas locais: ${serverMap[host].ports.join(", ")}.`;
+    }
+    if (cmd === "proxy") {
+      if (!this.ownedTools.has("proxychain")) return "Compre Tormenta ProxyChain na Loja primeiro.";
+      if (this.proxyCharges <= 0) return "Sem cargas de proxy. Recarregue na Loja (R$ 100).";
+      this.proxyEnabled = !this.proxyEnabled;
+      return `Tormenta ProxyChain ${this.proxyEnabled ? "ATIVADO" : "DESLIGADO"} (${this.proxyCharges} cargas).`;
+    }
+    if (cmd === "connect" || cmd === "ssh") {
+      const target = serversCatalog.find((s) => fold(s.id) === fold(arg) || s.ip === arg);
+      if (!target) return `Host '${arg}' não encontrado. Hosts conhecidos: ${[...this.discoveredServers].join(", ")}`;
+      const res = this.connectServer(target.id, rest.join(" "));
+      return res.message;
+    }
+    if (!this.unlockedServers.has(host)) {
+      return `Sem acesso autenticado em ${host}. Use: connect ${host} SENHA`;
+    }
+    if (cmd === "pasta") {
+      if (!arg) return m.state.folder;
+      const dest = folderByName(arg);
+      if (!dest) return "Pastas: " + folders.join(", ");
+      m.navigate(dest);
+      return m.state.folder;
+    }
+    if (cmd === "voltar") {
+      m.history(false);
+      return m.state.folder;
+    }
+    if (cmd === "listar" || cmd === "ls") {
+      if (m.state.folder === "Fontes") {
+        return m.state.disk
+          .map((f) => `${f.name}${f.lockedByHash && !this.crackedHashes.has(f.lockedByHash) ? " [CIFRADO]" : ""}`)
+          .join("\n");
+      }
+      return m.working.map((f) => f.name).join("\n") || "Pasta vazia";
+    }
+    if (cmd === "ler" || cmd === "cat") {
+      if (m.state.folder !== "Fontes") {
+        return m.working.find((f) => fold(f.name) === fold(arg))?.body ?? "Arquivo ausente";
+      }
+      const res = this.readServerFile(host, arg);
+      return res.ok ? res.file!.body : res.error!;
+    }
+    if (cmd === "buscar" || cmd === "grep") {
+      const q = norm([arg, ...rest].join(" ").trim());
+      if (!q) return "Informe um termo de busca.";
+      const hits = [
+        ...m.state.disk.filter((f) => norm(f.name + " " + f.body).includes(q)).map((f) => `Fontes/${f.name}`),
+        ...m.state.work.filter((f) => norm(f.name + " " + f.body).includes(q)).map((f) => `${f.folder}/${f.name}`),
+      ];
+      return hits.length ? hits.join("\n") : "Nenhum resultado.";
+    }
+    if (cmd === "exif") {
+      const res = this.inspectFileExif(host, arg);
+      if (!res.ok) return res.message;
+      return Object.entries(res.exif!).map(([k, v]) => `${k}: ${v}`).join("\n");
+    }
+    if (cmd === "diff") {
+      const res = this.runDiff(host, arg);
+      if (!res.ok) return res.message;
+      return `${res.diff!.label}\n--- ARQUIVADO ---\n${res.diff!.original}\n--- AO VIVO ---\n${res.diff!.altered}`;
+    }
+    if (cmd === "hexdump") {
+      const res = this.decodeWithEspectro(host, arg);
+      return res.ok ? `SINAL DECODIFICADO:\n${res.decoded}` : res.message;
+    }
+    if (cmd === "crack") {
+      const res = this.crackHash(arg, rest.join(" "));
+      return res.message;
+    }
+    if (cmd === "correlate") {
+      const targetA = serversCatalog.find((s) => fold(s.id) === fold(arg))?.id ?? host;
+      const targetB = serversCatalog.find((s) => fold(s.id) === fold(rest[0] ?? ""))?.id ?? "estacao-local";
+      return this.correlateServers(targetA, targetB).report;
+    }
+    if (cmd === "clone") {
+      if (fold(arg).includes("mauro")) return this.cloneDevice("mauro_session").message;
+      if (fold(arg).includes("corvo") || fold(arg).includes("dario")) return this.cloneDevice("corvo_burner").message;
+      return "Use: clone mauro  ou  clone corvo";
+    }
+    if (cmd === "wipe-log") {
+      return this.runGhostTrace(host).message;
+    }
+    if (cmd === "spoof-ais") {
+      if (host !== "srv-draga-09.sb") return "Este comando só funciona conectado em `srv-draga-09.sb`.";
+      return this.spoofAisDivert().message;
+    }
+    if (cmd === "expurgo-kill") {
+      if (host !== "srv-clara-ops.sb") return "Conecte-se em `srv-clara-ops.sb` para executar `expurgo-kill`.";
+      this.expurgoActive = false;
+      this.heat = Math.max(0, this.heat - 40);
+      this.flags.add("expurgo_neutralized");
+      return "EXPURGO DESARMADO DIRETAMENTE NO COFRE OPS! Seu cadastro civil está salvo.";
+    }
+    if (cmd === "logs") {
+      return m.state.log.map((l) => `${l.time}  #${l.pid}  ${l.text}`).reverse().join("\n");
+    }
+    if (["criar", "editar", "copiar", "mover", "renomear"].includes(cmd)) {
+      if (!arg) return "Informe o nome do arquivo.";
+      const res = m.change({
+        op: cmd as "criar" | "editar" | "copiar" | "mover" | "renomear",
+        name: arg,
+        target: rest.join(" "),
+        body: rest.join(" "),
+      });
+      return res.error || `Salvo: ${res.file!.folder}/${res.file!.name}`;
+    }
+    return "Comando desconhecido · digite ajuda";
+  }
+
+  // --- Characters, Borrowed Devices & 2d6 Checks ---
+
+  getCheckModifiers(checkId: string, spoofActive = false): { modifiers: CheckModifier[]; totalBonus: number; chance: number; locked: boolean; completed: boolean } {
+    const chk = checkMap[checkId];
+    const skillVal = this.getSkill(chk.skill);
+    const mods: CheckModifier[] = [];
+    for (const rule of chk.modifiers) {
+      let ok = true;
+      if (rule.clue && !this.discoveredClues.has(rule.clue)) ok = false;
+      if (rule.tool && !this.ownedTools.has(rule.tool)) ok = false;
+      if (rule.thought && this.thoughts[rule.thought].status !== "completed") ok = false;
+      if (rule.device && this.activeDevice !== rule.device) ok = false;
+      if (rule.spoof && !spoofActive) ok = false;
+      if (rule.phase && this.phase !== rule.phase) ok = false;
+      if (ok) mods.push({ label: rule.label, value: rule.value });
+    }
+    const modSum = mods.reduce((s, m) => s + m.value, 0);
+    const totalBonus = skillVal + modSum;
+    const locked =
+      (chk.kind === "red" && this.failedRedChecks.has(checkId)) ||
+      (chk.kind === "white" && !!this.whiteCheckLocks[checkId]?.locked);
+    return {
+      modifiers: mods,
+      totalBonus,
+      chance: rollChance(chk.target, totalBonus),
+      locked,
+      completed: this.completedChecks.has(checkId),
+    };
+  }
+
+  attemptDialogueCheck(
+    checkId: string,
+    spoofActive = false,
+    rng: () => number = Math.random,
+  ): { ok: boolean; roll?: RollResult; message: string } {
+    const chk = checkMap[checkId];
+    if (!chk) return { ok: false, message: "Teste inválido." };
+    const npcState = this.npcs[chk.character];
+    if (npcState.blocked) return { ok: false, message: "Este contato encerrou a conversa." };
+    const info = this.getCheckModifiers(checkId, spoofActive);
+    if (info.completed) return { ok: false, message: "Teste já vencido." };
+    if (info.locked) {
+      return {
+        ok: false,
+        message:
+          chk.kind === "red"
+            ? "Teste Vermelho irreversível — tente outra rota forense."
+            : "Teste Branco travado — suba esta habilidade ou descubra uma nova pista para tentar novamente.",
+      };
+    }
+
+    const roll = roll2d6(
+      chk.skill,
+      this.getSkill(chk.skill),
+      chk.target,
+      info.modifiers,
+      rng,
+    );
+
+    const stamp = `Dia ${this.day} · ${this.phase}`;
+    npcState.messages.push({
+      id: `chk-ask-${Date.now()}-${Math.random()}`,
+      from: "player",
+      device: this.activeDevice,
+      spoofedSender: spoofActive ? "compliance@linhaclara.sb" : undefined,
+      time: stamp,
+      text: chk.prompt,
+      roll,
+    });
+
+    if (roll.success) {
+      this.completedChecks.add(checkId);
+      const s = chk.onSuccess;
+      npcState.messages.push({
+        id: `chk-ans-${Date.now()}-${Math.random()}`,
+        from: "npc",
+        device: this.activeDevice,
+        time: stamp,
+        text: s.reply,
+        moodCue: s.moodCue,
+      });
+      if (s.trustDelta) npcState.trust = Math.max(0, Math.min(100, npcState.trust + s.trustDelta));
+      if (s.suspicionDelta) npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + s.suspicionDelta));
+      if (s.fearDelta) npcState.fear = Math.max(0, Math.min(100, npcState.fear + s.fearDelta));
+      if (s.moraleDelta) this.adjustVitals(0, s.moraleDelta);
+      if (s.unlocksClue) this.unlockClue(s.unlocksClue);
+      if (s.unlocksServer) {
+        this.discoveredServers.add(s.unlocksServer);
+        this.unlockedServers.add(s.unlocksServer);
+      }
+      if (s.unlocksDevice) this.unlockedDevices.add(s.unlocksDevice);
+      if (s.unlocksThought) this.unlockThought(s.unlocksThought);
+      if (s.flag) this.flags.add(s.flag);
+      if (s.xp) this.gainXp(s.xp);
+      this.pushFlux({
+        kind: "roll",
+        skill: s.innerVoice.skill,
+        title: `${skillMap[chk.skill].name} · ${roll.outcome.toUpperCase()} (${roll.d1}+${roll.d2} → ${roll.total}/${roll.target})`,
+        text: s.innerVoice.text,
+        roll,
+      });
+      return { ok: true, roll, message: s.reply };
+    }
+
+    // Failure branch (fail-forward!)
+    const f = chk.onFailure;
+    if (chk.kind === "red") {
+      this.failedRedChecks.add(checkId);
+    } else {
+      this.whiteCheckLocks[checkId] = {
+        locked: true,
+        skillLevelAtFail: this.baseSkills[chk.skill],
+        clueCountAtFail: this.discoveredClues.size,
+      };
+    }
+    npcState.messages.push({
+      id: `chk-fail-${Date.now()}-${Math.random()}`,
+      from: "npc",
+      device: this.activeDevice,
+      time: stamp,
+      text: f.reply,
+      moodCue: f.moodCue,
+    });
+    if (f.trustDelta) npcState.trust = Math.max(0, Math.min(100, npcState.trust + f.trustDelta));
+    if (f.suspicionDelta) npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + f.suspicionDelta));
+    if (f.fearDelta) npcState.fear = Math.max(0, Math.min(100, npcState.fear + f.fearDelta));
+    if (f.heatDelta) this.addHeat(f.heatDelta);
+    if (f.moraleDelta) this.adjustVitals(0, f.moraleDelta);
+    if (f.blocksOnRedFail) npcState.blocked = true;
+    this.pushFlux({
+      kind: "roll",
+      skill: f.innerVoice.skill,
+      title: `${skillMap[chk.skill].name} · ${roll.outcome.toUpperCase()} (${roll.d1}+${roll.d2} → ${roll.total}/${roll.target})`,
+      text: f.innerVoice.text,
+      roll,
+    });
+    return { ok: false, roll, message: f.reply };
+  }
+
+  async sendFreeMessage(
+    characterId: CharacterId,
+    text: string,
+    opts?: {
+      attachedClues?: readonly string[];
+      spoofedSender?: string;
+      engine?: NpcEngine;
+    },
+  ): Promise<NpcTurnResponse | null> {
+    const clean = text.trim();
+    if (!clean) return null;
+    const npcState = this.npcs[characterId];
+    if (npcState.blocked) return null;
+
+    const stamp = `Dia ${this.day} · ${this.phase}`;
+    npcState.unread = false;
+    npcState.messages.push({
+      id: `usr-${Date.now()}-${Math.random()}`,
+      from: "player",
+      device: this.activeDevice,
+      spoofedSender: opts?.spoofedSender,
+      time: stamp,
+      text: clean,
+    });
+
+    const req = {
+      characterId,
+      deviceId: this.activeDevice,
+      spoofedSender: opts?.spoofedSender,
+      playerMessage: clean,
+      attachedClues: opts?.attachedClues ?? [...this.discoveredClues],
+      day: this.day,
+      phase: this.phase,
+      trust: npcState.trust,
+      suspicion: npcState.suspicion,
+      fear: npcState.fear,
+      history: npcState.messages.map((m) => ({ from: m.from, text: m.text })),
+    };
+
+    const res = opts?.engine ? await opts.engine.respond(req) : respondOffline(req);
+    npcState.trust = Math.max(0, Math.min(100, npcState.trust + res.trustDelta));
+    npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + res.suspicionDelta));
+    npcState.fear = Math.max(0, Math.min(100, npcState.fear + res.fearDelta));
+
+    npcState.messages.push({
+      id: `npc-${Date.now()}-${Math.random()}`,
+      from: "npc",
+      device: this.activeDevice,
+      time: stamp,
+      text: res.reply,
+      moodCue: res.moodCue,
+    });
+
+    if (res.innerVoice) {
+      this.pushFlux({
+        kind: "passive",
+        skill: res.innerVoice.skill,
+        title: `[${skillMap[res.innerVoice.skill].name} · Conversa com ${characterMap[characterId].name.split(" ")[0]}]`,
+        text: res.innerVoice.text,
+      });
+    }
+
+    // Engine-validated action execution
+    if (res.proposedAction && characterMap[characterId].allowedActions.includes(res.proposedAction)) {
+      this.applyValidatedNpcAction(res.proposedAction);
+    }
+    return res;
+  }
+
+  private applyValidatedNpcAction(action: string) {
+    switch (action) {
+      case "pay_advance":
+        if (!this.flags.has("helena_bonus_paid") && this.discoveredClues.has("copia_ch07")) {
+          this.flags.add("helena_bonus_paid");
+          this.recordCash(400, "Bônus Parcial · Jornal da Volta (Helena)");
+          this.addHeat(6); // Reporting to Helena subtly tips off Viana!
+          this.pushFlux({
+            kind: "passive",
+            skill: "paranoia",
+            title: "Bônus de Helena recebido (+R$ 400)",
+            text: "O dinheiro caiu rápido demais. E estranhamente o seu Calor subiu logo depois de atualizar a editora...",
+          });
+        }
+        break;
+      case "reveal_ferry_card":
+        this.unlockClue("catraca_mauro");
+        this.discoveredServers.add("term-mares.sb");
+        break;
+      case "reveal_staging_hint":
+        this.unlockClue("staging_hint");
+        this.unlockClue("censo_2021");
+        break;
+      case "send_mateus_receipt":
+        this.unlockClue("mateus_receipt");
+        break;
+      case "slip_viana_ownership":
+        this.unlockClue("viana_dantas_kinship");
+        break;
+      case "confirm_salt":
+        this.unlockClue("clara_ops_access");
+        break;
+      case "offer_bribe":
+        this.flags.add("viana_bribe_available");
+        this.triggerPassiveChecks("event:viana_bribe");
+        break;
+      case "warn_viana":
+      case "increase_heat":
+        this.addHeat(12);
+        break;
+      case "tip_night_window":
+        this.unlockThought("vigilia_salobra");
+        break;
+    }
+  }
+
+  // --- Side-Gigs ---
+
+  submitSideGig(
+    gigId: string,
+    optionId: string,
+    resolutionId?: string,
+  ): { ok: boolean; feedback: string } {
+    const gig = sideGigsCatalog.find((g) => g.id === gigId);
+    if (!gig) return { ok: false, feedback: "Bico inválido." };
+    if (this.completedGigs.has(gigId)) return { ok: false, feedback: "Bico já concluído." };
+    if (this.day < gig.dayAvailable) {
+      return { ok: false, feedback: `Disponível a partir do Dia ${gig.dayAvailable}.` };
+    }
+    const opt = gig.options.find((o) => o.id === optionId);
+    if (!opt) return { ok: false, feedback: "Escolha uma conclusão." };
+    if (!opt.correct) {
+      this.adjustVitals(0, -1);
+      return { ok: false, feedback: `${opt.feedback} (-1 Moral)` };
+    }
+
+    const res =
+      gig.resolutions?.find((r) => r.id === resolutionId) ?? gig.resolutions?.[0];
+
+    this.completedGigs.add(gigId);
+    const thoughtBonus = this.thoughts.preco_silencio.status === "completed" ? 100 : 0;
+    const totalPay = Math.max(0, gig.payout + thoughtBonus + (res?.cashDelta ?? 0));
+    const totalXp = gig.xp + (res?.xpBonus ?? 0);
+    this.recordCash(totalPay, `Bico · ${gig.title}${res ? ` (${res.tone})` : ""}`);
+    this.gainXp(totalXp);
+    if (res?.heatDelta) {
+      if (res.heatDelta > 0) this.addHeat(res.heatDelta);
+      else this.heat = Math.max(0, this.heat + res.heatDelta);
+    }
+    if (res?.moraleDelta) this.adjustVitals(0, res.moraleDelta);
+
+    for (const c of gig.rewards.unlocksClues) this.unlockClue(c, false);
+    for (const s of gig.rewards.unlocksServers ?? []) {
+      this.discoveredServers.add(s);
+      if (s === "term-mares.sb" || s === "farol-tx.sb") this.unlockedServers.add(s);
+    }
+    for (const w of gig.rewards.unlocksWebsites ?? []) this.discoveredWebsites.add(w);
+    if (gig.rewards.unlocksThought) this.unlockThought(gig.rewards.unlocksThought);
+
+    this.pinCard({
+      id: `card_${gig.id}`,
+      title: `Bico: ${gig.title}`,
+      source: gig.client,
+      excerpt: gig.rewards.debriefNote,
+      category: "prova",
+    });
+
+    if (res) {
+      this.pushFlux({
+        kind: "passive",
+        skill: res.tone === "submundo" ? "submundo" : res.tone === "comunidade" ? "empatia" : "logica",
+        title: `Desfecho · ${gig.title}`,
+        text: res.feedback,
+      });
+    }
+
+    this.advancePhase(`Bico concluído: ${gig.title} (+R$ ${totalPay})`);
+    const resLine = res ? ` ${res.feedback}` : "";
+    return {
+      ok: true,
+      feedback: `${opt.feedback}${resLine} (+R$ ${totalPay}, +${totalXp} XP)`,
+    };
+  }
+
+  // --- Hybrid Deduction Board ---
+
+  isChapterUnlocked(chapterId: string): boolean {
+    const ch = deductionChaptersCatalog.find((c) => c.id === chapterId);
+    if (!ch) return false;
+    if (!ch.unlockAnyClues || ch.unlockAnyClues.length === 0) return true;
+    if (this.solvedChapters.has(chapterId)) return true;
+    return ch.unlockAnyClues.some((c) => this.discoveredClues.has(c));
+  }
+
+  getAvailableTokens(
+    category: "pessoa" | "hora" | "local" | "prova" | "motivo",
+  ): string[] {
+    const all = deductionTokenBank[category] ?? [];
+    const selectedValues = new Set(Object.values(this.deductionAnswers));
+    return all.filter((token) => {
+      if (selectedValues.has(token)) return true;
+      const req = deductionTokenRequirements[token];
+      if (!req || req.length === 0) return true;
+      return req.some((clue) => this.discoveredClues.has(clue));
+    });
+  }
+
+  pinCard(card: Omit<PinCard, "x" | "y"> & { x?: number; y?: number }) {
+    if (this.pinCards.some((c) => c.id === card.id)) return;
+    const idx = this.pinCards.length;
+    this.pinCards.push({
+      ...card,
+      x: card.x ?? 24 + (idx % 3) * 235,
+      y: card.y ?? 24 + Math.floor(idx / 3) * 140,
+    });
+  }
+
+  moveCard(id: string, x: number, y: number) {
+    const c = this.pinCards.find((p) => p.id === id);
+    if (c) {
+      c.x = Math.max(8, Math.min(720, Math.round(x)));
+      c.y = Math.max(8, Math.min(540, Math.round(y)));
+    }
+  }
+
+  addPinLink(from: string, to: string, relation: PinRelation) {
+    if (from === to) return;
+    if (this.pinLinks.some((l) => l.from === from && l.to === to && l.relation === relation)) return;
+    this.pinLinks.push({ id: `lnk-${Date.now()}-${Math.random()}`, from, to, relation });
+  }
+
+  removePinLink(id: string) {
+    this.pinLinks = this.pinLinks.filter((l) => l.id !== id);
+  }
+
+  setDeductionSlot(slotId: string, value: string) {
+    this.deductionAnswers[slotId] = value;
+  }
+
+  verifyChapter(chapterId: string): { status: "solved" | "close" | "far"; message: string } {
+    const ch = deductionChaptersCatalog.find((c) => c.id === chapterId);
+    if (!ch) return { status: "far", message: "Capítulo inválido." };
+    if (this.solvedChapters.has(chapterId)) {
+      return { status: "solved", message: "Capítulo já confirmado e travado." };
+    }
+    let wrong = 0;
+    for (const slot of ch.slots) {
+      if (this.deductionAnswers[slot.id] !== slot.answer) wrong += 1;
+    }
+    if (wrong === 0) {
+      this.solvedChapters.add(chapterId);
+      this.gainXp(ch.xpReward);
+      const msg = `Capítulo ${ch.number} CONFIRMADO! (+${ch.xpReward} XP)`;
+      this.chapterFeedback[chapterId] = msg;
+      this.pushFlux({
+        kind: "system",
+        skill: "logica",
+        title: `Dedução Confirmada · Cap. ${ch.number}`,
+        text: `${ch.title} fechado sem contradições.`,
+      });
+      return { status: "solved", message: msg };
+    }
+    if (wrong <= 2) {
+      const msg = "Quase lá — há 1 ou 2 lacunas incorretas neste capítulo.";
+      this.chapterFeedback[chapterId] = msg;
+      return { status: "close", message: msg };
+    }
+    const msg = "Várias lacunas ainda não batem com as provas.";
+    this.chapterFeedback[chapterId] = msg;
+    return { status: "far", message: msg };
+  }
+
+  deliverFinalDossier(opts: {
+    recipient: DossierRecipient;
+    protectJoana: boolean;
+    protectMauro: boolean;
+  }): EndingId {
+    const { recipient, protectJoana, protectMauro } = opts;
+    let ending: EndingId;
+    const solvedCount = this.solvedChapters.size;
+    const liaSaved = this.flags.has("lia_saved") || this.discoveredClues.has("lia_rescued");
+
+    if (recipient === "viana_bribe") {
+      this.recordCash(4000, "Acordo de Silêncio · Carlos Viana");
+      ending = "acordo_mare";
+    } else if (this.expurgoActive && solvedCount < 4) {
+      ending = "desvinculado";
+    } else if (recipient === "helena" && !this.solvedChapters.has("cap_5")) {
+      ending = "edicao_controlada";
+    } else if (solvedCount >= 4) {
+      if (!liaSaved) {
+        ending = "verdade_cinzas";
+      } else if (!protectJoana || !protectMauro) {
+        ending = "sem_protecao";
+      } else {
+        ending = "luz_no_cais";
+      }
+    } else {
+      ending = recipient === "helena" ? "edicao_controlada" : "desvinculado";
+    }
+
+    this.finalDelivery = { recipient, protectJoana, protectMauro, ending };
+    this.ending = ending;
+    return ending;
+  }
+
+  // --- Save / Resume ---
+
+  checkpoint(): string {
+    return JSON.stringify({
+      version: 1,
+      started: this.started,
+      archetype: this.archetype,
+      day: this.day,
+      phaseIndex: this.phaseIndex,
+      ending: this.ending,
+      baseSkills: this.baseSkills,
+      xp: this.xp,
+      level: this.level,
+      skillPoints: this.skillPoints,
+      health: this.health,
+      maxHealth: this.maxHealth,
+      morale: this.morale,
+      maxMorale: this.maxMorale,
+      ownedGear: this.ownedGear,
+      equippedGear: this.equippedGear,
+      consumables: this.consumables,
+      thoughts: this.thoughts,
+      flux: this.flux.slice(0, 40),
+      triggeredPassives: [...this.triggeredPassives],
+      seenEvents: [...this.seenEvents],
+      comparadorSolved: [...this.comparadorSolved],
+      settings: this.settings,
+      ledger: this.ledger.slice(0, 40),
+      officeUpgrades: [...this.officeUpgrades],
+      toolUpgrades: [...this.toolUpgrades],
+      activeRetainers: [...this.activeRetainers],
+      brokeredIntel: [...this.brokeredIntel],
+      fiberCut: this.fiberCut,
+      pierWifiActive: this.pierWifiActive,
+      powerSaverMode: this.powerSaverMode,
+      loanPrincipal: this.loanPrincipal,
+      loanDue: this.loanDue,
+      loanDefaulted: this.loanDefaulted,
+      viceUses: this.viceUses,
+      cash: this.cash,
+      heat: this.heat,
+      expurgoActive: this.expurgoActive,
+      proxyEnabled: this.proxyEnabled,
+      proxyCharges: this.proxyCharges,
+      billsPaid: this.billsPaid,
+      unpaidBillCount: this.unpaidBillCount,
+      ownedTools: [...this.ownedTools],
+      crackedHashes: [...this.crackedHashes],
+      decodedFiles: [...this.decodedFiles],
+      completedGigs: [...this.completedGigs],
+      flags: [...this.flags],
+      discoveredServers: [...this.discoveredServers],
+      unlockedServers: [...this.unlockedServers],
+      discoveredWebsites: [...this.discoveredWebsites],
+      visitedWebsites: [...this.visitedWebsites],
+      discoveredClues: [...this.discoveredClues],
+      unlockedDevices: [...this.unlockedDevices],
+      activeDevice: this.activeDevice,
+      npcs: this.npcs,
+      unlockedNpcs: [...this.unlockedNpcs],
+      completedChecks: [...this.completedChecks],
+      failedRedChecks: [...this.failedRedChecks],
+      whiteCheckLocks: this.whiteCheckLocks,
+      pinCards: this.pinCards,
+      pinLinks: this.pinLinks,
+      deductionAnswers: this.deductionAnswers,
+      solvedChapters: [...this.solvedChapters],
+      finalDelivery: this.finalDelivery,
+      workFiles: Object.fromEntries(
+        serversCatalog.map((s) => [s.id, this.machines[s.id].state.work]),
+      ),
+    });
+  }
+
+  static resume(raw: string): Game | null {
     try {
       const data = JSON.parse(raw);
-      if (
-        ![1, 2].includes(data.version) ||
-        data.accepted !== true ||
-        typeof data.read.Lia !== "boolean" ||
-        typeof data.read.Nina !== "boolean" ||
-        !Array.isArray(data.findings) ||
-        (data.read.Mauro !== undefined && typeof data.read.Mauro !== "boolean") ||
-        data.findings.length > Object.keys(newsroom).length ||
-        !data.findings.every(isFinding) ||
-        !["", "fraca", "parcial", "solida"].includes(data.decision)
-      )
-        return null;
-      const game = new Case();
-      game.accepted = true;
-      game.read = { Lia: data.read.Lia, Nina: data.read.Nina, Mauro: data.read.Mauro ?? false };
-      game.findings = Array.from(new Set<Finding>(data.findings));
-      if (data.proof) {
-        const { pid, time } = data.proof;
-        const s = game.machines.Chuva.state;
-        if (
-          !Number.isSafeInteger(pid) ||
-          pid < 3 ||
-          !Number.isSafeInteger(time) ||
-          time < s.time + 2
-        )
-          return null;
-        // The board holds an independent historical copy, as after snapshot restore.
-        const source = s.disk.find((f) => f.name === "lote.sb")!;
-        game.board.push({
-          pid,
-          time,
-          text: "Extração CH-07",
-          file: {
-            name: "copia.txt",
-            access: "contrato",
-            proof: "CH-07",
-            body: source.body,
-          },
-        });
-      }
-      // Restore only bounded enums/IDs and recompute the editorial outcome.
-      if (data.interviews !== undefined) {
-        if (!Array.isArray(data.interviews) ||
-          data.interviews.length > Object.keys(interviews).length ||
-          new Set(data.interviews).size !== data.interviews.length ||
-          !data.interviews.every(isInterview) ||
-          (data.interviews.includes("mauroChallenge") && !game.board.length)) return null;
-        // A recorded interview survives unpinning a reference later.
-        game.interviews = data.interviews;
-      }
-      if (data.report !== undefined) {
-        const { claim, citations, redactWitness } = data.report;
-        if (!Array.isArray(citations) || citations.length > sources.length ||
-          typeof redactWitness !== "boolean" ||
-          !game.submitReport(claim, citations, redactWitness) ||
-          game.decision !== data.decision) return null;
-      } else if (data.decision) {
-        if (!game.board.length || data.decision === "solida") return null;
-        game.decision = data.decision;
-      }
-      if (data.reportDraft !== undefined) {
-        const { claim, citations, redactWitness } = data.reportDraft;
-        if (game.report || (claim !== "" && !isClaim(claim)) ||
-          !Array.isArray(citations) || citations.length > sources.length ||
-          new Set(citations).size !== citations.length ||
-          !citations.every((id) => game.knownSources.some((source) => source.id === id)) ||
-          typeof redactWitness !== "boolean" || (redactWitness && !citations.includes("RT-50"))) return null;
-        game.reportDraft = { claim, citations, redactWitness };
-      }
-      if (data.version === 2) {
-        for (const h of hosts) {
-          const m = game.machines[h];
-          m.state = restoreState(h, data.stations[h].state);
-          m.snapshot = restoreState(h, data.stations[h].snapshot);
+      if (!data || data.version !== 1 || typeof data.day !== "number") return null;
+      const g = new Game(data.archetype ?? "forense");
+      g.started = !!data.started;
+      g.day = Math.max(1, Math.min(7, data.day));
+      g.phaseIndex = Math.max(0, Math.min(2, data.phaseIndex ?? 0));
+      g.ending = data.ending && data.ending in endingsCatalog ? data.ending : null;
+      if (data.baseSkills) Object.assign(g.baseSkills, data.baseSkills);
+      g.xp = data.xp ?? 0;
+      g.level = data.level ?? 1;
+      g.skillPoints = data.skillPoints ?? 0;
+      g.health = data.health ?? g.maxHealth;
+      g.maxHealth = data.maxHealth ?? g.maxHealth;
+      g.morale = data.morale ?? g.maxMorale;
+      g.maxMorale = data.maxMorale ?? g.maxMorale;
+      g.ownedGear = Array.isArray(data.ownedGear) ? data.ownedGear : [];
+      g.equippedGear = data.equippedGear ?? {};
+      if (data.consumables) Object.assign(g.consumables, data.consumables);
+      if (data.thoughts) Object.assign(g.thoughts, data.thoughts);
+      g.flux = Array.isArray(data.flux) ? data.flux : [];
+      g.triggeredPassives = new Set(data.triggeredPassives ?? []);
+      g.seenEvents = new Set(data.seenEvents ?? []);
+      g.comparadorSolved = new Set(data.comparadorSolved ?? []);
+      if (data.settings) Object.assign(g.settings, data.settings);
+      g.ledger = Array.isArray(data.ledger) ? data.ledger : [];
+      g.nextLedgerId = Math.max(0, ...g.ledger.map((e: LedgerEntry) => e.id)) + 1;
+      g.officeUpgrades = new Set(data.officeUpgrades ?? []);
+      g.toolUpgrades = new Set(data.toolUpgrades ?? []);
+      g.activeRetainers = new Set(data.activeRetainers ?? []);
+      g.brokeredIntel = new Set(data.brokeredIntel ?? []);
+      g.fiberCut = !!data.fiberCut;
+      g.pierWifiActive = !!data.pierWifiActive;
+      g.powerSaverMode = !!data.powerSaverMode;
+      g.loanPrincipal = data.loanPrincipal ?? 0;
+      g.loanDue = data.loanDue ?? 0;
+      g.loanDefaulted = !!data.loanDefaulted;
+      g.viceUses = data.viceUses ?? 0;
+      g.cash = data.cash ?? 450;
+      g.heat = data.heat ?? 5;
+      g.expurgoActive = !!data.expurgoActive;
+      g.proxyEnabled = !!data.proxyEnabled;
+      g.proxyCharges = data.proxyCharges ?? 0;
+      g.billsPaid = data.billsPaid ?? {};
+      g.unpaidBillCount = data.unpaidBillCount ?? 0;
+      g.ownedTools = new Set(data.ownedTools ?? ["netmap"]);
+      g.crackedHashes = new Set(data.crackedHashes ?? []);
+      g.decodedFiles = new Set(data.decodedFiles ?? []);
+      g.completedGigs = new Set(data.completedGigs ?? []);
+      g.flags = new Set(data.flags ?? []);
+      g.discoveredServers = new Set(data.discoveredServers ?? g.discoveredServers);
+      g.unlockedServers = new Set(data.unlockedServers ?? g.unlockedServers);
+      g.discoveredWebsites = new Set(data.discoveredWebsites ?? g.discoveredWebsites);
+      g.visitedWebsites = new Set(data.visitedWebsites ?? []);
+      g.discoveredClues = new Set(data.discoveredClues ?? g.discoveredClues);
+      g.unlockedDevices = new Set(data.unlockedDevices ?? g.unlockedDevices);
+      g.activeDevice = data.activeDevice ?? "detetive";
+      if (data.npcs) Object.assign(g.npcs, data.npcs);
+      g.unlockedNpcs = new Set(data.unlockedNpcs ?? g.unlockedNpcs);
+      g.completedChecks = new Set(data.completedChecks ?? []);
+      g.failedRedChecks = new Set(data.failedRedChecks ?? []);
+      g.whiteCheckLocks = data.whiteCheckLocks ?? {};
+      g.pinCards = Array.isArray(data.pinCards) ? data.pinCards : g.pinCards;
+      g.pinLinks = Array.isArray(data.pinLinks) ? data.pinLinks : [];
+      g.deductionAnswers = data.deductionAnswers ?? {};
+      g.solvedChapters = new Set(data.solvedChapters ?? []);
+      g.finalDelivery = data.finalDelivery ?? null;
+      if (data.workFiles) {
+        for (const s of serversCatalog) {
+          if (Array.isArray(data.workFiles[s.id])) {
+            g.machines[s.id].state.work = data.workFiles[s.id];
+            g.machines[s.id].state.nextFile =
+              Math.max(0, ...data.workFiles[s.id].map((f: WorkFile) => f.id)) + 1;
+          }
         }
-        for (const reader of readers) {
-          const draft = data.drafts[reader] ?? (reader === "Mauro" ? "" : null);
-          if (typeof draft !== "string" || draft.length > 2000) return null;
-          game.drafts[reader] = draft;
-        }
-        if (
-          !Array.isArray(data.notes) ||
-          !data.notes.every(
-            (n: Case["notes"][number]) =>
-              hosts.includes(n.host) &&
-              typeof n.name === "string" &&
-              validName(n.name) &&
-              typeof n.body === "string" &&
-              n.body.length <= 4000,
-          )
-        )
-          return null;
-        game.notes = data.notes;
-        game.includeStations = true;
       }
-      return game;
+      return g;
     } catch {
       return null;
-    }
-  }
-
-  execute(host: Host, input: string): string {
-    const m = this.machines[host],
-      s = m.state;
-    const [cmd, arg = "", ...rest] = input.trim().split(/\s+/);
-    if (cmd === "ajuda")
-      return commands.map(([name, hint]) => name.padEnd(12) + hint).join("\n");
-    if (["ligar", "desligar", "reiniciar", "salvar", "restaurar"].includes(cmd))
-      return m.power(cmd);
-    if (!s.online) return "Máquina desligada";
-    switch (cmd) {
-      case "pasta": {
-        if (!arg) return s.folder;
-        const dest = folderByName(arg);
-        if (!dest) return "Pastas disponíveis · " + folders.join(", ");
-        m.navigate(dest);
-        return s.folder;
-      }
-      case "voltar":
-        m.history(false);
-        return s.folder;
-      case "listar":
-        return s.folder === "Fontes"
-          ? s.disk.map((f) => f.name + " · " + f.access).join("\n")
-          : m.working.map((f) => f.name).join("\n") || "Pasta vazia";
-      case "buscar": {
-        const q = fold([arg, ...rest].join(" ").trim());
-        if (!q) return "Informe um termo";
-        const files =
-          s.folder === "Fontes"
-            ? s.disk.filter(
-                (f) =>
-                  f.access === "livre" ||
-                  (f.access === "contrato" && this.accepted),
-              )
-            : m.working;
-        return (
-          files
-            .filter((f) => fold(f.name + " " + f.body).includes(q))
-            .map((f) => f.name)
-            .join("\n") || "Nenhum resultado"
-        );
-      }
-      case "criar":
-      case "editar":
-      case "copiar":
-      case "mover":
-      case "renomear": {
-        if (!arg) return "Informe o nome do arquivo";
-        const result = m.change({
-          op: cmd,
-          name: arg,
-          target: rest.join(" "),
-          body: rest.join(" "),
-        });
-        return (
-          result.error ||
-          "Salvo · " + result.file!.folder + "/" + result.file!.name
-        );
-      }
-      case "catalogar": {
-        if (!s.work.length) return "Crie um arquivo em Trabalho ou Arquivo";
-        if (s.processes.some((p) => p.name === "catálogo" && isJob(p)))
-          return "Catálogo em andamento";
-        const pid = m.spawn("catálogo", s.time + 3);
-        m.record(pid, "Inventário agendado");
-        return "Catálogo · PID " + pid + " · avance 3 segundos";
-      }
-      case "pausar":
-      case "retomar":
-      case "cancelar":
-        return m.control(cmd, Number(arg));
-      case "processos":
-        return s.processes
-          .map(
-            (p) =>
-              `#${p.pid}  ${p.name}  ${p.status}${p.due ? " até " + clock(p.due) : ""}`,
-          )
-          .join("\n");
-      case "logs":
-        return s.log.map(line).reverse().join("\n");
-      case "avancar":
-        m.advance();
-        return clock(s.time);
-      case "ler":
-      case "fixar": {
-        if (cmd === "ler" && s.folder !== "Fontes")
-          return (
-            m.working.find((f) => fold(f.name) === fold(arg))?.body ??
-            "Arquivo ausente"
-          );
-        const file = s.disk.find(
-          (f) => f.name === (cmd === "fixar" && !arg ? "copia.txt" : fold(arg)),
-        );
-        if (!file) return "Arquivo ausente";
-        if (file.access === "sistema") return "Leitura reservada ao sistema";
-        if (file.access === "contrato" && !this.accepted)
-          return "Aceite o contrato primeiro";
-        if (cmd === "ler") return file.body;
-        if (this.pinFinding(host, file.name)) return "Referência fixada";
-        const event = s.log.find((e) => e.file === file);
-        if (!event || !file.proof) return "Sem procedência";
-        if (!this.board.some((e) => e.file?.proof === file.proof))
-          this.board.push(structuredClone(event));
-        return "Prova fixada";
-      }
-      case "recuperar": {
-        if (!this.accepted) return "Aceite o contrato primeiro";
-        if (!s.disk.some((f) => f.name === "lote.sb"))
-          return "Lote disponível apenas em Chuva";
-        if (s.disk.some((f) => f.proof)) return "Cópia já disponível";
-        if (s.processes.some((p) => p.name === "extrator" && isJob(p)))
-          return "Extração em andamento";
-        const pid = m.spawn("extrator", s.time + 2);
-        m.record(pid, "Extração agendada");
-        return "Extração em andamento · avance 2 segundos";
-      }
-      default:
-        return "Comando desconhecido · digite ajuda";
     }
   }
 }
