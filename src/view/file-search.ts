@@ -1,14 +1,18 @@
-import type { Folder, WorkFile } from "../kernel";
+import type { Folder, WorkFile } from "../kernel.ts";
 
 type Source = {
   name: string;
   body: string;
-  access: "livre" | "sistema" | "contrato";
+  access: "livre" | "sistema" | "protegido" | "contrato";
+  clueId?: string;
   proof?: string;
 };
 
 export function canReadSource(source: Source, accepted: boolean) {
-  return source.access === "livre" || (source.access === "contrato" && accepted);
+  return (
+    source.access === "livre" ||
+    ((source.access === "contrato" || source.access === "protegido") && accepted)
+  );
 }
 
 const fold = (text: string) =>
@@ -56,7 +60,7 @@ export function searchStation(
       folder: "Fontes",
       access: source.access,
       body: canReadSource(source, accepted) ? source.body : undefined,
-      proof: accepted ? source.proof : undefined,
+      proof: accepted ? (source.proof ?? source.clueId) : undefined,
     })),
     ...work.map((file): SearchFile => ({
       key: "work:" + file.id,
