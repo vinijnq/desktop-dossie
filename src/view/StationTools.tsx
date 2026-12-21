@@ -1,23 +1,19 @@
 import React, { useRef, useState } from "react";
-import {
-  folders,
-  terminalCommands,
-  type Folder,
-  type Game,
-  type ServerId,
-  type WorkFile,
-} from "../kernel";
+import { folders, terminalCommands, type Game, type ServerId } from "../kernel";
 import { serversCatalog } from "../case/servers";
+import { Icon } from "./icons";
+import { below, contextAt, listKeys, Menu, type Anchor } from "./Menu";
 import { matchFile, searchStation, searchTerms } from "./file-search";
 
 type FilesProps = {
+  showPin: (id: string) => void;
   game: Game;
   host: ServerId;
   setHost: (h: ServerId) => void;
   update: () => void;
 };
 
-function FileHostSelector({ game, host, setHost }: Omit<FilesProps, "update">) {
+function FileHostSelector({ game, host, setHost }: Omit<FilesProps, "update" | "showPin">) {
   const canAccessHost = game.unlockedServers.has(host);
   return (
     <select
@@ -25,10 +21,18 @@ function FileHostSelector({ game, host, setHost }: Omit<FilesProps, "update">) {
       value={host}
       onChange={(e) => setHost(e.target.value as ServerId)}
     >
-      {!canAccessHost && <option value={host} disabled>{host} (bloqueado)</option>}
-      {serversCatalog.filter((srv) => game.unlockedServers.has(srv.id)).map((srv) => (
-        <option key={srv.id} value={srv.id}>{srv.id} ({srv.zone})</option>
-      ))}
+      {!canAccessHost && (
+        <option value={host} disabled>
+          {host} (bloqueado)
+        </option>
+      )}
+      {serversCatalog
+        .filter((srv) => game.unlockedServers.has(srv.id))
+        .map((srv) => (
+          <option key={srv.id} value={srv.id}>
+            {srv.id} ({srv.zone})
+          </option>
+        ))}
     </select>
   );
 }
@@ -43,100 +47,131 @@ export function FilesApp(props: FilesProps) {
         <div className="toolbar-row">
           <FileHostSelector game={game} host={host} setHost={setHost} />
         </div>
-        <p className="inline-banner" role="status">Conecte-se primeiro em {host}.</p>
+        <p className="inline-banner" role="status">
+          Conecte-se primeiro em {host}.
+        </p>
       </div>
     );
   }
   return <AccessibleFilesApp key={host} {...props} />;
 }
 
-function AccessibleFilesApp({ game, host, setHost, update }: FilesProps) {
+function AccessibleFilesApp({ game, host, setHost, update, showPin }: FilesProps) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<"pasta" | "disco">("pasta");
   const [selected, setSelected] = useState("");
-  const [editing, setEditing] = useState<{ mode: "criar" | "editar"; name: string; body: string } | null>(null);
+  const [editing, setEditing] = useState<{
+    mode: "criar" | "editar";
+    name: string;
+    body: string;
+  } | null>(null);
   const [notice, setNotice] = useState("");
   const [extraOut, setExtraOut] = useState("");
 
+  const [menu, setMenu] = useState<Anchor | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const m = game.machines[host];
   const s = m.state;
   const terms = searchTerms(query);
+  const acrossDisk = scope === "disco" && terms.length > 0;
+  const sources = s.disk.map((f) => ({
+    ...f,
+    key: "source:" + f.name,
+    folder: "Fontes" as const,
+    locked: !!(f.lockedByHash && !game.crackedHashes.has(f.lockedByHash)),
+  }));
+  const work = s.work.map((f) => ({ ...f, key: "work:" + f.id, locked: false }));
+  const items = [...sources, ...work];
+  const matches = acrossDisk
+    ? searchStation(
+        sources.map((f) => (f.locked ? { ...f, access: "sistema" as const, body: "" } : f)),
+        s.work,
+        true,
+        terms,
+      )
+    : [];
+  const visible = items.filter((f) =>
+    acrossDisk
+      ? matches.some((r) => r.key === f.key)
+      : f.folder === s.folder &&
+        (!terms.length || matchFile(f.name, f.locked ? undefined : f.body, terms)),
+  );
+  const current = visible.find((f) => f.key === selected) ?? visible[0];
+  const source = current && "access" in current ? current : undefined;
+  const pinId =
+    current && "id" in current ? `work_${host}_${current.id}` : `file_${host}_${current?.name}`;
+  const pinned = game.pinCards.some((c) => c.id === pinId);
 
-  const folderItems =
-    s.folder === "Fontes"
-      ? s.disk
-          .map((f) => ({
-            key: "source:" + f.name,
-            name: f.name,
-            folder: "Fontes" as Folder,
-            isSource: true,
-            locked: !!(f.lockedByHash && !game.crackedHashes.has(f.lockedByHash)),
-            body: f.body,
-            source: f,
-          }))
-          .filter((item) => !terms.length || !!matchFile(item.name, item.locked ? undefined : item.body, terms))
-      : m.working
-          .map((f) => ({
-            key: "work:" + f.id,
-            name: f.name,
-            folder: f.folder as Folder,
-            isSource: false,
-            locked: false,
-            body: f.body,
-            work: f,
-          }))
-          .filter((item) => !terms.length || !!matchFile(item.name, item.body, terms));
-
-  const diskResults =
-    scope === "disco" && terms.length
-      ? searchStation(
-          s.disk.map((f) => ({
-            name: f.name,
-            body: f.lockedByHash && !game.crackedHashes.has(f.lockedByHash) ? "" : f.body,
-            access: f.lockedByHash && !game.crackedHashes.has(f.lockedByHash) ? "sistema" : f.access,
-            clueId: f.clueId,
-          })),
-          s.work,
-          true,
-          terms,
-        )
-      : [];
-
-  const activeSource =
-    s.folder === "Fontes"
-      ? s.disk.find((f) => f.name === selected) ?? s.disk[0]
-      : undefined;
-  const activeWork: WorkFile | undefined =
-    s.folder !== "Fontes"
-      ? m.working.find((f) => f.name === selected) ?? m.working[0]
-      : undefined;
-
-  function openSourceFile(name: string) {
-    setExtraOut("");
-    const res = game.readServerFile(host, name);
-    setNotice(res.ok ? "" : (res.error ?? ""));
-    if (!res.ok) return;
-    setSelected(name);
+  function clearPreview() {
+    setNotice("");
     setEditing(null);
+    setExtraOut("");
+    setMenu(null);
+  }
+
+  function open(item: typeof current) {
+    clearPreview();
+    m.navigate(item.folder);
+    setScope("pasta");
+    setSelected(item.key);
+    if (item.folder === "Fontes") {
+      const res = game.readServerFile(host, item.name);
+      if (!res.ok) setNotice(res.error ?? "");
+    }
     update();
   }
 
+  function pin() {
+    if (pinned) return showPin(pinId);
+    if (source) {
+      const res = game.readServerFile(host, source.name);
+      if (!res.ok) {
+        setNotice(res.error ?? "");
+        return;
+      }
+    }
+    game.pinCard({
+      id: pinId,
+      title: current.name,
+      source: source ? host : `${host}/${current.folder}`,
+      excerpt: current.body.slice(0, 180),
+      category: source ? "prova" : "nota",
+    });
+    setNotice(`${current.name} fixado no Mural.`);
+    update();
+  }
+
+  function keys(e: React.KeyboardEvent) {
+    if (e.target === search.current && !e.altKey) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setQuery("");
+        setScope("pasta");
+      } else if (e.key === "ArrowDown" || e.key === "Enter") {
+        e.preventDefault();
+        const row = list.current?.querySelector<HTMLButtonElement>(".file-row");
+        row?.focus();
+        if (e.key === "Enter") row?.click();
+      }
+    }
+  }
+
   return (
-    <div className="noir-app files-app">
+    <div className="noir-app files-app" onKeyDown={keys}>
       <div className="toolbar-row">
         <FileHostSelector game={game} host={host} setHost={setHost} />
-
         <div className="tabs">
           {folders.map((f) => (
             <button
               key={f}
               type="button"
-              className={"chip" + (s.folder === f ? " active" : "")}
+              aria-pressed={s.folder === f && !acrossDisk}
               onClick={() => {
                 m.navigate(f);
                 setSelected("");
-                setEditing(null);
-                setExtraOut("");
+                setScope("pasta");
+                clearPreview();
                 update();
               }}
             >
@@ -144,101 +179,101 @@ function AccessibleFilesApp({ game, host, setHost, update }: FilesProps) {
             </button>
           ))}
         </div>
-
-        <input
-          type="search"
-          aria-label="Buscar arquivos"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar por nome ou texto..."
-        />
-        {terms.length > 0 && (
+        <label className="file-search">
+          <Icon app="busca" />
+          <input
+            ref={search}
+            data-window-search
+            type="search"
+            aria-label="Buscar arquivos"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setExtraOut("");
+              setNotice("");
+              if (!e.target.value.trim()) setScope("pasta");
+            }}
+            placeholder="Buscar arquivos"
+            title="Buscar arquivos (Ctrl+F)"
+          />
+        </label>
+        {s.folder !== "Fontes" && !acrossDisk && (
           <button
             type="button"
             className="btn-mini"
-            onClick={() => setScope((sc) => (sc === "pasta" ? "disco" : "pasta"))}
-          >
-            {scope === "pasta" ? `Disco de ${host}` : `Pasta ${s.folder}`}
-          </button>
-        )}
-        {s.folder !== "Fontes" && (
-          <button
-            type="button"
-            className="btn-accent"
-            onClick={() => setEditing({ mode: "criar", name: "nota.txt", body: "" })}
+            onClick={() => {
+              clearPreview();
+              setEditing({ mode: "criar", name: "nota.txt", body: "" });
+            }}
           >
             + Nova nota
           </button>
         )}
       </div>
-
-      {notice && (
-        <div className="inline-banner" role="status">
-          {notice}
+      {terms.length > 0 && (
+        <div className="search-scope">
+          Buscar em
+          <button aria-pressed={!acrossDisk} onClick={() => setScope("pasta")}>
+            Pasta {s.folder}
+          </button>
+          <button aria-pressed={acrossDisk} onClick={() => setScope("disco")}>
+            Disco de {host}
+          </button>
         </div>
       )}
-
       <div className="split-pane">
-        <div className="file-list-pane">
-          {scope === "disco" && terms.length > 0 ? (
-            diskResults.length ? (
-              diskResults.map((r) => (
-                <button
-                  key={r.key}
-                  type="button"
-                  className="file-row"
-                  onClick={() => {
-                    m.navigate(r.folder);
-                    setScope("pasta");
-                    if (r.folder === "Fontes") openSourceFile(r.name);
-                    else {
-                      setSelected(r.name);
-                      update();
-                    }
-                  }}
-                >
-                  <strong>{r.name}</strong>
-                  <small>
-                    {r.folder} · {r.match}
-                  </small>
-                </button>
-              ))
-            ) : (
-              <p className="muted-note">Nenhum arquivo no disco corresponde à busca.</p>
-            )
-          ) : folderItems.length ? (
-            folderItems.map((item) => (
+        <div className="file-list-pane" ref={list} onKeyDown={listKeys} aria-label="Lista de arquivos">
+          {visible.map((item) => {
+            const active = current.key === item.key;
+            function actions(anchor: Anchor) {
+              setSelected(item.key);
+              if (!active) clearPreview();
+              setMenu(anchor);
+            }
+            return (
               <button
                 key={item.key}
-                type="button"
-                className={
-                  "file-row" +
-                  ((activeSource?.name === item.name || activeWork?.name === item.name)
-                    ? " active"
-                    : "")
-                }
-                onClick={() => {
-                  if (item.isSource) openSourceFile(item.name);
-                  else {
-                    setSelected(item.name);
-                    setEditing(null);
-                    setExtraOut("");
-                    update();
+                className={"file-row" + (active ? " active" : "")}
+                data-window-primary-focus={active || undefined}
+                aria-pressed={active}
+                aria-haspopup="menu"
+                onClick={() => open(item)}
+                onContextMenu={(e) => actions(contextAt(e))}
+                onKeyDown={(e) => {
+                  if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+                    e.preventDefault();
+                    actions(below(e.currentTarget));
                   }
                 }}
               >
-                <strong>
-                  {item.name} {item.locked ? "[CIFRADO]" : ""}
-                </strong>
-                <small>{item.isSource ? host : item.folder}</small>
+                <Icon
+                  app={
+                    item.locked
+                      ? "cadeado"
+                      : item.name.endsWith(".eml")
+                        ? "Mensagens"
+                        : "id" in item
+                          ? "nota"
+                          : "Contrato"
+                  }
+                />
+                <span>
+                  {item.name}
+                  {item.locked && <small>Cifrado</small>}
+                  {acrossDisk && (
+                    <small>
+                      {item.folder} · {matches.find((r) => r.key === item.key)?.match}
+                    </small>
+                  )}
+                </span>
               </button>
-            ))
-          ) : (
-            <p className="muted-note">Pasta vazia.</p>
+            );
+          })}
+          {!visible.length && (
+            <p className="muted-note">{terms.length ? "Nenhum resultado." : "Pasta vazia."}</p>
           )}
         </div>
-
-        <div className="file-inspector-pane">
+        <div className="file-inspector-pane" key={current?.key ?? "empty"}>
           {editing ? (
             <form
               className="work-editor"
@@ -251,7 +286,9 @@ function AccessibleFilesApp({ game, host, setHost, update }: FilesProps) {
                 });
                 if (res.error) setNotice(res.error);
                 else {
-                  setSelected(res.file!.name);
+                  setSelected("work:" + res.file!.id);
+                  setQuery("");
+                  setScope("pasta");
                   setEditing(null);
                   setNotice(`Salvo: ${res.file!.folder}/${res.file!.name}`);
                   update();
@@ -260,12 +297,14 @@ function AccessibleFilesApp({ game, host, setHost, update }: FilesProps) {
             >
               <input
                 type="text"
+                autoFocus={editing.mode === "criar"}
                 aria-label="Nome do arquivo"
                 value={editing.name}
                 disabled={editing.mode === "editar"}
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
               />
               <textarea
+                autoFocus={editing.mode === "editar"}
                 aria-label="Conteúdo da nota"
                 rows={9}
                 value={editing.body}
@@ -281,143 +320,135 @@ function AccessibleFilesApp({ game, host, setHost, update }: FilesProps) {
                 </button>
               </div>
             </form>
-          ) : activeSource ? (
+          ) : current ? (
             <div className="inspector-content">
               <div className="inspector-head">
                 <div>
-                  <h3>{activeSource.name}</h3>
+                  <h3>{current.name}</h3>
                   <small>
-                    {host} / Fontes
+                    {host} / {current.folder}
                   </small>
                 </div>
-                <div className="inline-actions">
-                  <button
-                    type="button"
-                    className="btn-mini"
-                    onClick={() => {
-                      const res = game.readServerFile(host, activeSource.name);
-                      if (!res.ok) {
-                        setNotice(res.error ?? "");
-                        return;
-                      }
-                      game.pinCard({
-                        id: `file_${host}_${activeSource.name}`,
-                        title: activeSource.name,
-                        source: host,
-                        excerpt: activeSource.body.slice(0, 180),
-                        category: "prova",
-                      });
-                      setNotice(`${activeSource.name} fixado no Mural.`);
-                      update();
-                    }}
-                  >
-                    Fixar no Mural
+                {pinned && (
+                  <button className="pin-action" onClick={() => showPin(pinId)}>
+                    <Icon app="marca" />
+                    Ver no Mural
                   </button>
-                  {activeSource.exif && (
-                    <button
-                      type="button"
-                      className="btn-mini"
-                      onClick={() => {
-                        const res = game.inspectFileExif(host, activeSource.name);
-                        setExtraOut(
-                          res.ok
-                            ? Object.entries(res.exif!)
-                                .map(([k, v]) => `${k}: ${v}`)
-                                .join("\n")
-                            : res.message,
-                        );
-                        update();
-                      }}
-                    >
-                      ExifScope
-                    </button>
-                  )}
-                  {activeSource.diffAgainst && (
-                    <button
-                      type="button"
-                      className="btn-mini"
-                      onClick={() => {
-                        const res = game.runDiff(host, activeSource.name);
-                        setExtraOut(
-                          res.ok
-                            ? `${res.diff!.label}\n--- ARQUIVADO ---\n${res.diff!.original}\n--- AO VIVO ---\n${res.diff!.altered}`
-                            : res.message,
-                        );
-                        update();
-                      }}
-                    >
-                      Comparador
-                    </button>
-                  )}
-                  {activeSource.hexPayload && (
-                    <button
-                      type="button"
-                      className="btn-mini"
-                      onClick={() => {
-                        const res = game.decodeWithEspectro(host, activeSource.name);
-                        setExtraOut(res.ok ? `SINAL DECODIFICADO:\n${res.decoded}` : res.message);
-                        update();
-                      }}
-                    >
-                      Espectro Hex
-                    </button>
-                  )}
-                </div>
+                )}
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={!!menu}
+                  aria-label="Ações do arquivo"
+                  title="Ações do arquivo (Shift+F10 na lista)"
+                  className="file-actions"
+                  onClick={(e) => setMenu(menu ? null : below(e.currentTarget))}
+                >
+                  <Icon app="mais" />
+                </button>
               </div>
-              {activeSource.lockedByHash && !game.crackedHashes.has(activeSource.lockedByHash) ? (
+              {current.locked ? (
                 <p className="locked-msg">
-                  Arquivo cifrado (`{activeSource.lockedByHash}`). Abra <strong>Ferramentas → Chaveiro</strong> para quebrar com o salt de Lia ou código 2FA.
+                  Arquivo cifrado ({source?.lockedByHash}). Abra <strong>Ferramentas → Chaveiro</strong>{" "}
+                  para quebrar com o salt de Lia ou código 2FA.
                 </p>
               ) : (
-                <pre className="doc-pre">{activeSource.body}</pre>
+                <pre className="doc-pre">{current.body || "(vazio)"}</pre>
               )}
               {extraOut && <pre className="tool-console">{extraOut}</pre>}
             </div>
-          ) : activeWork ? (
-            <div className="inspector-content">
-              <div className="inspector-head">
-                <div>
-                  <h3>{activeWork.name}</h3>
-                  <small>
-                    {host} / {activeWork.folder}
-                  </small>
-                </div>
-                <div className="inline-actions">
-                  <button
-                    type="button"
-                    className="btn-mini"
-                    onClick={() =>
-                      setEditing({ mode: "editar", name: activeWork.name, body: activeWork.body })
-                    }
-                  >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-mini"
-                    onClick={() => {
-                      game.pinCard({
-                        id: `work_${host}_${activeWork.id}`,
-                        title: activeWork.name,
-                        source: `${host}/${activeWork.folder}`,
-                        excerpt: activeWork.body.slice(0, 180),
-                        category: "nota",
-                      });
-                      setNotice("Nota fixada no Mural.");
-                      update();
-                    }}
-                  >
-                    Fixar no Mural
-                  </button>
-                </div>
-              </div>
-              <pre className="doc-pre">{activeWork.body || "(vazio)"}</pre>
-            </div>
           ) : (
-            <p className="muted-note">Selecione um arquivo para inspecionar.</p>
+            <p className="muted-note">
+              {terms.length
+                ? "Tente outro termo ou amplie a busca para o disco."
+                : "Crie uma nota para registrar suas hipóteses."}
+            </p>
           )}
         </div>
       </div>
+      <div className="file-status" role="status">
+        <span>{notice || (acrossDisk ? host : host + " / " + s.folder)}</span>
+        <span>
+          {visible.length} {visible.length === 1 ? "item" : "itens"}
+        </span>
+      </div>
+      {menu && current && (
+        <Menu label={current.name} anchor={menu} dismiss={() => setMenu(null)}>
+          <button role="menuitem" onClick={() => open(current)}>
+            <Icon app="Arquivos" />
+            {acrossDisk ? "Mostrar na pasta" : "Abrir"}
+            <small>Enter</small>
+          </button>
+          {!source && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                open(current);
+                setEditing({ mode: "editar", name: current.name, body: current.body });
+              }}
+            >
+              <Icon app="nota" />
+              Editar
+            </button>
+          )}
+          <button role="menuitem" disabled={current.locked} onClick={pin}>
+            <Icon app={pinned ? "Mural" : "fixar"} />
+            {pinned ? "Ver no Mural" : "Fixar no Mural"}
+          </button>
+          {source && !source.locked && (source.exif || source.diffAgainst || source.hexPayload) && (
+            <hr />
+          )}
+          {source?.exif && !source.locked && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                const res = game.inspectFileExif(host, source.name);
+                setExtraOut(
+                  res.ok
+                    ? Object.entries(res.exif!)
+                        .map(([k, v]) => `${k}: ${v}`)
+                        .join("\n")
+                    : res.message,
+                );
+                update();
+              }}
+            >
+              <Icon app="busca" />
+              ExifScope
+            </button>
+          )}
+          {source?.diffAgainst && !source.locked && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                const res = game.runDiff(host, source.name);
+                setExtraOut(
+                  res.ok
+                    ? `${res.diff!.label}\n--- ARQUIVADO ---\n${res.diff!.original}\n--- AO VIVO ---\n${res.diff!.altered}`
+                    : res.message,
+                );
+                update();
+              }}
+            >
+              <Icon app="painel" />
+              Comparador
+            </button>
+          )}
+          {source?.hexPayload && !source.locked && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                const res = game.decodeWithEspectro(host, source.name);
+                setExtraOut(res.ok ? `SINAL DECODIFICADO:\n${res.decoded}` : res.message);
+                update();
+              }}
+            >
+              <Icon app="fluxo" />
+              Espectro Hex
+            </button>
+          )}
+        </Menu>
+      )}
     </div>
   );
 }

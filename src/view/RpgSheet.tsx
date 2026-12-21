@@ -11,7 +11,8 @@ import {
   thoughts,
 } from "../rpg/skills";
 import { dayBeats } from "../case/gigs_and_deduction";
-import type { App } from "./icons";
+import { Icon, type App } from "./icons";
+import { listKeys } from "./Menu";
 import { isNpcModel } from "../ai/npc-bridge-contract";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 
@@ -356,58 +357,78 @@ export function ContractApp({
   const validModel = !modelOverride || isNpcModel(modelOverride);
 
   if (!game.started) {
+    const profile = archetypes.find((a) => a.id === selectedArch)!;
     return (
       <div className="noir-app contract-intro">
-        <div className="case-stamp">JORNAL DA VOLTA · OPERAÇÃO TABELA ZERO · 7 DIAS</div>
-        <figure className="evidence-figure compact-banner">
-          <img src="./assets/evidence_pier4.jpg" alt="Cais 4 sob chuva em Santa Bruma" />
-          <figcaption>Cais 4 · Santa Bruma · 23h47 — Mochila encontrada após o desaparecimento de Lia Vidal.</figcaption>
-        </figure>
-        <h2>O Arquivo que Sumiu</h2>
-        <p className="literary">
-          Ontem à noite, a analista <strong>Lia Vidal</strong> deixou um telefone reserva na redação dizendo ter achado uma <em>“tabela fantasma”</em> no portal Janela. Duas horas depois, a Linha Clara a acusou de vazar o orçamento portuário, uma despedida apareceu na conta dela às 23h47 e sua mochila foi achada dobrada no Cais 4. Você tem <strong>7 dias</strong> para descobrir o que realmente aconteceu — sem ser engolido pelas contas nem apagado do sistema.
-        </p>
-
-        <h3>Escolha seu Perfil de Investigador</h3>
-        <div className="arch-grid">
-          {archetypes.map((a) => (
+        <div className="case-brief">
+          <figure>
+            <img src="./assets/evidence_pier4.jpg" alt="Cais 4 sob chuva em Santa Bruma" />
+            <figcaption>Cais 4 · Santa Bruma · 23h47</figcaption>
+          </figure>
+          <div className="case-story">
+            <div>Jornal da Volta · Operação Tabela Zero</div>
+            <h2>O Arquivo que Sumiu</h2>
+            <p className="literary">
+              Ontem à noite, a analista <strong>Lia Vidal</strong> deixou um telefone reserva na redação
+              dizendo ter achado uma <em>“tabela fantasma”</em> no portal Janela. Duas horas depois, a
+              Linha Clara a acusou de vazar o orçamento portuário, uma despedida apareceu na conta dela
+              às 23h47 e sua mochila foi achada dobrada no Cais 4. Você tem <strong>7 dias</strong> para
+              descobrir o que realmente aconteceu — sem ser engolido pelas contas nem apagado do sistema.
+            </p>
+          </div>
+        </div>
+        <section className="profile-picker">
+          <h3>Perfil de investigador</h3>
+          <div className="arch-grid" onKeyDown={listKeys}>
+            {archetypes.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                aria-pressed={selectedArch === a.id}
+                className="arch-card"
+                onClick={() => setSelectedArch(a.id)}
+              >
+                <strong>{a.name}</strong>
+                <small>{a.subtitle}</small>
+              </button>
+            ))}
+          </div>
+          <div className="profile-detail" aria-live="polite">
+            <div className="arch-stats">
+              <span title="Intelecto">
+                INT <b>{profile.attributes.intelecto}</b>
+              </span>
+              <span title="Psique">
+                PSI <b>{profile.attributes.psique}</b>
+              </span>
+              <span title="Técnica">
+                TEC <b>{profile.attributes.tecnica}</b>
+              </span>
+              <span title="Máscara">
+                MAS <b>{profile.attributes.mascara}</b>
+              </span>
+            </div>
+            <p>{profile.description}</p>
+          </div>
+          <div className="inline-actions">
             <button
-              key={a.id}
               type="button"
-              className={"arch-card" + (selectedArch === a.id ? " active" : "")}
-              onClick={() => setSelectedArch(a.id)}
+              className="btn-accent"
+              onClick={() => {
+                game.startCampaign(selectedArch);
+                update();
+                openApp("Mensagens");
+              }}
             >
-              <strong>{a.name}</strong>
-              <small>{a.subtitle}</small>
-              <p>{a.description}</p>
-              <div className="arch-stats">
-                <span>INT {a.attributes.intelecto}</span>
-                <span>PSI {a.attributes.psique}</span>
-                <span>TEC {a.attributes.tecnica}</span>
-                <span>MAS {a.attributes.mascara}</span>
-              </div>
+              Aceitar Contrato · +R$ 300 <Icon app="passo" />
             </button>
-          ))}
-        </div>
-
-        <div className="inline-actions">
-          <button
-            type="button"
-            className="btn-accent"
-            onClick={() => {
-              game.startCampaign(selectedArch);
-              update();
-              openApp("Mensagens");
-            }}
-          >
-            Aceitar Contrato (+R$ 300) e Iniciar Dia 1
-          </button>
-          {saved && (
-            <button type="button" className="btn-ghost" onClick={resume}>
-              Retomar Progresso Salvo (Dia {saved.day})
-            </button>
-          )}
-        </div>
+            {saved && (
+              <button type="button" className="btn-ghost" onClick={resume}>
+                Retomar Progresso Salvo (Dia {saved.day})
+              </button>
+            )}
+          </div>
+        </section>
       </div>
     );
   }
