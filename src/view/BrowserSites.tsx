@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import type { Game } from "../kernel";
 import type { WebsiteDef, WebsiteRecord } from "../case/types";
 import { websitesCatalog } from "../case/websites";
-import type { App } from "./icons";
+import { Icon, Waves, type App } from "./icons";
 import { RichText } from "./RichText";
 
 export type SiteProps = {
@@ -28,12 +28,24 @@ export const SITE_META: Record<
   "jornaldavolta.sb": { short: "Jornal da Volta", color: "#1c1917", glyph: "JV", protocol: "https" },
   "ais.portobr.sb": { short: "AIS PortoBR", color: "#0e7490", glyph: "AI", protocol: "https" },
   "mareviva-log.sb": { short: "Maré Viva", color: "#0d4a6b", glyph: "MV", protocol: "https" },
-  "cais-escuro.onion.sb": { short: "Cais Escuro", color: "#6d28d9", glyph: "🧅", protocol: "onion" },
+  "cais-escuro.onion.sb": { short: "Cais Escuro", color: "#6d28d9", glyph: "CE", protocol: "onion" },
   "nautica-dantas.sb": { short: "Náutica Dantas", color: "#1b3a57", glyph: "ND", protocol: "http" },
   "saude-baixada.sb": { short: "Saúde Baixada", color: "#0d6e5d", glyph: "+", protocol: "https" },
   "clima-farol.sb": { short: "Clima Farol", color: "#d97706", glyph: "FV", protocol: "http" },
   "webmail.sb": { short: "Webmail", color: "#334155", glyph: "@", protocol: "https" },
 };
+
+// Use the same search as the site's text field so section links respect
+// which records have been released on the current day.
+function Sections({ links, query, setQuery }: Pick<SiteProps, "query" | "setQuery"> & {
+  links: Record<string, string>;
+}) {
+  return Object.entries(links).map(([label, term]) => (
+    <button type="button" key={label} aria-pressed={query === term} onClick={() => setQuery(term)}>
+      {label}
+    </button>
+  ));
+}
 
 function ClipButton({
   site,
@@ -53,7 +65,8 @@ function ClipButton({
       className={"wb-clip-btn" + (pinned ? " pinned" : "")}
       onClick={() => onPin(rec)}
     >
-      {pinned ? "Fixado ✓" : "Fixar no Mural"}
+      <Icon app={pinned ? "marca" : "fixar"} />
+      {pinned ? "Fixado" : "Fixar no Mural"}
     </button>
   );
 }
@@ -82,44 +95,41 @@ function JanelaSite({ site, game, records, query, setQuery, onPin, onUnlockClue,
   return (
     <div className="site-light s-janela">
       <div className="jan-govbar">
-        <span>PREFEITURA MUNICIPAL DE SANTA BRUMA</span>
-        <span>Transparência · Acesso à Informação · Portal Sincronizado</span>
+        <span>Prefeitura de Santa Bruma</span>
+        <span>Acesso à informação</span>
       </div>
       <header className="jan-header">
         <div className="jan-brand">
-          <div className="jan-crest" aria-hidden="true">SB</div>
+          <div className="jan-crest" aria-hidden="true"><Waves /></div>
           <div>
-            <strong>janela.santabruma.sb</strong>
+            <strong>Portal Janela</strong>
             <small>{site.tagline}</small>
           </div>
         </div>
-        <nav className="jan-nav" aria-label="Seções do portal">
-          <span>Serviços</span>
-          <span>Cadastro</span>
-          <span>Diário Oficial</span>
+        <div className="jan-nav">
           {site.archivedSnapshot && (
             <button type="button" className="jan-arch-btn" onClick={onToggleArchive}>
               Ver versão arquivada (CH-07)
             </button>
           )}
-        </nav>
+        </div>
       </header>
 
       <div className="jan-hero">
-        <h2>{site.title}</h2>
+        <h2>Consulta pública</h2>
         <div className="jan-search-wrap">
           <input
             type="search"
             aria-label="Buscar neste site"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={site.searchPlaceholder ?? "Buscar no portal..."}
+            placeholder="Nome, lote, número da nota ou CNPJ"
           />
         </div>
       </div>
 
       <div className="jan-alert" role="note">
-        <strong>AVISO OFICIAL</strong> —{" "}
+        <strong>Aviso oficial</strong>{" "}
         <span>
           <RichText text={site.liveBody.replace(/^AVISO OFICIAL · PORTAL JANELA\n?/, "")} />
         </span>
@@ -147,12 +157,12 @@ function JanelaSite({ site, game, records, query, setQuery, onPin, onUnlockClue,
 
         <aside className="jan-sidebar">
           <div className="jan-side-box">
-            <h4>Operadora Responsável</h4>
+            <h4>Operadora responsável</h4>
             <p>Linha Clara Sistemas Municipais S.A.</p>
             <small>Revisão ativa: r5 · Sincronia automática</small>
           </div>
           <div className="jan-side-box">
-            <h4>Consulta Rápida</h4>
+            <h4>Consultas frequentes</h4>
             <ul>
               <li><button type="button" onClick={() => setQuery("Lote 14-B")}>Lote 14-B (Baixada)</button></li>
               <li><button type="button" onClick={() => setQuery("Mateus")}>Mateus Nascimento</button></li>
@@ -170,23 +180,19 @@ function JanelaSite({ site, game, records, query, setQuery, onPin, onUnlockClue,
    2. jornaldavolta.sb — Warm Newsprint Broadsheet
    ----------------------------------------------------------- */
 function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
-  const lead = records[0];
-  const rest = records.slice(1);
+  const [lead, ...rest] = [...records].sort((a, b) => (b.minDay ?? 0) - (a.minDay ?? 0));
   return (
     <div className="site-light s-jornal">
       <header className="jrv-masthead">
         <div className="jrv-dateline">
-          <span>SANTA BRUMA · ANO XLII · DIA {game.day}</span>
-          <span>DIRETORA EDITORIAL: HELENA PRADO</span>
+          <span>Santa Bruma, dia {game.day}</span>
+          <span>Ano XLII</span>
         </div>
         <h1>Jornal da Volta</h1>
-        <p className="jrv-sub">{site.tagline}</p>
+        <p className="jrv-sub">Jornalismo independente do porto de Santa Bruma</p>
         <div className="jrv-sections">
-          <span>Capa</span>
-          <span>Cidade</span>
-          <span>Porto &amp; Marés</span>
-          <span>Economia</span>
-          <span>Acervo 2021</span>
+          <Sections query={query} setQuery={setQuery}
+            links={{ Capa: "", Porto: "porto", "Acervo de 2021": "2021", Expediente: "expediente" }} />
           <input
             type="search"
             aria-label="Buscar neste site"
@@ -201,16 +207,21 @@ function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue 
         <div className="jrv-main">
           {lead && (
             <article className="jrv-lead">
-              <figure className="jrv-photo">
-                <img src="./assets/evidence_pier4.jpg" alt="Mochila dobrada no Cais 4 sob chuva" />
-                <figcaption>
-                  Foto: 2ª DP Portuária (Cais 4) — Mochila de Lia Vidal encontrada seca por dentro sob o poste 07.
-                </figcaption>
-              </figure>
+              {lead.id === "jv-2021" ? (
+                <figure className="jrv-photo">
+                  <img src="./assets/evidence_flood_2021.jpg" alt="Rua alagada na Baixada do Canal" />
+                  <figcaption>Beco da Maré, novembro de 2021. Arquivo da Chuva.</figcaption>
+                </figure>
+              ) : lead.id === "jv-dia2-update" && (
+                <figure className="jrv-photo">
+                  <img src="./assets/evidence_pier4.jpg" alt="Mochila de Lia no Cais 4" />
+                  <figcaption>A 2ª DP Portuária encontrou a mochila de Lia seca por dentro, sob o poste 07.</figcaption>
+                </figure>
+              )}
               <div className="jrv-lead-head">
                 <div>
                   <span className="jrv-kicker"><RichText text={lead.meta} /></span>
-                  <h2>{lead.title}</h2>
+                  <h2>{lead.title.replace(/^\[DIA \d+\] /, "")}</h2>
                 </div>
                 <ClipButton site={site} rec={lead} game={game} onPin={onPin} />
               </div>
@@ -241,9 +252,9 @@ function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue 
 
         <aside className="jrv-side">
           <div className="jrv-box">
-            <h4>Expediente</h4>
+            <h4>Na redação</h4>
             <p>
-              <RichText text={site.liveBody} />
+              <RichText text={site.liveBody.replace(/^[^\n]+\n/, "")} />
             </p>
           </div>
           <div className="jrv-ad">
@@ -261,15 +272,6 @@ function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue 
    3. chuva.arq.sb — Wayback / Civic Preservation Archive
    ----------------------------------------------------------- */
 function ChuvaSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
-  const years = [
-    { y: "2020", h: 28 },
-    { y: "2021", h: 94 },
-    { y: "2022", h: 52 },
-    { y: "2023", h: 66 },
-    { y: "2024", h: 42 },
-    { y: "2025", h: 58 },
-    { y: "2026", h: 86 },
-  ];
   return (
     <div className="site-light s-chuva">
       <header className="chv-header">
@@ -283,32 +285,25 @@ function ChuvaSite({ site, game, records, query, setQuery, onPin, onUnlockClue }
             aria-label="Buscar neste site"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={site.searchPlaceholder ?? "Buscar capturas..."}
+            placeholder="Buscar nas capturas"
           />
         </div>
       </header>
 
-      <div className="chv-timeline" aria-label="Linha do tempo de capturas arquivadas">
-        <span className="chv-tl-label">Capturas preservadas (2020–2026)</span>
-        <div className="chv-bars">
-          {years.map((item) => (
-            <div key={item.y} className="chv-bar-col">
-              <i style={{ height: `${item.h}%` }} className={item.y === "2021" || item.y === "2026" ? "hi" : ""} />
-              <small>{item.y}</small>
-            </div>
-          ))}
-        </div>
-      </div>
+      <nav className="chv-timeline" aria-label="Coleções">
+        <Sections query={query} setQuery={setQuery}
+          links={{ "Todo o acervo": "", "Enchente de 2021": "2021", "Nota 07": "CH-07", "Censo": "censo" }} />
+      </nav>
 
       <div className="chv-body">
         <div className="chv-manifesto">
-          <RichText text={site.liveBody} />
+          <RichText text={site.liveBody.replace(/^[^\n]+\n/, "")} />
         </div>
 
         <figure className="chv-plate">
           <img src="./assets/evidence_flood_2021.jpg" alt="Enchente histórica no Beco da Maré em 2021" />
           <figcaption>
-            <strong>PRANCHA CH-2021-01 · 19/11/2021 · 02h55:</strong> Água acima da cintura no Beco da Maré (Lote 14-B) seis minutos antes da abertura tardia da Comporta 3.
+            <strong>CH-2021-01, 19/11/2021 às 02h55.</strong> Água acima da cintura no Beco da Maré (Lote 14-B) seis minutos antes da abertura tardia da Comporta 3.
           </figcaption>
         </figure>
 
@@ -374,6 +369,22 @@ function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: 
     },
   };
   const activeV = vessels[selectedVessel] ?? vessels.mare9;
+  function marker(id: string) {
+    return {
+      className: "ais-pt",
+      role: "button",
+      tabIndex: 0,
+      "aria-label": vessels[id].name,
+      "aria-pressed": selectedVessel === id,
+      onClick: () => setSelectedVessel(id),
+      onKeyDown(e: React.KeyboardEvent) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setSelectedVessel(id);
+        }
+      },
+    };
+  }
 
   return (
     <div className="site-dark s-ais">
@@ -407,6 +418,11 @@ function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: 
             <path d="M 0 180 L 90 168 L 145 190 L 210 186 L 260 220 L 360 212 L 470 230 L 600 210 L 600 240 L 0 240 Z" fill="#10252f" stroke="#2c6978" strokeWidth="1.2" />
             <path d="M 0 0 L 210 0 L 185 38 L 120 44 L 78 88 L 0 98 Z" fill="#10252f" stroke="#2c6978" strokeWidth="1.2" />
             <path d="M 435 0 L 600 0 L 600 72 L 542 84 L 495 50 L 448 30 Z" fill="#10252f" stroke="#2c6978" strokeWidth="1.2" />
+            <g stroke="#275463" strokeWidth="0.8" fill="none">
+              <path d="M0 109 83 99 130 56 193 50 226 0M0 119 86 110 134 68 198 60 243 0M420 0 437 39 492 63 544 96 600 84" />
+              <path d="M0 171 91 157 147 177 213 174 264 208 361 201 470 220 600 199" />
+              <path d="M10 45h90M10 60h73M38 5v65M52 5v65M570 5v60M554 5v60M476 15h124M500 30h100" strokeWidth="3" />
+            </g>
             {/* Radar range rings */}
             <g stroke="#1b5868" strokeWidth="0.7" fill="none" strokeDasharray="3 4">
               <circle cx="290" cy="124" r="46" />
@@ -428,19 +444,19 @@ function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: 
               <path d="M 162 172 Q 300 132 452 96" fill="none" stroke="#ef4444" strokeWidth="1.8" strokeDasharray="5 4" />
             )}
             {/* Markers */}
-            <g className="ais-pt" onClick={() => setSelectedVessel("barca")}>
-              <circle cx="226" cy="112" r="5" fill="#34d399" />
+            <g {...marker("barca")}>
+              <path d="M235 109 221 108l4 5-1 6Z" fill="#34d399" />
               <text x="158" y="99" fill="#99f6e4" fontSize="10" fontFamily="ui-monospace, monospace">BARCA-BRUMA-II</text>
             </g>
-            <g className="ais-pt" onClick={() => setSelectedVessel("cais4")}>
+            <g {...marker("cais4")}>
               <rect x="108" y="160" width="9" height="9" fill="#f59e0b" />
               <text x="58" y="186" fill="#fcd34d" fontSize="10" fontFamily="ui-monospace, monospace">CAIS 4 · 23h32</text>
             </g>
-            <g className="ais-pt" onClick={() => setSelectedVessel("farol")}>
+            <g {...marker("farol")}>
               <polygon points="486,88 492,102 480,102" fill="#f59e0b" />
               <text x="454" y="118" fill="#fde68a" fontSize="10" fontFamily="ui-monospace, monospace">FAROL VELHO</text>
             </g>
-            <g className="ais-pt" onClick={() => setSelectedVessel("mare9")}>
+            <g {...marker("mare9")}>
               <circle cx={diverted ? 388 : 422} cy={diverted ? 46 : 102} r="11" fill={diverted ? "#60a5fa33" : "#ef444433"} stroke={diverted ? "#60a5fa" : "#ef4444"} strokeDasharray="3 2" />
               <circle cx={diverted ? 388 : 422} cy={diverted ? 46 : 102} r="4.5" fill={diverted ? "#60a5fa" : "#ef4444"} />
               <text x={diverted ? 250 : 284} y={diverted ? 34 : 84} fill={diverted ? "#bfdbfe" : "#fecaca"} fontSize="10" fontWeight="700" fontFamily="ui-monospace, monospace">
@@ -459,7 +475,7 @@ function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: 
           <div className="ais-kv">
             <span>MMSI</span><code>{activeV.mmsi}</code>
             <span>Posição</span><code>{activeV.pos}</code>
-            <span>Status</span><strong className={diverted && selectedVessel === "mare9" ? "t-ok" : "t-warn"}>{activeV.status}</strong>
+            <span>Status</span><strong className={selectedVessel === "barca" || (diverted && selectedVessel === "mare9") ? "t-ok" : "t-warn"}>{activeV.status}</strong>
           </div>
           <p>{activeV.note}</p>
         </aside>
@@ -505,39 +521,27 @@ function MareVivaSite({ site, game, records, query, setQuery, onPin, onUnlockClu
     <div className="site-light s-mareviva">
       <header className="mv-header">
         <div className="mv-logo">
-          <i aria-hidden="true">≈</i>
+          <svg width="42" height="32" viewBox="0 0 42 32" fill="none" aria-hidden="true">
+            <path stroke="#055272" strokeWidth="6" d="M2 26 11 7l10 19L31 7l9 19" />
+            <path stroke="#149e9e" strokeWidth="5" d="M4 24h11L25 5h11" />
+          </svg>
           <strong>Maré Viva</strong>
-          <span>Engenharia Costeira</span>
         </div>
-        <nav className="mv-nav" aria-label="Menu corporativo">
-          <span>Dragagem</span>
-          <span>Obras</span>
-          <span>Licenças</span>
-          <span>Contato</span>
-        </nav>
+        <span>Engenharia costeira</span>
       </header>
 
       <section className="mv-hero">
-        <h2>Soluções rápidas de engenharia portuária em Santa Bruma</h2>
-        <p>{site.liveBody}</p>
-        <div className="mv-stats">
-          <div><strong>R$ 4,2M</strong><span>Contrato Lote 14-B</span></div>
-          <div><strong>Jan/2022</strong><span>Constituição CNPJ</span></div>
-          <div><strong>44.109.204</strong><span>Registro Comercial</span></div>
+        <div>
+          <h2>Dragagem e obras portuárias em Santa Bruma</h2>
+          <p>{site.liveBody.split("\n").slice(1).join("\n")}</p>
+          <button type="button" className="mv-inspect-btn" onClick={() => onOpenDevTools("exif")}>
+            <Icon app="olho" /> Inspecionar metadados (DevTools)
+          </button>
         </div>
+        <img src="./assets/foto-sede-mareviva.jpg" alt="Galpão azul e embarcações junto ao cais" />
       </section>
 
       <div className="mv-content">
-        <div className="mv-photo-card">
-          <div className="mv-photo-mock">
-            <span>foto-sede-mareviva.jpg</span>
-            <small>Imagem institucional · 1920×1080 · EXIF preservado no HTML</small>
-            <button type="button" className="mv-inspect-btn" onClick={() => onOpenDevTools("exif")}>
-              Inspecionar metadados (DevTools)
-            </button>
-          </div>
-        </div>
-
         <div className="mv-search">
           <input
             type="search"
@@ -549,6 +553,7 @@ function MareVivaSite({ site, game, records, query, setQuery, onPin, onUnlockClu
         </div>
 
         <div className="mv-records">
+          {!records.length && <p className="wb-empty">Nenhum projeto encontrado.</p>}
           {records.map((rec) => (
             <article key={rec.id} className="mv-card">
               <div className="jan-card-head">
@@ -580,30 +585,24 @@ function CaisEscuroSite({ site, game, records, query, setQuery, onPin, onUnlockC
   return (
     <div className="site-dark s-cais">
       <header className="bbs-head">
-        <pre className="bbs-ascii" aria-hidden="true">
-{`╔══ CAIS ESCURO :: /sb/forum.onion ══════════════════════════════╗
-║ Rede fechada de técnicos, estivadores e corretores do porto    ║
-╚════════════════════════════════════════════════════════════════╝`}
-        </pre>
+        <h1><span aria-hidden="true">~/</span>cais-escuro</h1>
         <div className="bbs-nav">
-          <span>[/geral]</span>
-          <span>[/mercado]</span>
-          <span>[/porto]</span>
-          <span>[/rf-barra]</span>
+          <Sections query={query} setQuery={setQuery}
+            links={{ "/geral": "", "/mercado": "proxy", "/draga": "draga", "/farol": "farol" }} />
           <input
             type="search"
             aria-label="Buscar neste site"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={site.searchPlaceholder ?? "grep tópicos..."}
+            placeholder="Buscar tópico ou apelido"
           />
         </div>
       </header>
 
       <div className="bbs-sticky">
         <div>
-          <strong>FIXADO :: @ponte_zero</strong>
-          <p><RichText text={site.liveBody} /></p>
+          <strong>Aviso de @ponte_zero</strong>
+          <p><RichText text={site.liveBody.replace(/^[^\n]+\n/, "")} /></p>
         </div>
         <div className="bbs-actions">
           <button type="button" className="bbs-btn-pri" onClick={() => openApp("Loja")}>
@@ -616,10 +615,10 @@ function CaisEscuroSite({ site, game, records, query, setQuery, onPin, onUnlockC
       </div>
 
       <div className="bbs-threads">
-        {records.map((rec, idx) => (
+        {records.map((rec) => (
           <article key={rec.id} className="bbs-post">
             <div className="bbs-post-head">
-              <span className="bbs-id">#{4012 + idx * 17}</span>
+              <span className="bbs-id">#{4012 + site.records.indexOf(rec) * 17}</span>
               <strong>{rec.title}</strong>
               <small><RichText text={rec.meta} /></small>
               <ClipButton site={site} rec={rec} game={game} onPin={onPin} />
@@ -641,8 +640,10 @@ function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue
   return (
     <div className="site-light s-nautica">
       <header className="nau-head">
-        <h1>Náutica &amp; Pesca</h1>
-        <p>{site.tagline}</p>
+        <div>
+          <h1>Náutica &amp; Pesca</h1>
+          <p>Diário de bordo de Renato Dantas</p>
+        </div>
         <input
           type="search"
           aria-label="Buscar neste site"
@@ -653,7 +654,8 @@ function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue
       </header>
       <div className="nau-grid">
         <main className="nau-posts">
-          {records.map((rec, idx) => (
+          {!records.length && <p className="wb-empty">Nenhuma postagem encontrada.</p>}
+          {records.map((rec) => (
             <article key={rec.id} className="nau-post">
               <div className="jan-card-head">
                 <div>
@@ -662,9 +664,9 @@ function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue
                 </div>
                 <ClipButton site={site} rec={rec} game={game} onPin={onPin} />
               </div>
-              {idx === 0 && (
+              {rec.id === "nd-barco" && (
                 <figure className="nau-fig">
-                  <img src="./assets/portrait_renato.jpg" alt="Renato Dantas na Marina Sul" />
+                  <img src="./assets/lancha-netuno-2021.jpg" alt="Netuno a bordo da lancha SB-409 na Marina Sul" />
                   <figcaption>
                     <strong>lancha-netuno-2021.jpg</strong>
                     <span>Marina Sul · Casco SB-409</span>
@@ -674,7 +676,7 @@ function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue
               <p><RichText text={rec.body} /></p>
               <div className="nau-tags">
                 {rec.tags.slice(0, 4).map((t) => (
-                  <span key={t}>#{t}</span>
+                  <button type="button" key={t} onClick={() => setQuery(t)}>#{t}</button>
                 ))}
               </div>
               <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
@@ -684,8 +686,8 @@ function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue
         <aside className="nau-side">
           <div className="nau-widget">
             <img src="./assets/portrait_renato.jpg" alt="" />
-            <h4>Sobre Renato Dantas</h4>
-            <p><RichText text={site.liveBody} /></p>
+            <h4>Renato Dantas</h4>
+            <p><RichText text={site.liveBody.replace(/^[^\n]+\n/, "")} /></p>
           </div>
           <div className="nau-widget">
             <h4>Minha Embarcação</h4>
@@ -704,13 +706,13 @@ function SaudeSite({ site, game, records, query, setQuery, onPin, onUnlockClue, 
   return (
     <div className="site-light s-saude">
       <div className="sau-topbar">
-        <span>SISTEMA ÚNICO · POSTO CENTRAL DA BAIXADA</span>
+        <span>Secretaria Municipal de Saúde</span>
         <span>Direção Clínica: Dr. Otávio Lemos</span>
       </div>
       <header className="sau-head">
         <div>
-          <h2>{site.title}</h2>
-          <p>{site.tagline}</p>
+          <h2>Posto Central da Baixada</h2>
+          <p>Boletins de saúde e filas de atendimento</p>
         </div>
         {site.archivedSnapshot && (
           <button type="button" className="sau-arch-btn" onClick={onToggleArchive}>
@@ -719,17 +721,16 @@ function SaudeSite({ site, game, records, query, setQuery, onPin, onUnlockClue, 
         )}
       </header>
 
-      <div className="sau-kpis">
-        <div><strong>0</strong><span>Óbitos oficiais (18-19/11/2021)</span></div>
-        <div><strong>14</strong><span>Famílias "emigradas / endereço inválido"</span></div>
-        <div><strong>ONLINE</strong><span>Ponte srv-saude-sync.sb</span></div>
-      </div>
-
       <div className="sau-body">
-        <figure className="chv-plate compact">
-          <img src="./assets/evidence_flood_2021.jpg" alt="Registro da enchente no Beco da Maré" />
-          <figcaption>Arquivo comunitário da enchente de 2021 · Lote 14-B (Beco da Maré).</figcaption>
-        </figure>
+        <aside className="sau-report">
+          <h3>Enchente de novembro de 2021</h3>
+          <img src="./assets/evidence_flood_2021.jpg" alt="Enchente no Beco da Maré, Lote 14-B" />
+          <dl>
+            <dt>Óbitos oficiais</dt><dd>0</dd>
+            <dt>Famílias com endereço inválido</dt><dd>14</dd>
+          </dl>
+          <small>Sincronização ativa em srv-saude-sync.sb</small>
+        </aside>
         <input
           type="search"
           className="sau-search"
@@ -739,6 +740,7 @@ function SaudeSite({ site, game, records, query, setQuery, onPin, onUnlockClue, 
           placeholder="Buscar boletins ou filas..."
         />
         <div className="sau-list">
+          {!records.length && <p className="wb-empty">Nenhum boletim ou fila encontrado.</p>}
           {records.map((rec) => (
             <article key={rec.id} className="sau-row">
               <div className="jan-card-head">
@@ -767,8 +769,8 @@ function ClimaFarolSite({ site, game, records, onPin, onUnlockClue, openApp }: S
     <div className="site-dark s-clima">
       <header className="clm-head">
         <div>
-          <strong>ESTAÇÃO METEOROLÓGICA · FAROL VELHO</strong>
-          <small>Feed serial farol-tx.sb · Bateria de emergência</small>
+          <strong>Estação meteorológica do Farol Velho</strong>
+          <small>farol-tx.sb operando na bateria de emergência</small>
         </div>
         <button
           type="button"
@@ -780,22 +782,27 @@ function ClimaFarolSite({ site, game, records, onPin, onUnlockClue, openApp }: S
       </header>
 
       <div className="clm-metrics">
-        <div><span>VENTO</span><strong>28 kt SE</strong></div>
-        <div><span>MARÉ</span><strong>+1.4 m</strong></div>
-        <div><span>CHUVA</span><strong>18 mm/h</strong></div>
-        <div className="alert"><span>PACOTE BRUTO</span><strong>149 B (+85 B)</strong></div>
+        <div><span>Vento</span><strong>28 kt SE</strong></div>
+        <div><span>Maré</span><strong>+1.4 m</strong></div>
+        <div><span>Chuva</span><strong>18 mm/h</strong></div>
+        <div className="alert"><span>Pacote bruto</span><strong>149 B (+85 B)</strong></div>
       </div>
 
       <div className="clm-scope">
         <svg viewBox="0 0 600 130" className="radar-svg" aria-label="Osciloscópio de telemetria do Farol Velho">
           <rect width="600" height="130" fill="#070d14" />
+          <g stroke="#193143" strokeWidth=".5">
+            {Array.from({ length: 25 }, (_, i) => (
+              <path key={i} d={`M${16 + i * 24} 14v96`} />
+            ))}
+          </g>
           {[32, 65, 98].map((y) => (
             <line key={y} x1="0" y1={y} x2="600" y2={y} stroke="#1f3447" strokeWidth="0.7" />
           ))}
           <rect x="16" y="14" width="234" height="96" fill="#38bdf80b" stroke="#38bdf844" strokeDasharray="3 3" />
-          <text x="24" y="28" fill="#7dd3fc" fontSize="9.5" fontFamily="ui-monospace, monospace">0x00..0x3F · CABEÇALHO SENSOR (64 B)</text>
+          <text x="24" y="28" fill="#7dd3fc" fontSize="9.5" fontFamily="ui-monospace, monospace">0x00–0x3F   Sensor (64 B)</text>
           <rect x="256" y="14" width="328" height="96" fill="#f59e0b14" stroke="#f59e0b88" strokeDasharray="4 3" />
-          <text x="266" y="28" fill="#fcd34d" fontSize="9.5" fontFamily="ui-monospace, monospace">0x40..0x94 · EXCESSO BRUTO (+85 BYTES HEX)</text>
+          <text x="266" y="28" fill="#fcd34d" fontSize="9.5" fontFamily="ui-monospace, monospace">0x40–0x94   Dados extras (85 B)</text>
           <path
             d="M 16 65 L 60 65 L 74 52 L 88 78 L 104 65 L 180 65 L 194 58 L 208 72 L 222 65 L 256 65 L 266 36 L 274 96 L 284 32 L 294 98 L 304 38 L 316 92 L 328 34 L 340 94 L 352 40 L 364 88 L 376 38 L 388 94 L 402 42 L 414 90 L 428 34 L 442 96 L 456 42 L 470 86 L 484 38 L 498 92 L 512 40 L 526 88 L 542 36 L 558 92 L 574 65 L 584 65"
             fill="none"
@@ -837,7 +844,7 @@ function WebmailSite({ site, game, records, query, setQuery, onPin, onUnlockClue
   return (
     <div className="site-light s-webmail">
       <header className="wm-bar">
-        <strong>Santa Bruma Webmail</strong>
+        <strong><Icon app="Mensagens" /> Correio de Santa Bruma</strong>
         <input
           type="search"
           aria-label="Buscar neste site"
@@ -847,19 +854,14 @@ function WebmailSite({ site, game, records, query, setQuery, onPin, onUnlockClue
         />
       </header>
       <div className="wm-grid">
-        <aside className="wm-folders">
-          <div className="wm-folder active">Caixa de Entrada ({records.length})</div>
-          <div className="wm-folder">Enviados</div>
-          <div className="wm-folder">Rascunhos</div>
-          <div className="wm-folder">Arquivo Municipal</div>
-        </aside>
-
         <div className="wm-list" aria-label="Mensagens indexadas">
+          <h3>Caixa de entrada <span>{records.length}</span></h3>
           {records.map((rec) => (
             <button
               key={rec.id}
               type="button"
               className={"wm-msg-row" + (active?.id === rec.id ? " active" : "")}
+              aria-pressed={active?.id === rec.id}
               onClick={() => setSelectedId(rec.id)}
             >
               <strong>{rec.title}</strong>
@@ -903,8 +905,8 @@ export function NewTabPage({
   const discovered = websitesCatalog.filter((w) => game.discoveredWebsites.has(w.domain));
   return (
     <div className="wb-newtab">
-      <h2>Rede Interna · Santa Bruma (.sb)</h2>
-      <p>Sites mapeados na sua estação. Clique para abrir ou digite qualquer domínio na barra de endereço.</p>
+      <h2>Sites de Santa Bruma</h2>
+      <p>Para visitar um site fora da lista, digite o domínio na barra de endereço.</p>
       <div className="wb-dial-grid">
         {discovered.map((w) => {
           const meta = SITE_META[w.domain] ?? { short: w.domain, color: "#334155", glyph: "SB", protocol: "http" };

@@ -267,20 +267,12 @@ export type SideGigDef = Readonly<{
   };
 }>;
 
-export type DeductionSlotDef = Readonly<{
-  id: string;
-  prompt: string;
-  answer: string;
-  category: "pessoa" | "hora" | "local" | "prova" | "motivo";
-}>;
-
 export type DeductionChapterDef = Readonly<{
   id: string;
   number: string;
   title: string;
   summary: string;
-  template: string; // uses {{slotId}} placeholders
-  slots: readonly DeductionSlotDef[];
+  findings: readonly import("./board.ts").Finding[];
   xpReward: number;
   unlockAnyClues?: readonly string[];
   lockedTeaser?: string;

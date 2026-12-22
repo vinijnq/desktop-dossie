@@ -1,3 +1,4 @@
+import { AppIcon } from "./StationArt";
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Game, saveKey, saveSlotKey, type RollResult, type SaveSlotId, type ServerId } from "../kernel";
@@ -16,7 +17,7 @@ import { TracoApp } from "./tools/TracoApp";
 import { ClonadorApp } from "./tools/ClonadorApp";
 import { FilesApp, TerminalApp } from "./StationTools";
 import { CommsApp } from "./CommsApp";
-import { GigsApp, ShopApp } from "./EconomyApp";
+import { GigsApp, ShopApp, type ShopTab } from "./EconomyApp";
 import { ContractApp, FluxoMental, RpgSheetApp, type SlotSummary } from "./RpgSheet";
 import { DeductionBoard } from "./DeductionBoard";
 import { DiceOverlay } from "./DiceOverlay";
@@ -111,6 +112,7 @@ function Desktop() {
   const [rainOn, setRainOn] = useState(false);
   const [activeRoll, setActiveRoll] = useState<RollResult | null>(null);
   const [eventResult, setEventResult] = useState<string>("");
+  const [shopTab, setShopTab] = useState<ShopTab>("tools");
   const [pinRequest, setPinRequest] = useState<{ id: string } | null>(null);
   function showPin(id: string) {
     setPinRequest({ id });
@@ -204,6 +206,7 @@ function Desktop() {
     lastAutosavedDay.current = 1;
     setGame(applyStoredOpenRouterPrefs(new Game("forense")));
     setSaved(null);
+    setShopTab("tools");
     refreshSlots();
     setHost("estacao-local");
     setActiveRoll(null);
@@ -290,7 +293,12 @@ function Desktop() {
           <ContractApp
             game={game}
             saved={saved}
+            openBills={() => {
+              setShopTab("bills");
+              action("Loja");
+            }}
             slots={slots}
+            showPin={showPin}
             feedback={feedback}
             checkpoint={checkpoint}
             saveToSlot={saveToSlot}
@@ -356,7 +364,7 @@ function Desktop() {
       case "Bicos":
         return <GigsApp game={game} update={update} />;
       case "Loja":
-        return <ShopApp game={game} update={update} openApp={(a) => action(a)} />;
+        return <ShopApp tab={shopTab} setTab={setShopTab} game={game} update={update} openApp={(a) => action(a)} />;
       case "Ficha RPG":
         return <RpgSheetApp game={game} update={update} />;
       case "Mural":
@@ -394,7 +402,7 @@ function Desktop() {
         aria-current={isCurrent || undefined}
         onClick={() => action(name, isCurrent ? "min" : "focus")}
       >
-        <Icon app={name} />
+        <AppIcon app={name} />
         <span>{name}</span>
         {badge && <em className="dock-badge">{badge}</em>}
       </button>
@@ -428,12 +436,12 @@ function Desktop() {
           <Icon app="seta" />
         </button>
 
-        {active && <span className="current">{active.name}</span>}
+        <span className="current">{game.started ? active?.name : "Operação Tabela Zero"}</span>
 
         <div className="hud-pills">
-          <div className="hud-stats">
+          <div className="hud-stats" hidden={!game.started}>
             <span className="hud-chip day-chip" title="Dia e Turno">
-              <Icon app="relogio" /> Dia {game.day}/7 · {game.phase}
+              <Icon app="relogio" /> Dia {game.day}/7, {game.phase}
             </span>
             <span className="hud-chip cash-chip" title="Saldo disponível">
               R$ {game.cash}
@@ -445,7 +453,8 @@ function Desktop() {
               Calor {game.heat}%{game.expurgoActive ? " · EXPURGO!" : ""}
             </span>
             <span className="hud-chip vital-chip" title="Fôlego (Saúde) e Moral (Sanidade)">
-              Fôlego {game.health}/{game.maxHealth} · Moral {game.morale}/{game.maxMorale}
+              <span>Fôlego {game.health}/{game.maxHealth}</span>
+              <span>Moral {game.morale}/{game.maxMorale}</span>
             </span>
           </div>
           {game.started && !game.ending && (
@@ -460,7 +469,7 @@ function Desktop() {
               }}
             >
               <Icon app="passo" />
-              <span>Avançar Turno</span>
+              <span>Avançar turno</span>
             </button>
           )}
           <button
@@ -471,7 +480,7 @@ function Desktop() {
             onClick={() => setConfigOpen(true)}
           >
             <Icon app="config" />
-            <span>{aiLive ? "IA: ON" : "Config IA"}</span>
+            <span>{aiLive ? "IA ligada" : "Config IA"}</span>
           </button>
           <button
             type="button"
@@ -482,7 +491,7 @@ function Desktop() {
             onClick={() => setRainOn(sound.toggleAmbient())}
           >
             <Icon app="chuva" />
-            <span>{rainOn ? "Chuva: ON" : "Chuva"}</span>
+            <span>{rainOn ? "Chuva ligada" : "Chuva"}</span>
           </button>
           <button
             type="button"
@@ -502,7 +511,7 @@ function Desktop() {
         <Menu label="Santa Bruma" anchor={menu} dismiss={() => setMenu(null)}>
           {baseApps.map((name, idx) => (
             <button key={name} type="button" role="menuitem" onClick={() => action(name)}>
-              <Icon app={name} />
+              <AppIcon app={name} />
               <span>{name}</span>
               <small>Alt+{idx === 9 ? 0 : idx + 1}</small>
             </button>
@@ -510,7 +519,7 @@ function Desktop() {
           {ownedToolApps.length > 0 && <hr />}
           {ownedToolApps.map((name) => (
             <button key={name} type="button" role="menuitem" onClick={() => action(name)}>
-              <Icon app={name} />
+              <AppIcon app={name} />
               <span>{name}</span>
             </button>
           ))}
@@ -573,12 +582,9 @@ function Desktop() {
 
       <DiceOverlay roll={activeRoll} onClose={() => setActiveRoll(null)} />
 
-      <ConfigModal
-        game={game}
-        open={configOpen}
-        onClose={() => setConfigOpen(false)}
-        update={update}
-      />
+      {configOpen && (
+        <ConfigModal game={game} onClose={() => setConfigOpen(false)} update={update} />
+      )}
 
       {game.activeMonologue && !game.dailyModal && (
         <div

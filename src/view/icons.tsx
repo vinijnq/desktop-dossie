@@ -96,7 +96,8 @@ export function Waves() {
       stroke="currentColor"
       strokeWidth="1.8"
     >
-      <path d="M1 9L12 3L23 9M1 13L12 7L23 13M1 17L12 11L23 17M1 21L12 15L23 21" />
+      <path fill="currentColor" stroke="none" d="M7 6 12 1l5 5ZM9 8h6v3H9zm0 4h6l1 6-4-1-4 1Z" />
+      <path strokeWidth="1.5" d="m1 7 6 2-6 2m22-4-6 2 6 2M1 19q3 3 7 1t8 0 7-1" />
     </svg>
   );
 }

@@ -195,18 +195,21 @@ export function GigsApp({ game, update }: { game: Game; update: () => void }) {
   );
 }
 
-type ShopTab = "tools" | "office" | "intel" | "gear" | "consumables" | "bills" | "ledger";
+export type ShopTab = "tools" | "office" | "intel" | "gear" | "consumables" | "bills" | "ledger";
 
 export function ShopApp({
+  tab,
+  setTab,
   game,
   update,
   openApp,
 }: {
+  tab: ShopTab;
+  setTab: (tab: ShopTab) => void;
   game: Game;
   update: () => void;
   openApp: (a: App) => void;
 }) {
-  const [tab, setTab] = useState<ShopTab>("tools");
   const [notice, setNotice] = useState("");
 
   const surge = game.getHeatSurgeMultiplier();
@@ -357,7 +360,7 @@ export function ShopApp({
                               update();
                             }}
                           >
-                            Comprar · R$ {effCost}
+                            Comprar
                           </button>
                         ) : t.interfaceMode === "app" && t.appName ? (
                           <button
@@ -438,7 +441,7 @@ export function ShopApp({
                               update();
                             }}
                           >
-                            Instalar · R$ {u.cost}
+                            Instalar
                           </button>
                         )}
                       </div>
@@ -612,7 +615,7 @@ export function ShopApp({
                               update();
                             }}
                           >
-                            Comprar · R$ {effCost}
+                            Comprar
                           </button>
                         )}
                       </div>
@@ -651,7 +654,7 @@ export function ShopApp({
                             update();
                           }}
                         >
-                          Comprar · R$ {c.cost}
+                          Comprar
                         </button>
                         {qty > 0 && (
                           <button
@@ -827,13 +830,13 @@ export function ShopApp({
                 </div>
               </div>
 
-              <table className="ledger-table">
+              <table className="ledger-table bank-ledger">
                 <thead>
                   <tr>
-                    <th>DATA</th>
-                    <th>DESCRIÇÃO</th>
-                    <th className="num">VALOR</th>
-                    <th className="num">SALDO</th>
+                    <th>Data</th>
+                    <th>Descrição</th>
+                    <th className="num">Valor</th>
+                    <th className="num">Saldo</th>
                   </tr>
                 </thead>
                 <tbody>

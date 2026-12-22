@@ -101,11 +101,11 @@ export function ComparadorApp({
       <div className="cmp-topbar">
         <div className="tool-topbar-group">
           <span className="cmp-wordmark">Comparador Forense</span>
-          <span className="cmp-meta">{current.title} · {changedCount} divergência(s)</span>
+          <span className="cmp-meta">{current.title} ({changedCount} {changedCount === 1 ? "divergência" : "divergências"})</span>
         </div>
         <div className="tool-topbar-group">
           <span className={"cmp-stamp " + (solved ? "ok" : "warn")}>
-            {solved ? "AUDITADO" : "PENDENTE"}
+            {solved ? "Autenticado" : "A verificar"}
           </span>
           {solved && (
             <button
@@ -161,8 +161,8 @@ export function ComparadorApp({
 
         <section className="comp-pane">
           <div className="comp-rev-head">
-            <div className="comp-rev-col left">{current.leftRev}</div>
-            <div className="comp-rev-col right">{current.rightRev}</div>
+            <div className="comp-rev-col left"><strong>Original</strong>{current.leftRev}</div>
+            <div className="comp-rev-col right"><strong>Revisão</strong>{current.rightRev}</div>
           </div>
 
           <div className="comp-lines">
@@ -190,7 +190,7 @@ export function ComparadorApp({
                   </span>
                   <span className="comp-cell right">
                     <i className="comp-ln">{row.num}</i>
-                    <i className="comp-mark">{row.changed ? "~" : " "}</i>
+                    <i className="comp-mark">{row.changed ? "+" : " "}</i>
                     <span className="comp-txt">{row.right}</span>
                   </span>
                 </button>

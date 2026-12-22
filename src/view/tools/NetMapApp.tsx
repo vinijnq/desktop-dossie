@@ -121,7 +121,7 @@ export function NetMapApp({
     <div className="noir-app netmap-app">
       <div className="nm-topbar">
         <div className="tool-topbar-group">
-          <span className="nm-wordmark">NETMAP // NOC</span>
+          <span className="nm-wordmark">Rede de Santa Bruma</span>
           <span className="nm-nic">eth0 · {serverMap[activeHost].ip}</span>
           <span className="tool-meta">
             {discovered.length}/{serversCatalog.length} nós · {game.unlockedServers.size} abertos
@@ -175,7 +175,7 @@ export function NetMapApp({
             <svg
               viewBox="0 0 700 430"
               className="netmap-svg"
-              role="img"
+              role="group"
               aria-label="Mapa de topologia da rede de Santa Bruma"
             >
               <defs>
@@ -210,8 +210,8 @@ export function NetMapApp({
                   <text
                     x={band.x + 10}
                     y={54}
-                    fill="#4c7a82"
-                    fontSize="9"
+                    fill="#87b4ba"
+                    fontSize="10"
                     fontFamily="ui-monospace, monospace"
                   >
                     {band.cidr}
@@ -250,6 +250,7 @@ export function NetMapApp({
                     className={"nm-node" + (isSel ? " selected" : "")}
                     tabIndex={0}
                     role="button"
+                    aria-pressed={isSel}
                     aria-label={`${srv.id} (${open ? "aberto" : "trancado"})`}
                     onClick={() => setSelectedId(srv.id)}
                     onKeyDown={(e) => {
@@ -289,7 +290,7 @@ export function NetMapApp({
                       x={pos.x - 41}
                       y={pos.y - 9}
                       fill="#eef1f3"
-                      fontSize="10.5"
+                      fontSize="11"
                       fontWeight="700"
                       fontFamily="ui-monospace, monospace"
                     >
@@ -299,7 +300,7 @@ export function NetMapApp({
                       x={pos.x - 52}
                       y={pos.y + 6}
                       fill="#95a4b3"
-                      fontSize="9.5"
+                      fontSize="10"
                       fontFamily="ui-monospace, monospace"
                     >
                       {srv.ip}
@@ -308,10 +309,10 @@ export function NetMapApp({
                       x={pos.x - 52}
                       y={pos.y + 19}
                       fill={open ? "#83c99e" : "#e3b86d"}
-                      fontSize="9"
+                      fontSize="10"
                       fontFamily="ui-monospace, monospace"
                     >
-                      {isPivot ? "PIVÔ ATIVO" : open ? "SESSÃO ABERTA" : `BLOQUEADO · +${srv.heatCost}%`}
+                      {isPivot ? "Pivô ativo" : open ? "Sessão aberta" : `Bloqueado +${srv.heatCost}%`}
                     </text>
                   </g>
                 );
@@ -339,8 +340,9 @@ export function NetMapApp({
                         onClick={() => setSelectedId(srv.id)}
                       >
                         <td className="mono-cell">
-                          {activeHost === srv.id ? "* " : ""}
-                          {srv.id}
+                          <button type="button" aria-pressed={selected.id === srv.id}>
+                            {activeHost === srv.id ? "* " : ""}{srv.id}
+                          </button>
                         </td>
                         <td className="mono-cell">{srv.ip}</td>
                         <td>{srv.zone}</td>
@@ -377,7 +379,7 @@ export function NetMapApp({
           </p>
 
           <div className="nm-ports">
-            <div className="nm-section-label">Superfície de portas</div>
+            <div className="nm-section-label">Portas e serviços</div>
             <table className="tool-table compact">
               <thead>
                 <tr>

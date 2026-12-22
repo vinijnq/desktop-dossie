@@ -240,6 +240,7 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
               <button
                 key={item.key}
                 className={"file-row" + (active ? " active" : "")}
+                data-format={item.name.split(".").pop()}
                 data-window-primary-focus={active || undefined}
                 aria-pressed={active}
                 aria-haspopup="menu"
@@ -305,6 +306,7 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
                 type="text"
                 autoFocus={editing.mode === "criar"}
                 aria-label="Nome do arquivo"
+                placeholder="Nome do arquivo"
                 value={editing.name}
                 disabled={editing.mode === "editar"}
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
@@ -312,10 +314,10 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
               <textarea
                 autoFocus={editing.mode === "editar"}
                 aria-label="Conteúdo da nota"
+                placeholder="Escreva uma nota…"
                 rows={9}
                 value={editing.body}
                 onChange={(e) => setEditing({ ...editing, body: e.target.value })}
-                placeholder="Escreva hipóteses, senhas, timestamps..."
               />
               <div className="inline-actions">
                 <button type="submit" className="btn-accent">
@@ -710,9 +712,7 @@ export function TerminalApp({
     <div className="noir-app terminal-app">
       <div className="term-tabs">
         <div className="term-tab-left">
-          <span className="term-tab-active">
-            investigador@{host}: ~/{activeFolder.toLowerCase()}
-          </span>
+          <Icon app="Terminal" />
           <select
             aria-label="Host do terminal"
             value={host}
@@ -725,17 +725,17 @@ export function TerminalApp({
               .filter((s) => game.discoveredServers.has(s.id))
               .map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.id} {game.unlockedServers.has(s.id) ? "●" : "🔒"}
+                  {s.id}{game.unlockedServers.has(s.id) ? "" : " (bloqueado)"}
                 </option>
               ))}
           </select>
         </div>
         <div className="term-tab-stats">
           <span className={game.proxyEnabled ? "t-ok" : "t-muted"}>
-            TORMENTA: {game.proxyEnabled ? `ON (${game.proxyCharges})` : `OFF (${game.proxyCharges})`}
+            Tormenta {game.proxyEnabled ? "ativa" : "inativa"} ({game.proxyCharges})
           </span>
           <span className={game.heat >= 60 ? "t-err" : game.heat >= 30 ? "t-warn" : "t-sea"}>
-            CALOR: {game.heat}%
+            Calor {game.heat}%
           </span>
         </div>
       </div>
@@ -748,7 +748,8 @@ export function TerminalApp({
         }}
       >
         <div className="term-motd">
-          BrumaOS 4.18.2-lts · Estação Sala 304 — digite &apos;ajuda&apos; ou &apos;tools&apos;
+          <strong>BrumaOS 4.18.2-lts</strong> &nbsp; Sala 304
+          <br />Digite <b>ajuda</b> para ver os comandos ou <b>tools</b> para listar ferramentas.
         </div>
 
         {lines.map((entry, idx) => (
@@ -825,13 +826,11 @@ export function TerminalApp({
 
       <div className="term-statusbar">
         <span>
-          {host} · ~/{activeFolder.toLowerCase()} · proxy{" "}
-          {game.proxyEnabled ? `on (${game.proxyCharges})` : `off (${game.proxyCharges})`} · calor{" "}
-          {game.heat}%
+          {host}:~/{activeFolder.toLowerCase()}
         </span>
         <span>
-          cli:{" "}
-          {installedCli.length ? installedCli.map((t) => t.cmd).join(" · ") : "nenhum instalado"}
+          Ferramentas{" "}
+          {installedCli.length ? installedCli.map((t) => t.cmd).join(" · ") : "nenhuma instalada"}
         </span>
       </div>
     </div>

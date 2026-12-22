@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Game } from "../kernel";
 import {
   defaultOpenRouterModel,
@@ -13,6 +13,7 @@ import {
   saveStoredOpenRouterPrefs,
 } from "./openrouter-storage";
 import { getNativeNpcBridge, subscribeNativeNpcBridge, type BridgeTestResult } from "./npc-bridge";
+import { AudioSettings, FontSizeButton } from "./Preferences";
 import { Icon } from "./icons";
 
 function maskApiKey(key: string): string {
@@ -23,12 +24,10 @@ function maskApiKey(key: string): string {
 
 export function ConfigModal({
   game,
-  open,
   onClose,
   update,
 }: {
   game: Game;
-  open: boolean;
   onClose: () => void;
   update: () => void;
 }) {
@@ -42,23 +41,13 @@ export function ConfigModal({
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<BridgeTestResult | null>(null);
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [section, setSection] = useState<"Conexão" | "Modelos" | "Leitura e áudio">("Conexão");
   useEffect(() => {
-    if (!open) return;
-    const current = loadStoredOpenRouterKey();
-    setSavedKey(current);
-    setKeyInput(current);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, onClose]);
-
-  if (!open) return null;
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
 
   const activeModel = game.aiConfig.model.trim() || bridge?.model || defaultOpenRouterModel;
   const modelValid = isNpcModel(activeModel);
@@ -135,13 +124,11 @@ export function ConfigModal({
   function handleSelectPreset(modelId: string) {
     setTestResult(null);
     persistPrefs(game.aiConfig.enabled, modelId);
-    setStatusNotice({
-      kind: "info",
-      text: `Modelo selecionado: ${modelId}.`,
-    });
+    setStatusNotice(null);
   }
 
   async function handleTestConnection() {
+    setStatusNotice(null);
     setTesting(true);
     setTestResult(null);
     const candidateKey = keyInput.trim() || savedKey;
@@ -182,10 +169,10 @@ export function ConfigModal({
   }
 
   return (
-    <div
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
       className="modal-backdrop config-backdrop"
-      role="dialog"
-      aria-modal="true"
       aria-label="Configurações e OpenRouter"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -194,15 +181,15 @@ export function ConfigModal({
       <div className="config-modal">
         <header className="config-head">
           <div>
-            <h2>Configurações &amp; IA OpenRouter</h2>
+            <h2>Configurações</h2>
           </div>
           <div className="config-head-right">
             <span className={"status-rule " + (isLive ? "ok" : hasKeyAvailable ? "wait" : "")}>
               {isLive
-                ? `OpenRouter Ativo · ${activeModel}`
+                ? "OpenRouter ativo"
                 : hasKeyAvailable
                   ? "Chave pronta (Offline)"
-                  : "Offline Determinístico"}
+                  : "Modo offline"}
             </span>
             <button
               type="button"
@@ -215,249 +202,229 @@ export function ConfigModal({
           </div>
         </header>
 
-        <div className="config-body">
-          <section className="config-section">
-            <div className="record-top">
-              <div>
-                <h3>Modo de Conversa com NPCs</h3>
-                <p className="muted-note">
-                  Por padrão, todas as 12 personagens funcionam <strong>100% offline</strong> sem
-                  custo. Ative a OpenRouter para respostas improvisadas em tempo real (validadas
-                  contra as regras do caso).
-                </p>
-              </div>
-              <button
-                type="button"
-                className={game.aiConfig.enabled ? "btn-accent" : "btn-ghost"}
-                aria-pressed={game.aiConfig.enabled}
-                disabled={!modelValid || (!game.aiConfig.enabled && !hasKeyAvailable)}
-                onClick={() => {
-                  const next = !game.aiConfig.enabled;
-                  persistPrefs(next, activeModel);
-                  setStatusNotice({
-                    kind: next ? "ok" : "info",
-                    text: next
-                      ? `IA OpenRouter ativada com ${activeModel}.`
-                      : "Modo offline determinístico reativado.",
-                  });
-                }}
-              >
-                {game.aiConfig.enabled ? "OpenRouter: ATIVADO" : "Ativar OpenRouter"}
-              </button>
-            </div>
-            <div className="config-bridge-note">
-              <i className={"status-dot " + (bridge ? "online" : "offline")} aria-hidden="true" />
-              <span>{bridgeLabel}</span>
-            </div>
-          </section>
-
-          <section className="config-section">
-            <div className="record-top">
-              <div>
-                <h3>
-                  <Icon app="chave" /> Chave de API OpenRouter
-                </h3>
-                <p className="muted-note">
-                  Crie ou copie sua chave em <code className="inline-code">openrouter.ai/keys</code>.
-                  Ela fica salva apenas neste dispositivo (separada dos arquivos de save).
-                </p>
-              </div>
-              {hasLocalKey && (
-                <span className="status-rule ok" aria-label="Chave local configurada">
-                  Salva: {maskApiKey(savedKey)}
-                </span>
-              )}
-            </div>
-
-            {bridge?.hasEnvKey && !hasLocalKey && (
-              <div className="inline-banner">
-                Chave detectada no ambiente (<code className="inline-code">OPENROUTER_API_KEY</code>).
-                Você já pode ativar a IA diretamente ou informar outra chave abaixo.
-              </div>
-            )}
-
-            <form className="key-input-row" onSubmit={handleSaveKey}>
-              <input
-                type={showKey ? "text" : "password"}
-                aria-label="Chave de API OpenRouter"
-                placeholder="sk-or-v1-..."
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={256}
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-              />
-              <button
-                type="button"
-                className="btn-ghost"
-                aria-label={showKey ? "Ocultar chave" : "Mostrar chave"}
-                onClick={() => setShowKey((v) => !v)}
-              >
-                <Icon app="olho" />
-                <span>{showKey ? "Ocultar" : "Mostrar"}</span>
-              </button>
-              <button type="submit" className="btn-accent">
-                Salvar chave
-              </button>
-              {(hasLocalKey || keyInput.trim()) && (
-                <button type="button" className="btn-danger" onClick={handleClearKey}>
-                  Limpar chave
-                </button>
-              )}
-            </form>
-          </section>
-
-          <section className="config-section">
-            <div className="record-top">
-              <div>
-                <h3>Seleção de Modelo</h3>
-                <p className="muted-note">
-                  Escolha um modelo recomendado ou informe qualquer identificador da OpenRouter (
-                  <code className="inline-code">provedor/modelo</code>).
-                </p>
-              </div>
-              <span className={"status-rule " + (modelValid ? "ok" : "wait")}>
-                {modelValid ? activeModel : "Formato inválido"}
-              </span>
-            </div>
-
-            <div className="model-preset-list" role="group" aria-label="Modelos recomendados">
-              {openRouterModelPresets.map((preset) => {
-                const selected = activeModel.toLowerCase() === preset.id.toLowerCase();
-                return (
+        <nav className="config-nav" aria-label="Preferências">
+          {(["Conexão", "Modelos", "Leitura e áudio"] as const).map((name) => (
+            <button key={name} aria-pressed={name === section} onClick={() => setSection(name)}>
+              {name}
+            </button>
+          ))}
+        </nav>
+        <div className="config-body" key={section}>
+          {section === "Conexão" && (
+            <>
+              <section className="config-section">
+                <div className="record-top">
+                  <div>
+                    <h3>Conversas com personagens</h3>
+                    <p className="muted-note">
+                      Os personagens respondem mesmo sem internet. Com a OpenRouter, o modelo
+                      improvisa respostas seguindo as regras do caso.
+                    </p>
+                  </div>
                   <button
-                    key={preset.id}
                     type="button"
-                    aria-pressed={selected}
-                    className={"model-preset-row" + (selected ? " selected" : "")}
-                    onClick={() => handleSelectPreset(preset.id)}
+                    className={game.aiConfig.enabled ? "btn-accent" : "btn-ghost"}
+                    aria-pressed={game.aiConfig.enabled}
+                    disabled={!modelValid || (!game.aiConfig.enabled && !hasKeyAvailable)}
+                    onClick={() => {
+                      const next = !game.aiConfig.enabled;
+                      persistPrefs(next, activeModel);
+                      setStatusNotice({
+                        kind: next ? "ok" : "info",
+                        text: next
+                          ? `IA OpenRouter ativada com ${activeModel}.`
+                          : "Modo offline determinístico reativado.",
+                      });
+                    }}
                   >
-                    <div className="preset-main">
-                      <strong>{preset.label}</strong>
-                      <code className="preset-id">{preset.id}</code>
-                      <small>{preset.summary}</small>
-                    </div>
-                    <span className="preset-tag">{preset.badge}</span>
+                    {game.aiConfig.enabled ? "Desativar OpenRouter" : "Ativar OpenRouter"}
                   </button>
-                );
-              })}
-            </div>
-
-            <div className="custom-model-row">
-              <label htmlFor="config-custom-model">Modelo personalizado (OpenRouter ID)</label>
-              <div className="connect-row">
-                <input
-                  id="config-custom-model"
-                  type="text"
-                  aria-label="Modelo OpenRouter personalizado"
-                  aria-invalid={!modelValid}
-                  placeholder={defaultOpenRouterModel}
-                  maxLength={128}
-                  value={game.aiConfig.model}
-                  onChange={(e) => {
-                    const nextModel = e.target.value;
-                    setTestResult(null);
-                    persistPrefs(game.aiConfig.enabled, nextModel);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  disabled={testing}
-                  onClick={handleTestConnection}
-                >
-                  {testing ? "Testando..." : "Testar conexão"}
+                </div>
+                <div className="config-bridge-note">
+                  <i className={"status-dot " + (bridge ? "online" : "offline")} aria-hidden="true" />
+                  <span>{bridgeLabel}</span>
+                </div>
+                <button className="config-model-link" onClick={() => setSection("Modelos")}>
+                  <span>Modelo de conversa</span>
+                  <strong>{activeModel}</strong>
+                  <span aria-hidden="true">→</span>
                 </button>
+              </section>
+
+              <section className="config-section">
+                <div className="record-top">
+                  <div>
+                    <h3>
+                      <Icon app="chave" /> Chave de API OpenRouter
+                    </h3>
+                    <p className="muted-note">
+                      Crie ou copie sua chave em <code className="inline-code">openrouter.ai/keys</code>.
+                      A chave fica neste dispositivo, separada do progresso salvo.
+                    </p>
+                  </div>
+                  {hasLocalKey && (
+                    <span className="ok-text saved-key" aria-label="Chave local configurada">
+                      Salva: {maskApiKey(savedKey)}
+                    </span>
+                  )}
+                </div>
+
+                {bridge?.hasEnvKey && !hasLocalKey && (
+                  <div className="inline-banner">
+                    Chave detectada no ambiente (<code className="inline-code">OPENROUTER_API_KEY</code>).
+                    Você já pode ativar a IA diretamente ou informar outra chave abaixo.
+                  </div>
+                )}
+
+                <form className="key-input-row" onSubmit={handleSaveKey}>
+                  <input
+                    type={showKey ? "text" : "password"}
+                    aria-label="Chave de API OpenRouter"
+                    placeholder="sk-or-v1-..."
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={256}
+                    value={keyInput}
+                    onChange={(e) => setKeyInput(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    aria-label={showKey ? "Ocultar chave" : "Mostrar chave"}
+                    onClick={() => setShowKey((v) => !v)}
+                  >
+                    <Icon app="olho" />
+                    <span>{showKey ? "Ocultar" : "Mostrar"}</span>
+                  </button>
+                  <button type="submit" className="btn-accent">
+                    Salvar chave
+                  </button>
+                  {(hasLocalKey || keyInput.trim()) && (
+                    <button type="button" className="btn-danger" onClick={handleClearKey}>
+                      Limpar chave
+                    </button>
+                  )}
+                </form>
+                {statusNotice && (
+                  <div
+                    className={
+                      "inline-banner" + (statusNotice.kind === "warn" ? " warn-banner" : "")
+                    }
+                    role="status"
+                  >
+                    {statusNotice.text}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+          {section === "Modelos" && (
+            <section className="config-section">
+              <div className="record-top">
+                <div>
+                  <h3>Modelo de conversa</h3>
+                  <p className="muted-note">
+                    Escolha um modelo da lista ou digite o identificador no campo abaixo.
+                  </p>
+                </div>
               </div>
-              {!modelValid && (
-                <small className="warn-text">
-                  Use o formato provedor/modelo (ex.: mistralai/mistral-5-nano).
-                </small>
+
+              <div className="model-preset-list" role="group" aria-label="Modelos recomendados">
+                {openRouterModelPresets.map((preset) => {
+                  const selected = activeModel.toLowerCase() === preset.id.toLowerCase();
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={selected}
+                      className={"model-preset-row" + (selected ? " selected" : "")}
+                      onClick={() => handleSelectPreset(preset.id)}
+                    >
+                      <div className="preset-main">
+                        <strong>{preset.label}</strong>
+                        <small>{preset.summary}</small>
+                      </div>
+                      {selected && <Icon app="marca" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="custom-model-row">
+                <label htmlFor="config-custom-model">Modelo personalizado (provedor/modelo)</label>
+                <div className="connect-row">
+                  <input
+                    id="config-custom-model"
+                    type="text"
+                    aria-label="Modelo OpenRouter personalizado"
+                    aria-invalid={!modelValid}
+                    placeholder={defaultOpenRouterModel}
+                    maxLength={128}
+                    value={game.aiConfig.model}
+                    onChange={(e) => {
+                      const nextModel = e.target.value;
+                      setStatusNotice(null);
+                      setTestResult(null);
+                      persistPrefs(game.aiConfig.enabled, nextModel);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    disabled={testing}
+                    onClick={handleTestConnection}
+                  >
+                    {testing ? "Testando..." : "Testar conexão"}
+                  </button>
+                </div>
+                {!modelValid && (
+                  <small className="warn-text">
+                    Use o formato provedor/modelo (ex.: mistralai/mistral-5-nano).
+                  </small>
+                )}
+              </div>
+
+              {testResult && (
+                <div
+                  className={
+                    "inline-banner " + (testResult.ok ? "ok-banner" : "warn-banner")
+                  }
+                  role="status"
+                >
+                  <strong>{testResult.ok ? "Conexão OK: " : "Falha no teste: "}</strong>
+                  {testResult.message}
+                </div>
               )}
-            </div>
-
-            {statusNotice && (
-              <div
-                className={
-                  "inline-banner" + (statusNotice.kind === "warn" ? " warn-banner" : "")
-                }
-                role="status"
-              >
-                {statusNotice.text}
-              </div>
-            )}
-
-            {testResult && (
-              <div
-                className={
-                  "inline-banner " + (testResult.ok ? "ok-banner" : "warn-banner")
-                }
-                role="status"
-              >
-                <strong>{testResult.ok ? "Conexão OK: " : "Falha no teste: "}</strong>
-                {testResult.message}
-              </div>
-            )}
-          </section>
-
-          <section className="config-section">
-            <div className="record-top">
-              <h3>Leitura &amp; Áudio</h3>
-              <button
-                type="button"
-                className="btn-mini"
-                onClick={() => {
-                  game.settings.fontScale =
-                    game.settings.fontScale === "normal" ? "large" : "normal";
-                  update();
-                }}
-              >
-                Fonte: {game.settings.fontScale === "large" ? "Grande" : "Normal"}
-              </button>
-            </div>
-            <div className="settings-grid">
-              <label className="slider-row">
-                <span>Volume SFX ({Math.round(game.settings.sfxVol * 100)}%)</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  value={game.settings.sfxVol}
-                  onChange={(e) => {
-                    game.settings.sfxVol = Number(e.target.value);
-                    update();
-                  }}
-                />
-              </label>
-              <label className="slider-row">
-                <span>Volume Chuva &amp; Porto ({Math.round(game.settings.rainVol * 100)}%)</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  value={game.settings.rainVol}
-                  onChange={(e) => {
-                    game.settings.rainVol = Number(e.target.value);
-                    update();
-                  }}
-                />
-              </label>
-            </div>
-          </section>
+            </section>
+          )}
+          {section === "Leitura e áudio" && (
+            <>
+              <section className="config-section">
+                <div className="record-top">
+                  <h3>Tamanho do texto</h3>
+                  <FontSizeButton game={game} update={update} />
+                </div>
+                <p className="literary config-sample">A chuva apaga as luzes do outro lado do canal.</p>
+              </section>
+              <section className="config-section">
+                <h3>Áudio</h3>
+                <AudioSettings game={game} update={update} />
+              </section>
+            </>
+          )}
         </div>
 
         <footer className="config-foot">
           <small className="muted-note">
-            Mensagens de diálogo usam OpenRouter apenas quando ativado; em caso de falha ou falta de
-            rede, o jogo continua sem travar no modo offline.
+            {section === "Leitura e áudio"
+              ? "As mudanças já estão em uso."
+              : "Se a conexão cair, a conversa continua no modo offline."}
           </small>
           <button type="button" className="btn-accent" onClick={onClose}>
             Concluir
           </button>
         </footer>
       </div>
-    </div>
+    </dialog>
   );
 }

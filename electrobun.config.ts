@@ -14,6 +14,8 @@ const assets = [
   "portrait_rui.jpg",
   "portrait_renato.jpg",
   "evidence_pier4.jpg",
+  "foto-sede-mareviva.jpg",
+  "lancha-netuno-2021.jpg",
   "evidence_flood_2021.jpg",
 ];
 
@@ -46,6 +48,7 @@ export default {
       "src/view/style.css": "views/desktop/style.css",
       "src/view/noir.css": "views/desktop/noir.css",
       "src/view/browser.css": "views/desktop/browser.css",
+      "src/view/board.css": "views/desktop/board.css",
       "src/view/tools.css": "views/desktop/tools.css",
       ...Object.fromEntries(
         assets.map((name) => [

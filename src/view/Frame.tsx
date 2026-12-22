@@ -1,3 +1,4 @@
+import { AppIcon } from "./StationArt";
 import React, { useRef, useLayoutEffect, useState } from "react";
 import { below, contextAt, Menu, type Anchor } from "./Menu";
 import { Icon, type App } from "./icons";
@@ -31,41 +32,18 @@ function fit(r: Rect, sidebarOpen: boolean) {
   };
 }
 
-function layout(name: App, sidebarOpen: boolean) {
+// Unmoved windows share a footprint so other apps don't show fragments of
+// unrelated evidence around the edges. Manual positions and tiles take priority.
+function layout(sidebarOpen: boolean) {
   const bounds = workspace(sidebarOpen);
-  // Offset the main tools by one title bar so adjacent windows stay reachable.
-  const presets: Record<App, [number, number, number]> = {
-    Contrato: [0, 964, 638],
-    Mensagens: [0, 920, 636],
-    Navegador: [1, 1020, 660],
-    Arquivos: [1, 894, 594],
-    Terminal: [2, 820, 520],
-    NetMap: [1, 980, 640],
-    Comparador: [1, 980, 630],
-    Espectro: [2, 980, 640],
-    "Traço": [1, 980, 630],
-    Clonador: [2, 880, 560],
-    Bicos: [1, 810, 570],
-    Loja: [2, 820, 570],
-    "Ficha RPG": [1, 900, 620],
-    Mural: [2, 944, 612],
+  const w = Math.min(bounds.w, 1024);
+  const h = bounds.w < 800 ? bounds.h : Math.min(bounds.h, 674);
+  return {
+    x: Math.round((bounds.w - w) / 2),
+    y: bounds.y + Math.round((bounds.h - h) / 2),
+    w,
+    h,
   };
-  const [step, w, h] = presets[name];
-  if (name === "Contrato" && !sidebarOpen) {
-    return fit(
-      {
-        x: Math.round((bounds.w - w) / 2),
-        y: bounds.y + Math.round((bounds.h - h) / 3),
-        w,
-        h,
-      },
-      sidebarOpen,
-    );
-  }
-  const slot = name === "Contrato" ? 0 : step + 1;
-  const x = Math.round((bounds.w - 1036) / 2) + slot * 24;
-  const y = bounds.y + Math.max(0, Math.round((bounds.h - 732) / 2)) + slot * 40;
-  return fit({ x, y, w, h }, sidebarOpen);
 }
 
 function style(r: Rect) {
@@ -88,7 +66,7 @@ export default function Frame({ name, min, max, active, z, sidebarOpen, action, 
   const ref = useRef<HTMLElement>(null);
   const [position, setPosition] = useState<Rect | null>(null);
   const [menu, setMenu] = useState<Anchor | null>(null);
-  const rect = position ? fit(position, sidebarOpen) : layout(name, sidebarOpen);
+  const rect = position ? fit(position, sidebarOpen) : layout(sidebarOpen);
   const [size, setSize] = useState(() => workspace(sidebarOpen));
 
   useLayoutEffect(() => {
@@ -223,7 +201,7 @@ export default function Frame({ name, min, max, active, z, sidebarOpen, action, 
           aria-expanded={!!menu}
           onClick={(e) => setMenu(menu ? null : below(e.currentTarget))}
         >
-          <Icon app={name} />
+          <AppIcon app={name} />
           {name}
           <Icon app="seta" />
         </button>

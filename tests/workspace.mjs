@@ -23,7 +23,7 @@ export async function checkWorkspace(page) {
       return rect && rect.right <= innerWidth && rect.bottom <= innerHeight;
     });
     const overflow = await front
-      .locator(".noir-app, .thread-pane, .file-inspector-pane, .chapter-card")
+      .locator(".noir-app, .thread-pane, .file-inspector-pane, .board-workspace")
       .evaluateAll((nodes) =>
         nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className),
       );
@@ -42,6 +42,17 @@ export async function checkWorkspace(page) {
   const contract = await front.boundingBox();
   assert.ok(box.y + box.height < contract.y + contract.height);
   await snap("contrato");
+  await button(/Investigador Forense/).focus();
+  await key("ArrowDown");
+  await key("Enter");
+  assert.equal(await button(/Fantasma da Rede/).getAttribute("aria-pressed"), "true");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await fits();
+    assert.ok(await page.locator("nav.dock-bar").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await page.setViewportSize({ width: 1380, height: 840 });
+  await button(/Investigador Forense/).click();
   await accept.click();
   await front.locator(".thread-pane").waitFor();
   await snap("mensagens");
@@ -84,18 +95,22 @@ export async function checkWorkspace(page) {
   await button(/Ver no Mural/).click();
   const focusedCard = front.locator(".pin-card:focus");
   await focusedCard.getByText("contrato-helena.txt", { exact: true }).waitFor();
-  assert.equal(await front.locator(".pin-card").count(), 3);
+  assert.equal(await front.locator(".pin-card").count(), 6);
   const start = await focusedCard.boundingBox();
   await key("ArrowRight");
   assert.equal((await focusedCard.boundingBox()).x, start.x + 10);
   await key("ArrowLeft");
-  await button(/Reconstrução/).click();
   await snap("mural");
   await button(/Capítulo III/).click();
-  await front.getByText("Capítulo III bloqueado").waitFor();
-  assert.equal(await front.locator(".slot-select").count(), 0);
+  await front.getByText("Investigação bloqueada").waitFor();
+  assert.equal(await front.locator("select").count(), 0);
   await button(/Capítulo I —/).click();
-  await button(/Quadro Visual/).click();
+  await button(/Nova nota/).click();
+  const note = page.getByRole("dialog", { name: "Nova nota" });
+  await note.getByLabel("Título").fill("Horário da travessia");
+  await note.getByLabel("Anotação").fill("Confirmar com a Capitania");
+  await note.getByRole("button", { name: "Fixar nota" }).click();
+  await focusedCard.getByText("Horário da travessia").waitFor();
   await snap("quadro");
   await dock("Mensagens");
   await button(/Ver no Mural/)
