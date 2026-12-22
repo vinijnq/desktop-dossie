@@ -15,6 +15,7 @@ import { Icon, type App } from "./icons";
 import { listKeys } from "./Menu";
 import { isNpcModel } from "../ai/npc-bridge-contract";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
+import { saveStoredOpenRouterPrefs } from "./openrouter-storage";
 
 export function RpgSheetApp({ game, update }: { game: Game; update: () => void }) {
   const [tab, setTab] = useState<"skills" | "thoughts" | "desk">("skills");
@@ -337,6 +338,7 @@ export function ContractApp({
   restart,
   update,
   openApp,
+  openConfig,
 }: {
   game: Game;
   saved: Game | null;
@@ -349,6 +351,7 @@ export function ContractApp({
   restart: () => void;
   update: () => void;
   openApp: (a: App) => void;
+  openConfig?: () => void;
 }) {
   const [selectedArch, setSelectedArch] = useState<ArchetypeId>(game.archetype);
 
@@ -425,6 +428,11 @@ export function ContractApp({
             {saved && (
               <button type="button" className="btn-ghost" onClick={resume}>
                 Retomar Progresso Salvo (Dia {saved.day})
+              </button>
+            )}
+            {openConfig && (
+              <button type="button" className="btn-ghost intro-config-btn" onClick={openConfig}>
+                <Icon app="config" /> Configurar IA (OpenRouter)
               </button>
             )}
           </div>
@@ -587,7 +595,7 @@ export function ContractApp({
 
       <div className="record-card">
         <div className="record-top">
-          <h3>Motor de IA (OpenRouter) & Modo Offline</h3>
+          <h3>Motor de IA (OpenRouter) &amp; Modo Offline</h3>
           <span className={"pill " + (game.aiConfig.enabled && nativeBridge && validModel ? "ok" : "")}>
             {game.aiConfig.enabled && nativeBridge && validModel
               ? "OpenRouter Nativo Ativo"
@@ -595,7 +603,7 @@ export function ContractApp({
           </span>
         </div>
         <p className="muted-note">
-          Sem chave externa, todas as 12 personagens respondem offline com suporte completo a dispositivos emprestados e testes 2d6. No app nativo Electrobun, defina <code>OPENROUTER_API_KEY</code> + <code>DOSSIE_OPENROUTER_ENABLED=1</code> e habilite abaixo. Nesse modo, mensagens do jogo e contexto fictício são enviados à OpenRouter; podem consumir créditos.
+          Sem chave externa, todas as 12 personagens respondem offline com suporte completo a dispositivos emprestados e testes 2d6. Para usar IA ao vivo, configure sua chave de API e escolha um modelo na tela de Configurações (funciona em <code>npm run play</code> e no app nativo <code>npm run dev</code>).
         </p>
         <div className="connect-row">
           <input
@@ -608,6 +616,10 @@ export function ContractApp({
             value={game.aiConfig.model}
             onChange={(e) => {
               game.aiConfig.model = e.target.value;
+              saveStoredOpenRouterPrefs({
+                enabled: game.aiConfig.enabled,
+                model: game.aiConfig.model,
+              });
               update();
             }}
           />
@@ -617,11 +629,20 @@ export function ContractApp({
             disabled={!nativeBridge || (!game.aiConfig.enabled && !validModel)}
             onClick={() => {
               game.aiConfig.enabled = !game.aiConfig.enabled;
+              saveStoredOpenRouterPrefs({
+                enabled: game.aiConfig.enabled,
+                model: game.aiConfig.model,
+              });
               update();
             }}
           >
             {game.aiConfig.enabled ? "Desativar ponte OpenRouter" : "Habilitar ponte OpenRouter"}
           </button>
+          {openConfig && (
+            <button type="button" className="btn-accent" onClick={openConfig}>
+              <Icon app="config" /> Configurar chave &amp; modelos
+            </button>
+          )}
         </div>
         {!validModel && <p className="muted-note">Use um modelo no formato provedor/modelo.</p>}
       </div>

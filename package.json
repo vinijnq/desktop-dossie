@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "play": "node scripts/play.mjs",
+    "start": "node scripts/play.mjs",
     "dev": "electrobun dev",
     "build": "electrobun build",
     "test": "node --test tests/*.test.mjs",

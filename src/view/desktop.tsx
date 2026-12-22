@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Game, saveKey, saveSlotKey, type RollResult, type SaveSlotId, type ServerId } from "../kernel";
 import { attributeMap, skillMap } from "../rpg/skills";
+import { isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
 import { Menu, below, type Anchor } from "./Menu";
 import Frame, { narrowScreen, type Action, type Panel } from "./Frame";
 import { apps, Icon, Waves, type App } from "./icons";
@@ -14,6 +15,9 @@ import { GigsApp, ShopApp } from "./EconomyApp";
 import { ContractApp, FluxoMental, RpgSheetApp, type SlotSummary } from "./RpgSheet";
 import { DeductionBoard } from "./DeductionBoard";
 import { DiceOverlay } from "./DiceOverlay";
+import { ConfigModal } from "./ConfigModal";
+import { loadStoredOpenRouterKey, loadStoredOpenRouterPrefs } from "./openrouter-storage";
+import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { sound } from "./sound";
 
 const ALL_SLOTS: readonly SaveSlotId[] = ["autosave", "slot1", "slot2", "slot3"];
@@ -45,8 +49,17 @@ function readSlotSummaries(): Record<SaveSlotId, SlotSummary | null> {
   return out;
 }
 
+function applyStoredOpenRouterPrefs(target: Game): Game {
+  const stored = loadStoredOpenRouterPrefs();
+  if (stored) {
+    target.aiConfig.enabled = stored.enabled;
+    target.aiConfig.model = stored.model;
+  }
+  return target;
+}
+
 function Desktop() {
-  const [game, setGame] = useState(() => new Game("forense"));
+  const [game, setGame] = useState(() => applyStoredOpenRouterPrefs(new Game("forense")));
   const [saved, setSaved] = useState<Game | null>(() => {
     try {
       return (
@@ -63,6 +76,8 @@ function Desktop() {
   const [narrow, setNarrow] = useState(() => matchMedia(narrowScreen).matches);
   const [pinned, setPinned] = useState(true);
   const [drawer, setDrawer] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
+  const bridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
   const sidebarOpen = narrow || !game.started ? drawer : pinned;
   const toggleSidebar = () => {
     if (narrow || !game.started) setDrawer(!drawer);
@@ -145,6 +160,7 @@ function Desktop() {
         setFeedback("Espaço vazio ou corrompido.");
         return;
       }
+      applyStoredOpenRouterPrefs(loaded);
       lastAutosavedDay.current = loaded.day;
       sound.setVolumes(loaded.settings.sfxVol, loaded.settings.rainVol);
       setGame(loaded);
@@ -164,6 +180,7 @@ function Desktop() {
 
   function resume() {
     if (!saved) return;
+    applyStoredOpenRouterPrefs(saved);
     lastAutosavedDay.current = saved.day;
     sound.setVolumes(saved.settings.sfxVol, saved.settings.rainVol);
     setGame(saved);
@@ -179,7 +196,7 @@ function Desktop() {
       for (const s of ALL_SLOTS) localStorage.removeItem(saveSlotKey(s));
     } catch {}
     lastAutosavedDay.current = 1;
-    setGame(new Game("forense"));
+    setGame(applyStoredOpenRouterPrefs(new Game("forense")));
     setSaved(null);
     refreshSlots();
     setHost("estacao-local");
@@ -211,7 +228,7 @@ function Desktop() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || game.activeEvent || game.dailyModal) return;
+      if (e.defaultPrevented || game.activeEvent || game.dailyModal || configOpen) return;
       if (e.key === "Escape") {
         setMenu(null);
         setDrawer(false);
@@ -250,6 +267,12 @@ function Desktop() {
     ([id, st]) => game.unlockedNpcs.has(id as keyof typeof game.npcs) && st.unread,
   ).length;
 
+  const aiModelOk = !game.aiConfig.model.trim() || isNpcModel(game.aiConfig.model.trim());
+  const aiKeyReady = Boolean(
+    isOpenRouterApiKey(loadStoredOpenRouterKey()) || bridge?.hasApiKey || bridge?.hasEnvKey,
+  );
+  const aiLive = Boolean(game.aiConfig.enabled && bridge && aiKeyReady && aiModelOk);
+
   function renderApp(name: App) {
     switch (name) {
       case "Contrato":
@@ -266,11 +289,18 @@ function Desktop() {
             restart={restart}
             update={update}
             openApp={(a) => action(a)}
+            openConfig={() => setConfigOpen(true)}
           />
         );
       case "Mensagens":
         return (
-          <CommsApp showPin={showPin} game={game} update={update} onRoll={(r) => setActiveRoll(r)} />
+          <CommsApp
+            showPin={showPin}
+            game={game}
+            update={update}
+            onRoll={(r) => setActiveRoll(r)}
+            openConfig={() => setConfigOpen(true)}
+          />
         );
       case "Navegador":
         return <BrowserApp game={game} update={update} openApp={(a) => action(a)} />;
@@ -363,6 +393,16 @@ function Desktop() {
           )}
           <button
             type="button"
+            className={"hud-toggle" + (aiLive ? " ai-live" : "")}
+            aria-label="Configurações OpenRouter"
+            title="Configurar OpenRouter API Key, Modelo e Áudio"
+            onClick={() => setConfigOpen(true)}
+          >
+            <Icon app="config" />
+            <span>{aiLive ? "IA: ON" : "Config IA"}</span>
+          </button>
+          <button
+            type="button"
             className="hud-toggle"
             aria-label="Chuva"
             aria-pressed={rainOn}
@@ -396,6 +436,17 @@ function Desktop() {
             </button>
           ))}
           <hr />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(null);
+              setConfigOpen(true);
+            }}
+          >
+            <Icon app="config" />
+            Configurações &amp; OpenRouter
+          </button>
           <button role="menuitemcheckbox" aria-checked={sidebarOpen} onClick={toggleSidebar}>
             <Icon app="painel" />
             Fluxo Mental<small>Alt+F</small>
@@ -442,6 +493,13 @@ function Desktop() {
       {sidebarOpen && <FluxoMental game={game} update={update} openApp={(a) => action(a)} />}
 
       <DiceOverlay roll={activeRoll} onClose={() => setActiveRoll(null)} />
+
+      <ConfigModal
+        game={game}
+        open={configOpen}
+        onClose={() => setConfigOpen(false)}
+        update={update}
+      />
 
       {eventResult && !game.activeEvent && (
         <div className="event-toast" role="status">

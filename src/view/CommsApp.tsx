@@ -1,21 +1,25 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
 import { listKeys } from "./Menu";
 import type { CharacterId, DeviceId, Game, RollResult } from "../kernel";
 import { charactersCatalog, devicesCatalog, dialogueChecksCatalog } from "../case/characters";
 import { attributeMap, difficultyLabel, skillMap } from "../rpg/skills";
-import { getNativeNpcBridge } from "./npc-bridge";
+import { defaultOpenRouterModel, isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
+import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
+import { loadStoredOpenRouterKey } from "./openrouter-storage";
 
 export function CommsApp({
   game,
   showPin,
   update,
   onRoll,
+  openConfig,
 }: {
   game: Game;
   showPin: (id: string) => void;
   update: () => void;
   onRoll?: (roll: RollResult) => void;
+  openConfig?: () => void;
 }) {
   const [selectedId, setSelectedId] = useState<CharacterId>("helena");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -26,6 +30,7 @@ export function CommsApp({
   const input = useRef<HTMLInputElement>(null);
   const [spoofSender, setSpoofSender] = useState("");
   const [sending, setSending] = useState(false);
+  const bridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
 
   const unlockedChars = charactersCatalog.filter((c) => game.unlockedNpcs.has(c.id));
   const activeNpc = unlockedChars.find((c) => c.id === selectedId) ?? unlockedChars[0];
@@ -61,6 +66,12 @@ export function CommsApp({
       (!chk.requiresClue || game.discoveredClues.has(chk.requiresClue)) &&
       (!chk.requiresDevice || game.activeDevice === chk.requiresDevice),
   );
+
+  const activeModel = game.aiConfig.model.trim() || bridge?.model || defaultOpenRouterModel;
+  const hasKey = Boolean(
+    isOpenRouterApiKey(loadStoredOpenRouterKey()) || bridge?.hasApiKey || bridge?.hasEnvKey,
+  );
+  const aiLive = Boolean(game.aiConfig.enabled && bridge && hasKey && isNpcModel(activeModel));
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -108,6 +119,17 @@ export function CommsApp({
               </span>
             </button>
           ))}
+        {openConfig && (
+          <button
+            type="button"
+            className={"comms-ai-pill" + (aiLive ? " live" : "")}
+            title="Configurar OpenRouter API Key e Modelo"
+            onClick={openConfig}
+          >
+            <Icon app="config" />
+            <span>{aiLive ? activeModel.split("/").pop() : "IA: Offline"}</span>
+          </button>
+        )}
       </div>
 
       <div className="comms-split">
