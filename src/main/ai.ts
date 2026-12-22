@@ -1,6 +1,6 @@
 import { HTTPClient, OpenRouter, type Fetcher } from "@openrouter/sdk";
 import { characterMap } from "../case/characters.ts";
-import { skillMap, type SkillId } from "../rpg/skills.ts";
+import { archetypeMap, skillMap, type SkillId } from "../rpg/skills.ts";
 import {
   respondOffline,
   type NpcEngine,
@@ -33,7 +33,7 @@ export function createOpenRouterNpcEngine({
 }: Options): NpcEngine {
   if (!apiKey.trim() || !/^[a-z0-9_.-]+\/[a-z0-9_.:-]+$/iu.test(model)) {
     throw new TypeError(
-      "Configure uma chave local e um modelo explícito da OpenRouter (ex.: openai/gpt-4o-mini).",
+      "Configure uma chave local e um modelo explícito da OpenRouter (ex.: mistralai/mistral-5-nano).",
     );
   }
   const client = new OpenRouter({
@@ -78,6 +78,7 @@ export function createOpenRouterNpcEngine({
         ],
       };
 
+      const persona = request.archetype ? archetypeMap[request.archetype] : undefined;
       const systemPrompt = [
         npc.aiSystemPrompt,
         "REGRAS INQUEBRÁVEIS DO MOTOR DE JOGO:",
@@ -87,7 +88,13 @@ export function createOpenRouterNpcEngine({
         `4. Segredos (só revele se fortemente pressionado ou enganado): ${npc.hiddenSecrets.join(" | ")}`,
         `5. Ações permitidas (use 'none' na maioria das vezes): ${allowedActions.join(", ")}`,
         "6. Atue apenas na ficção de Santa Bruma. Não dê instruções para acesso a sistemas, contas ou serviços reais.",
-        "7. Devolva apenas JSON válido no schema solicitado.",
+        ...(persona
+          ? [
+              `7. Personalidade absurda do investigador (estilo Disco Elysium): ${persona.epithet} — ${persona.aiPersonaPrompt}`,
+              "8. Em innerVoiceText, escreva um comentário curto, afiado, engraçado ou levemente surtado na voz da habilidade escolhida.",
+            ]
+          : []),
+        "9. Devolva apenas JSON válido no schema solicitado.",
       ].join("\n");
 
       const userPayload = {

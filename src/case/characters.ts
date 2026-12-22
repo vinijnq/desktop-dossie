@@ -1,5 +1,6 @@
 import type { CharacterDef, CharacterId, DeviceId, DialogueCheckDef } from "./types.ts";
 import { extraDialogueChecks } from "./expansion.ts";
+import { archetypeDialogueChecks } from "./absurd_monologues.ts";
 
 export type DeviceInfo = Readonly<{
   id: DeviceId;
@@ -806,6 +807,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
 export const dialogueChecksCatalog: readonly DialogueCheckDef[] = [
   ...baseDialogueChecksCatalog,
   ...extraDialogueChecks,
+  ...archetypeDialogueChecks,
 ];
 
 export const checkMap: Record<string, DialogueCheckDef> = Object.fromEntries(

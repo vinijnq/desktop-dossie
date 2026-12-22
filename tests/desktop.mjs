@@ -191,11 +191,25 @@ try {
   await front.getByText(/Adiantamento · Jornal da Volta/).waitFor();
   await snap("04e-loja-extrato-bancario");
 
-  // 7. Ficha RPG: upgrade a skill with starting Skill Point & open Thought Cabinet
+  // 7. Ficha RPG: upgrade a skill with starting Skill Point, open Thought Cabinet & Minha História + Interactive Inner Monologue!
+  await page.locator(".flux-sidebar").getByRole("button", { name: /Voz Insistindo/ }).click();
+  const monoDialog = page.getByRole("dialog", { name: "Monólogo Interno" });
+  await monoDialog.waitFor();
+  await monoDialog.getByText("A Auditoria da Sua Própria Geladeira").waitFor();
+  await snap("09-monologo-interno");
+  await monoDialog.locator(".monologue-choice-btn").first().click();
+  await monoDialog.waitFor({ state: "detached" });
+  const monoToastOk = page.locator(".event-toast").getByRole("button", { name: "OK" });
+  if (await monoToastOk.isVisible()) await monoToastOk.click();
+
   await dock("Ficha RPG");
   await front.getByRole("button", { name: "Melhorar Paranoia" }).click();
   await front.getByRole("button", { name: "Gabinete de Ideias" }).click();
   await snap("05-ficha-rpg-thought-cabinet");
+  await front.getByRole("button", { name: "Minha História" }).click();
+  await front.getByText(/O Auditor Messiânico do Excel/).waitFor();
+  await front.getByText(/1 registradas/).waitFor();
+  await snap("10-minha-historia-lore");
 
   // 8. Terminal: run scan & status
   await dock("Terminal");

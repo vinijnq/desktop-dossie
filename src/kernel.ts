@@ -1,4 +1,5 @@
 import {
+  archetypeMap,
   archetypes,
   consumableMap,
   gearMap,
@@ -35,6 +36,11 @@ import {
   randomEventsCatalog,
   type RandomEventDef,
 } from "./case/voices_and_events.ts";
+import {
+  innerMonologuesCatalog,
+  type InnerMonologueDef,
+} from "./case/absurd_monologues.ts";
+export type { InnerMonologueDef } from "./case/absurd_monologues.ts";
 import {
   intelDropMap,
   officeUpgradeMap,
@@ -461,9 +467,13 @@ export class Game {
     model: "", // Use the configured native default unless the player overrides it.
   };
 
-  // Interactive Random Events, Tactile Forensics & QoL Settings
+  // Interactive Random Events, Inner Monologues, Tactile Forensics & QoL Settings
   activeEvent: RandomEventDef | null = null;
   seenEvents = new Set<string>();
+  activeMonologue: InnerMonologueDef | null = null;
+  queuedMonologues: string[] = [];
+  seenMonologues = new Set<string>();
+  personalMemories: string[] = [];
   comparadorSolved = new Set<string>();
   settings: GameSettings = {
     fontScale: "normal",
@@ -568,6 +578,36 @@ export class Game {
     this.health = def.maxHealth;
     this.maxMorale = def.maxMorale;
     this.morale = def.maxMorale;
+
+    if (!this.started) {
+      this.ownedTools = new Set(["netmap"]);
+      for (const tool of def.startingTools) this.ownedTools.add(tool);
+      this.consumables = { cafe_cais: 1, camomila: 1, uisque_barato: 0 };
+      for (const [cid, qty] of Object.entries(def.startingConsumables)) {
+        const key = cid as ConsumableId;
+        this.consumables[key] = (this.consumables[key] ?? 0) + (qty ?? 0);
+      }
+      for (const tid of Object.keys(this.thoughts) as ThoughtId[]) {
+        this.thoughts[tid] = { status: "locked", phasesDone: 0 };
+      }
+      for (const tid of def.startingThoughts) {
+        this.thoughts[tid] = { status: "available", phasesDone: 0 };
+      }
+      this.heat = 5 + (def.startingHeatBonus ?? 0);
+    }
+
+    const localDisk = this.machines["estacao-local"].state.disk;
+    const personalName = "sobre-mim-sala-304.txt";
+    const personalEntry = {
+      name: personalName,
+      folder: "Fontes" as const,
+      kind: "nota" as const,
+      summary: `Dossiê pessoal · ${def.epithet} (por que você está na Sala 304)`,
+      content: def.personalFileText,
+    };
+    const existingIdx = localDisk.findIndex((f) => f.name === personalName);
+    if (existingIdx >= 0) localDisk[existingIdx] = personalEntry;
+    else localDisk.push(personalEntry);
   }
 
   get maxResearchingThoughts(): number {
@@ -581,7 +621,8 @@ export class Game {
   }
 
   getEffectivePrice(baseCost: number): number {
-    return Math.round(baseCost * this.getHeatSurgeMultiplier());
+    const discount = archetypeMap[this.archetype].shopDiscount ?? 0;
+    return Math.round(baseCost * this.getHeatSurgeMultiplier() * (1 - discount));
   }
 
   recordCash(delta: number, label: string) {
@@ -602,6 +643,7 @@ export class Game {
     if (archetypeId) this.applyArchetype(archetypeId);
     if (this.started) return;
     this.started = true;
+    const def = archetypeMap[this.archetype];
     this.recordCash(300, "Adiantamento · Jornal da Volta (Helena Prado)");
     this.pushFlux({
       kind: "shivers",
@@ -611,10 +653,18 @@ export class Game {
     });
     this.pushFlux({
       kind: "passive",
+      skill: def.signatureSkill,
+      title: `${def.epithet} · Expediente Aberto`,
+      text: `Helena pagou R$ 300 adiantado e jogou o celular de Lia Vidal na sua mesa. Leia 'sobre-mim-sala-304.txt' em Arquivos ou abra o monólogo interno acima quando quiser discutir com sua própria cabeça.`,
+    });
+    this.pushFlux({
+      kind: "passive",
       skill: "paranoia",
       title: "Retainer recebido (R$ 300)",
       text: "Helena Prado pagou adiantado e colocou o celular de uma mulher desaparecida na sua mesa. Abra os arquivos locais, o Navegador e o Celular de Lia em Mensagens.",
     });
+    this.queueMonologue(`mono_awake_${this.archetype}`);
+    this.queueMonologue("mono_dinheiro_dignidade");
   }
 
   pushFlux(entry: Omit<FluxEntry, "id" | "day" | "phase">) {
@@ -625,6 +675,78 @@ export class Game {
       ...entry,
     });
     if (this.flux.length > 80) this.flux.length = 80;
+  }
+
+  queueMonologue(id: string) {
+    if (this.seenMonologues.has(id) || this.queuedMonologues.includes(id)) return;
+    const def = innerMonologuesCatalog.find((m) => m.id === id);
+    if (!def) return;
+    if (def.archetypeOnly && def.archetypeOnly !== this.archetype) return;
+    this.queuedMonologues.push(id);
+  }
+
+  openMonologue(preferredId?: string): InnerMonologueDef | null {
+    const candidateId =
+      preferredId ??
+      this.queuedMonologues[0] ??
+      innerMonologuesCatalog.find(
+        (m) =>
+          !this.seenMonologues.has(m.id) &&
+          (!m.archetypeOnly || m.archetypeOnly === this.archetype) &&
+          (!m.minDay || this.day >= m.minDay),
+      )?.id;
+    if (!candidateId) return null;
+    const def = innerMonologuesCatalog.find((m) => m.id === candidateId);
+    if (!def) return null;
+    this.activeMonologue = def;
+    this.queuedMonologues = this.queuedMonologues.filter((id) => id !== def.id);
+    return def;
+  }
+
+  resolveMonologue(choiceId: string): { ok: boolean; text: string } {
+    const mono = this.activeMonologue;
+    if (!mono) return { ok: false, text: "Nenhum monólogo interno ativo." };
+    const choice = mono.choices.find((c) => c.id === choiceId);
+    if (!choice) return { ok: false, text: "Resposta interna inválida." };
+
+    this.seenMonologues.add(mono.id);
+    this.queuedMonologues = this.queuedMonologues.filter((id) => id !== mono.id);
+    this.activeMonologue = null;
+
+    if (choice.skillBonus) {
+      if (choice.skillBonus.permanent) {
+        this.baseSkills[choice.skillBonus.skill] = Math.min(
+          10,
+          this.baseSkills[choice.skillBonus.skill] + choice.skillBonus.amount,
+        );
+      } else {
+        this.tempSkillMods[choice.skillBonus.skill] =
+          (this.tempSkillMods[choice.skillBonus.skill] ?? 0) + choice.skillBonus.amount;
+      }
+    }
+    if (choice.moraleDelta || choice.healthDelta) {
+      this.adjustVitals(choice.healthDelta ?? 0, choice.moraleDelta ?? 0);
+    }
+    if (choice.heatDelta) {
+      if (choice.heatDelta > 0) this.addHeat(choice.heatDelta);
+      else this.heat = Math.max(0, this.heat + choice.heatDelta);
+    }
+    if (choice.cashDelta) this.recordCash(choice.cashDelta, `Monólogo · ${mono.title}`);
+    if (choice.xp) this.gainXp(choice.xp);
+    if (choice.unlocksThought) this.unlockThought(choice.unlocksThought);
+    if (choice.unlocksClue) this.unlockClue(choice.unlocksClue, false);
+    if (choice.unlocksServer) this.discoveredServers.add(choice.unlocksServer);
+    if (choice.memoryEntry && !this.personalMemories.includes(choice.memoryEntry)) {
+      this.personalMemories.unshift(choice.memoryEntry);
+    }
+
+    this.pushFlux({
+      kind: "thought",
+      skill: choice.replySkill,
+      title: `Monólogo · ${mono.title}`,
+      text: choice.replyText,
+    });
+    return { ok: true, text: choice.replyText };
   }
 
   getSkill(id: SkillId): number {
@@ -645,6 +767,25 @@ export class Game {
       } else if (prog.status === "completed" && tdef.completedBonus[id]) {
         val += tdef.completedBonus[id]!;
       }
+    }
+    if (
+      this.archetype === "forense" &&
+      (id === "logica" || id === "forense") &&
+      this.discoveredClues.size >= 2
+    ) {
+      val += 2;
+    }
+    if (this.archetype === "fantasma") {
+      if (this.phase === "Noite" && (id === "intrusao" || id === "insonia")) val += 2;
+      if (
+        this.phase === "Manhã" &&
+        (id === "empatia" || id === "retorica" || id === "camaleao" || id === "insinuacao")
+      ) {
+        val -= 1;
+      }
+    }
+    if (this.archetype === "quebrado" && (id === "espirito" || id === "paranoia")) {
+      val += 1;
     }
     if (this.tempSkillMods[id]) val += this.tempSkillMods[id]!;
     return Math.max(1, val);
@@ -726,6 +867,9 @@ export class Game {
     let effective = amount;
     if (this.phase === "Noite") {
       effective = Math.round(effective * (this.thoughts.vigilia_salobra.status === "completed" ? 0.35 : 0.5));
+      if (this.archetype === "fantasma") {
+        effective = Math.round(effective * 0.6);
+      }
       if (this.officeUpgrades.has("trava_porta")) {
         effective = Math.max(1, effective - 2);
       }
@@ -738,6 +882,7 @@ export class Game {
       if (this.proxyCharges === 0) this.proxyEnabled = false;
     }
     this.heat = Math.min(100, this.heat + Math.max(2, effective));
+    if (this.heat >= 35) this.queueMonologue("mono_calor_alto");
     if (this.heat >= 70 && !this.expurgoActive) {
       this.expurgoActive = true;
       this.unlockThought("ultimo_homem_pe");
@@ -781,6 +926,7 @@ export class Game {
   triggerPassiveChecks(trigger: string) {
     for (const pc of passiveChecksCatalog) {
       if (pc.trigger !== trigger || this.triggeredPassives.has(pc.id)) continue;
+      if (pc.archetypeOnly && pc.archetypeOnly !== this.archetype) continue;
       // Passive checks in Disco Elysium succeed if (Skill + 6 >= difficulty)
       const val = this.getSkill(pc.skill);
       if (val + 6 >= pc.difficulty) {
@@ -788,7 +934,7 @@ export class Game {
         this.pushFlux({
           kind: "passive",
           skill: pc.skill,
-          title: `[${skillMap[pc.skill].name} · Passivo]`,
+          title: `${skillMap[pc.skill].name} · Passivo`,
           text: pc.text,
         });
         if (pc.unlocksThought) this.unlockThought(pc.unlocksThought);
@@ -801,6 +947,9 @@ export class Game {
     if (!clueId || this.discoveredClues.has(clueId)) return;
     this.discoveredClues.add(clueId);
     if (awardXp) this.gainXp(15);
+    if (clueId === "censo_2021" || clueId === "valvula_2021" || clueId === "foto_2021_exif") {
+      this.queueMonologue("mono_enchente_2021");
+    }
 
     // Re-open white checks whose clue count increased!
     for (const [checkId, lock] of Object.entries(this.whiteCheckLocks)) {
@@ -985,6 +1134,7 @@ export class Game {
       this.phaseIndex += 1;
       // Nighttime perks & upgrades
       if (this.phase === "Noite") {
+        this.queueMonologue("mono_cafe_madrugada");
         if (this.getSkill("insonia") >= 4) {
           this.unlockThought("vigilia_salobra");
         }
@@ -1096,6 +1246,7 @@ export class Game {
 
     // Scripted world escalations by day
     if (this.day === 3) {
+      this.queueMonologue("mono_espelho_profissao");
       notes.push("Bico 'Endereço Inválido' (Tereza) e 'O Bode Expiatório de 2023' (Camila) disponíveis.");
       if (this.discoveredClues.has("copia_ch07") && !this.flags.has("helena_bonus_paid")) {
         notes.push("Helena Prado aguarda relatório parcial (bônus de R$ 400 disponível em Mensagens — mas pense bem no que contar).");
@@ -1510,7 +1661,8 @@ export class Game {
   private awardForensicXp(finding: string, xp: number) {
     if (this.forensicFindings.has(finding)) return;
     this.forensicFindings.add(finding);
-    this.gainXp(xp);
+    const archBonus = this.archetype === "forense" ? 15 : 0;
+    this.gainXp(xp + archBonus);
   }
 
   inspectFileExif(host: ServerId, fileName: string): { ok: boolean; exif?: Record<string, string>; message: string } {
@@ -1607,7 +1759,7 @@ export class Game {
         text: "Os oitenta e cinco bytes se alinham na tela como um grito no nevoeiro: NÃO CONFIE NA HELENA. SALT=BAIXADA14. O Canal do Farol acabou de abrir em Mensagens!",
       });
     }
-    this.gainXp(45);
+    this.awardForensicXp(`file:espectro:${host}/${fileName}`, 45);
     return { ok: true, decoded: res.file.decodedText, message: res.file.decodedText };
   }
 
@@ -1619,7 +1771,7 @@ export class Game {
     if (pair.includes("term-mares.sb")) {
       this.unlockClue("clock_skew");
       this.unlockClue("cam_reboot");
-      this.gainXp(25);
+      this.awardForensicXp("traco:correlate:term-mares", 25);
       return {
         ok: true,
         report:
@@ -1632,7 +1784,7 @@ export class Game {
     if (pair.includes("srv-jan-stage.sb")) {
       this.unlockClue("scrub_r5_log");
       this.unlockClue("spoofed_suicide");
-      this.gainXp(25);
+      this.awardForensicXp("traco:correlate:srv-jan-stage", 25);
       return {
         ok: true,
         report:
@@ -1719,7 +1871,7 @@ export class Game {
     if (minutesOffset === -14) {
       this.unlockClue("clock_skew");
       this.unlockClue("catraca_mauro");
-      this.gainXp(30);
+      this.awardForensicXp("traco:align:-14", 30);
       this.pushFlux({
         kind: "passive",
         skill: "forense",
@@ -1748,7 +1900,7 @@ export class Game {
         this.comparadorSolved.add("porto_07");
         this.unlockClue("diff_r4_r5");
         this.unlockClue("copia_ch07");
-        this.gainXp(25);
+        this.awardForensicXp("comparador:porto_07", 25);
         return {
           ok: true,
           message: "ADULTERAÇÃO CONFIRMADA: Linha 14 (R$ 4,2M → Maré Viva / Lote 14-B) e o comentário sobre `tabela_zero` foram removidos em `scrub_r5` às 23h09!",
@@ -1760,7 +1912,7 @@ export class Game {
     if (lineIdx === 1 || lineIdx === 2) {
       this.comparadorSolved.add("saude_2021");
       this.unlockClue("otavio_diff_2021");
-      this.gainXp(25);
+      this.awardForensicXp("comparador:saude_2021", 25);
       return {
         ok: true,
         message: "FALSIFICAÇÃO CONFIRMADA: os 14 óbitos oficiais de 2021 foram reescritos para '0 óbitos · 14 famílias deslocadas (ENDEREÇO INVÁLIDO)'!",
@@ -2015,6 +2167,9 @@ export class Game {
       if (rule.phase && this.phase !== rule.phase) ok = false;
       if (ok) mods.push({ label: rule.label, value: rule.value });
     }
+    if (this.archetype === "camaleao" && (this.activeDevice !== "detetive" || spoofActive)) {
+      mods.push({ label: "Palco de Mil Rostos (Disfarce)", value: 2 });
+    }
     const modSum = mods.reduce((s, m) => s + m.value, 0);
     const totalBonus = skillVal + modSum;
     const locked =
@@ -2083,7 +2238,11 @@ export class Game {
       if (s.trustDelta) npcState.trust = Math.max(0, Math.min(100, npcState.trust + s.trustDelta));
       if (s.suspicionDelta) npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + s.suspicionDelta));
       if (s.fearDelta) npcState.fear = Math.max(0, Math.min(100, npcState.fear + s.fearDelta));
-      if (s.moraleDelta) this.adjustVitals(0, s.moraleDelta);
+      const bonusMorale =
+        this.archetype === "camaleao" && (chk.skill === "camaleao" || chk.skill === "insinuacao")
+          ? 1
+          : 0;
+      if (s.moraleDelta || bonusMorale) this.adjustVitals(0, (s.moraleDelta ?? 0) + bonusMorale);
       if (s.unlocksClue) this.unlockClue(s.unlocksClue);
       if (s.unlocksServer) {
         this.discoveredServers.add(s.unlocksServer);
@@ -2126,7 +2285,19 @@ export class Game {
     if (f.suspicionDelta) npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + f.suspicionDelta));
     if (f.fearDelta) npcState.fear = Math.max(0, Math.min(100, npcState.fear + f.fearDelta));
     if (f.heatDelta) this.addHeat(f.heatDelta);
-    if (f.moraleDelta) this.adjustVitals(0, f.moraleDelta);
+    const egoPenalty =
+      this.archetype === "camaleao" && (chk.skill === "camaleao" || chk.skill === "insinuacao")
+        ? -1
+        : 0;
+    if (f.moraleDelta || egoPenalty) this.adjustVitals(0, (f.moraleDelta ?? 0) + egoPenalty);
+    if (egoPenalty < 0) {
+      this.pushFlux({
+        kind: "passive",
+        skill: "camaleao",
+        title: "Síndrome do Protagonista (-1 Moral)",
+        text: "A plateia percebeu o texto ensaiado! Meu ego teatral está sangrando no linóleo da Sala 304!",
+      });
+    }
     if (f.blocksOnRedFail) npcState.blocked = true;
     this.pushFlux({
       kind: "roll",
@@ -2152,6 +2323,10 @@ export class Game {
     const npcState = this.npcs[characterId];
     if (npcState.blocked) return null;
 
+    if (this.activeDevice === "lia_phone") {
+      this.queueMonologue("mono_celular_lia");
+    }
+
     const stamp = `Dia ${this.day} · ${this.phase}`;
     npcState.unread = false;
     npcState.messages.push({
@@ -2166,6 +2341,7 @@ export class Game {
     const req = {
       characterId,
       deviceId: this.activeDevice,
+      archetype: this.archetype,
       spoofedSender: opts?.spoofedSender,
       playerMessage: clean,
       attachedClues: opts?.attachedClues ?? [...this.discoveredClues],
@@ -2183,8 +2359,13 @@ export class Game {
     } catch {
       res = { ...respondOffline(req), fallback: "unavailable" };
     }
+    const forenseSmallTalkPenalty =
+      this.archetype === "forense" && req.attachedClues.length < 2 ? 3 : 0;
     npcState.trust = Math.max(0, Math.min(100, npcState.trust + res.trustDelta));
-    npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + res.suspicionDelta));
+    npcState.suspicion = Math.max(
+      0,
+      Math.min(100, npcState.suspicion + res.suspicionDelta + forenseSmallTalkPenalty),
+    );
     npcState.fear = Math.max(0, Math.min(100, npcState.fear + res.fearDelta));
 
     npcState.messages.push({
@@ -2196,11 +2377,20 @@ export class Game {
       moodCue: res.moodCue,
     });
 
+    if (forenseSmallTalkPenalty > 0) {
+      this.pushFlux({
+        kind: "passive",
+        skill: "logica",
+        title: "Alergia a Conversa Fiada (+3 Suspeita)",
+        text: "Você acabou de pedir confirmação de fuso horário UTC no meio de uma frase sem provas. Pessoas normais acham isso assustador.",
+      });
+    }
+
     if (res.innerVoice) {
       this.pushFlux({
         kind: "passive",
         skill: res.innerVoice.skill,
-        title: `[${skillMap[res.innerVoice.skill].name} · Conversa com ${characterMap[characterId].name.split(" ")[0]}]`,
+        title: `${skillMap[res.innerVoice.skill].name} · Conversa com ${characterMap[characterId].name.split(" ")[0]}`,
         text: res.innerVoice.text,
       });
     }
@@ -2292,6 +2482,9 @@ export class Game {
       else this.heat = Math.max(0, this.heat + res.heatDelta);
     }
     if (res?.moraleDelta) this.adjustVitals(0, res.moraleDelta);
+    if (this.archetype === "quebrado" && res?.tone === "comunidade") {
+      this.adjustVitals(0, 1);
+    }
 
     for (const c of gig.rewards.unlocksClues) this.unlockClue(c, false);
     for (const s of gig.rewards.unlocksServers ?? []) {
@@ -2474,6 +2667,9 @@ export class Game {
       flux: this.flux.slice(0, 40),
       triggeredPassives: [...this.triggeredPassives],
       seenEvents: [...this.seenEvents],
+      queuedMonologues: [...this.queuedMonologues],
+      seenMonologues: [...this.seenMonologues],
+      personalMemories: [...this.personalMemories],
       comparadorSolved: [...this.comparadorSolved],
       settings: this.settings,
       ledger: this.ledger.slice(0, 40),
@@ -2554,6 +2750,9 @@ export class Game {
       g.flux = Array.isArray(data.flux) ? data.flux : [];
       g.triggeredPassives = new Set(data.triggeredPassives ?? []);
       g.seenEvents = new Set(data.seenEvents ?? []);
+      g.queuedMonologues = Array.isArray(data.queuedMonologues) ? data.queuedMonologues : [];
+      g.seenMonologues = new Set(data.seenMonologues ?? []);
+      g.personalMemories = Array.isArray(data.personalMemories) ? data.personalMemories : [];
       g.comparadorSolved = new Set(data.comparadorSolved ?? []);
       if (data.settings) Object.assign(g.settings, data.settings);
       g.ledger = Array.isArray(data.ledger) ? data.ledger : [];

@@ -63,6 +63,7 @@ export function CommsApp({
   const charChecks = dialogueChecksCatalog.filter(
     (chk) =>
       chk.character === activeNpc.id &&
+      (!chk.archetypeOnly || chk.archetypeOnly === game.archetype) &&
       (!chk.requiresClue || game.discoveredClues.has(chk.requiresClue)) &&
       (!chk.requiresDevice || game.activeDevice === chk.requiresDevice),
   );
@@ -238,10 +239,17 @@ export function CommsApp({
                   )}
                   <article
                     className={"msg-bubble " + m.from + (isArchived ? " archived" : "")}
+                    style={
+                      m.from === "npc"
+                        ? ({ ["--npc-ink" as string]: activeNpc.avatarColor } as React.CSSProperties)
+                        : undefined
+                    }
                   >
                     <div className="msg-top">
                       <span className="msg-sender">
-                        <strong>
+                        <strong
+                          style={m.from === "npc" ? { color: activeNpc.avatarColor } : undefined}
+                        >
                           {m.from === "player"
                             ? "Você"
                             : m.from === "lia_past"
@@ -249,11 +257,11 @@ export function CommsApp({
                               : activeNpc.name}
                         </strong>
                         {m.from === "player" && m.spoofedSender && (
-                          <span className="msg-tag spoof">como {m.spoofedSender}</span>
+                          <span className="msg-origin spoof">como {m.spoofedSender}</span>
                         )}
                         {m.from === "player" && !m.spoofedSender && (
-                          <span className="msg-tag">
-                            {devicesCatalog.find((d) => d.id === m.device)?.label}
+                          <span className="msg-origin">
+                            via {devicesCatalog.find((d) => d.id === m.device)?.label}
                           </span>
                         )}
                       </span>
@@ -262,8 +270,8 @@ export function CommsApp({
                     {m.roll && (
                       <div className={"roll-tag " + (m.roll.success ? "ok" : "fail")}>
                         2d6 [{m.roll.d1}+{m.roll.d2}] + {m.roll.total - m.roll.d1 - m.roll.d2} ={" "}
-                        <strong>{m.roll.total}</strong> / {m.roll.target} ·{" "}
-                        {m.roll.outcome.toUpperCase()}
+                        <strong>{m.roll.total}</strong> / {m.roll.target} —{" "}
+                        {m.roll.outcome}
                       </div>
                     )}
                     <p>
@@ -277,7 +285,7 @@ export function CommsApp({
                         ),
                       )}
                     </p>
-                    {m.moodCue && <em className="mood-cue">Leitura: {m.moodCue}</em>}
+                    {m.moodCue && <em className="mood-cue">Leitura — {m.moodCue}</em>}
                     {m.from === "npc" && (
                       <button
                         type="button"
@@ -312,72 +320,85 @@ export function CommsApp({
                 onClick={() => setShowChecks(!showChecks)}
               >
                 <Icon app="seta" />
-                Manobras de habilidade ({charChecks.length}) · 2d6
+                <span>Manobras de habilidade ({charChecks.length})</span>
+                <small className="checks-sub">rolagem 2d6</small>
               </button>
-              {showChecks &&
-                charChecks.map((chk) => {
-                  const info = game.getCheckModifiers(chk.id, !!spoofSender);
-                  const sdef = skillMap[chk.skill];
-                  const color = attributeMap[sdef.attribute].color;
-                  const cleanLabel = chk.label.replace(/^\[[^\]]+\]\s*/, "");
-                  return (
-                    <div key={chk.id} className={"check-card " + chk.kind}>
-                      <button
-                        type="button"
-                        disabled={info.completed || info.locked}
-                        className={"check-btn " + chk.kind}
-                        onClick={() => {
-                          const res = game.attemptDialogueCheck(chk.id, !!spoofSender);
-                          if (res.roll && onRoll) onRoll(res.roll);
-                          update();
-                        }}
-                      >
-                        <span className="check-header">
-                          <span className="check-meta">
-                            <span className={"check-kind-pill " + chk.kind}>
-                              {chk.kind === "red" ? "Teste Único" : "Repetível"}
+              {showChecks && (
+                <div className="checks-list">
+                  {charChecks.map((chk, idx) => {
+                    const info = game.getCheckModifiers(chk.id, !!spoofSender);
+                    const sdef = skillMap[chk.skill];
+                    const color = attributeMap[sdef.attribute].color;
+                    const cleanLabel = chk.label.replace(/^\[[^\]]+\]\s*/, "");
+                    return (
+                      <div key={chk.id} className={"check-card " + chk.kind}>
+                        <button
+                          type="button"
+                          disabled={info.completed || info.locked}
+                          className={
+                            "check-btn " +
+                            chk.kind +
+                            (info.completed ? " won" : info.locked ? " locked" : "")
+                          }
+                          style={{ ["--check-ink" as string]: color }}
+                          onClick={() => {
+                            const res = game.attemptDialogueCheck(chk.id, !!spoofSender);
+                            if (res.roll && onRoll) onRoll(res.roll);
+                            update();
+                          }}
+                        >
+                          <span className="check-num">{idx + 1}.</span>
+                          <span className="check-main">
+                            <span className="check-header">
+                              <span className="check-meta">
+                                <span className="check-skill" style={{ color }}>
+                                  {sdef.name}
+                                </span>
+                                <span className="check-diff">
+                                  {difficultyLabel(chk.target)} ({chk.target})
+                                </span>
+                                {chk.kind === "red" && (
+                                  <span className="check-flag red">Teste único</span>
+                                )}
+                                {chk.archetypeOnly && (
+                                  <span className="check-flag arch">✦ Perfil exclusivo</span>
+                                )}
+                              </span>
+                              <span
+                                className={
+                                  "check-chance" +
+                                  (info.completed ? " won" : info.locked ? " locked" : "")
+                                }
+                              >
+                                {info.completed
+                                  ? "Vencido"
+                                  : info.locked
+                                    ? chk.kind === "red"
+                                      ? "Perdido"
+                                      : "Travado"
+                                    : `${info.chance}%`}
+                              </span>
                             </span>
-                            <span className="check-skill" style={{ color }}>
-                              {sdef.name}
-                            </span>
-                            <span className="check-diff">
-                              {difficultyLabel(chk.target)} · {chk.target}
-                            </span>
+                            <span className="check-label">{cleanLabel}</span>
+                            {info.locked && chk.kind === "white" && (
+                              <span className="check-lock-hint">
+                                Suba {sdef.name} ou descubra uma nova pista para tentar novamente.
+                              </span>
+                            )}
+                            {info.modifiers.length > 0 && !info.completed && (
+                              <span className="mod-list">
+                                {info.modifiers
+                                  .map((mod) => `${mod.value > 0 ? `+${mod.value}` : mod.value} ${mod.label}`)
+                                  .join("  /  ")}
+                              </span>
+                            )}
                           </span>
-                          <span
-                            className={
-                              "check-chance" +
-                              (info.completed ? " won" : info.locked ? " locked" : "")
-                            }
-                          >
-                            {info.completed
-                              ? "Vencido"
-                              : info.locked
-                                ? chk.kind === "red"
-                                  ? "Perdido"
-                                  : "Travado"
-                                : `${info.chance}%`}
-                          </span>
-                        </span>
-                        <span className="check-label">{cleanLabel}</span>
-                        {info.locked && chk.kind === "white" && (
-                          <span className="check-lock-hint">
-                            Suba {sdef.name} ou descubra uma nova pista para tentar novamente.
-                          </span>
-                        )}
-                      </button>
-                      {info.modifiers.length > 0 && !info.completed && (
-                        <div className="mod-list">
-                          {info.modifiers.map((mod, idx) => (
-                            <span key={idx} className="mod-chip">
-                              {mod.value > 0 ? `+${mod.value}` : mod.value} {mod.label}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

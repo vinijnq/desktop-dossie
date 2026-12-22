@@ -7,6 +7,7 @@ import type {
 } from "./types.ts";
 import { extraPassiveChecks } from "./expansion.ts";
 import { deepPassiveChecks } from "./voices_and_events.ts";
+import { absurdPassiveChecks } from "./absurd_monologues.ts";
 
 export const sideGigsCatalog: readonly SideGigDef[] = [
   {
@@ -590,6 +591,7 @@ export const passiveChecksCatalog: readonly PassiveCheckDef[] = [
   },
   ...extraPassiveChecks,
   ...deepPassiveChecks,
+  ...absurdPassiveChecks,
 ] as const;
 
 export const deductionChaptersCatalog: readonly DeductionChapterDef[] = [

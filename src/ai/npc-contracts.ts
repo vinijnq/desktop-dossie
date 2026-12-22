@@ -1,10 +1,11 @@
 import type { CharacterId, DeviceId, Phase } from "../case/types.ts";
 import { characterMap } from "../case/characters.ts";
-import type { RollResult, SkillId } from "../rpg/skills.ts";
+import type { ArchetypeId, RollResult, SkillId } from "../rpg/skills.ts";
 
 export type NpcTurnRequest = Readonly<{
   characterId: CharacterId;
   deviceId: DeviceId;
+  archetype?: ArchetypeId;
   spoofedSender?: string;
   playerMessage: string;
   attachedClues: readonly string[];

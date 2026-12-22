@@ -194,8 +194,23 @@ export type ArchetypeId = "forense" | "fantasma" | "camaleao" | "quebrado";
 export type ArchetypeDef = Readonly<{
   id: ArchetypeId;
   name: string;
+  epithet: string;
   subtitle: string;
   description: string;
+  originTitle: string;
+  whyThisProfession: string;
+  debtSummary: string;
+  perkTitle: string;
+  perkDesc: string;
+  flawTitle: string;
+  flawDesc: string;
+  aiPersonaPrompt: string;
+  startingTools: readonly ("exifscope" | "traco" | "correio")[];
+  startingThoughts: readonly ThoughtId[];
+  startingConsumables: Partial<Record<"cafe_cais" | "camomila" | "uisque_barato", number>>;
+  startingHeatBonus?: number;
+  shopDiscount?: number;
+  personalFileText: string;
   signatureSkill: SkillId;
   attributes: Record<AttributeId, number>;
   bonuses: Partial<Record<SkillId, number>>;
@@ -207,9 +222,48 @@ export const archetypes: readonly ArchetypeDef[] = [
   {
     id: "forense",
     name: "Investigador Forense",
-    subtitle: "Frio com logs, implacável nas contradições.",
+    epithet: "O Auditor Messiânico do Excel",
+    subtitle: "Exonerado por um laudo de 412 páginas sobre 18 centavos em clipes de papel.",
     description:
-      "Você confia em hashes, carimbos de tempo e metadados. Pessoas mentem; discos esquecem de apagar o que fizeram.",
+      "Você tem certeza moral de que o universo é uma planilha corrompida por gente preguiçosa. Pessoas mentem, choram e esquecem; carimbos UTC e hashes SHA-256 nunca vão te abandonar num domingo chuvoso.",
+    originTitle: "Demitido por Excesso de Exatidão (2024)",
+    whyThisProfession:
+      "Você era auditor-chefe de contas municipais até protocolar um parecer de 412 páginas provando que o gabinete superfaturou 18 centavos em clipes de papel — e, no mesmo mês, perdeu o casamento depois de entregar à sua ex-esposa um gráfico de dispersão comparando os horários das justificativas dela em UTC. Sem emprego formal e com três parcelas do apartamento atrasadas, alugou a Sala 304 acima de uma lavanderia portuária para vender 'auditoria independente' a quem pagar antes do corte da luz.",
+    debtSummary: "Condomínio atrasado, cartão bloqueado e R$ 450 na conta antes do adiantamento de Helena.",
+    perkTitle: "Obsessão de Carimbo UTC",
+    perkDesc:
+      "Começa com ExifScope grátis. Toda perícia (EXIF, Diff, Traço, Espectro) dá +15 XP extras e você recebe +2 em Lógica e Forense quando já tem 2+ provas na mesa.",
+    flawTitle: "Alergia a Conversa Fiada",
+    flawDesc:
+      "Conversas livres sem provas anexadas irritam seu interlocutor (+3 Suspeita extra) — você não consegue evitar corrigir fuso horário no meio da frase.",
+    aiPersonaPrompt:
+      "O jogador é um ex-auditor obcecado por planilhas, timestamps UTC e precisão patológica que foi demitido por excesso de rigor e faliu. Reaja à pedanteria forense dele; a voz interna dele é analítica, neurótica e hilariamente literal.",
+    startingTools: ["exifscope"],
+    startingThoughts: [],
+    startingConsumables: {},
+    personalFileText: [
+      "================================================================",
+      "  DOSSIÊ PESSOAL · SALA 304 (NÃO ARQUIVAR NO PORTAL JANELA)",
+      "================================================================",
+      "TITULAR: Ex-Auditor Forense · Registro Profissional SUSPENSO",
+      "ENDEREÇO: Sala 304, Edifício Gaivota (acima da Lavanderia Bruma)",
+      "",
+      "[AVISO DE COBRANÇA — CONDOMÍNIO & FIBRA]",
+      "Saldo em conta (07h00): R$ 450,00.",
+      "Boleto da Sala 304 vence na Noite do Dia 3 (R$ 600,00).",
+      "Motivo da mudança de carreira:",
+      "  1) Exoneração sumária após laudo #412-B (superfaturamento de",
+      "     R$ 0,18/caixa em clipes galvanizados na Secretaria de Obras).",
+      "  2) Divórcio litigioso após apresentação da planilha",
+      "     'Inconsistencias_Domingo_UTC-3.ods' na terapia de casal.",
+      "  3) Recusa unânime de 19 escritórios de contabilidade em Santa Bruma.",
+      "",
+      "[NOTA COLADA NO MONITOR]",
+      "Regra nº 1 da nova profissão: NÃO peça o fuso horário do cliente",
+      "nos primeiros cinco minutos. Helena Prado vai depositar R$ 300.",
+      "Aceite, pague a luz, prove que você não ficou louco — o mundo",
+      "inteiro é que está sem integridade referencial.",
+    ].join("\n"),
     signatureSkill: "forense",
     attributes: { intelecto: 5, psique: 2, tecnica: 3, mascara: 2 },
     bonuses: { forense: 2, logica: 1 },
@@ -219,9 +273,47 @@ export const archetypes: readonly ArchetypeDef[] = [
   {
     id: "fantasma",
     name: "Fantasma da Rede",
-    subtitle: "Vive nas madrugadas e entra onde ninguém fechou a porta.",
+    epithet: "O Rato de Fibra Óptica das 3h",
+    subtitle: "Demitido por minerar cripto nos semáforos do porto durante a procissão.",
     description:
-      "Ex-técnico expulso de uma operadora portuária. Conhece cada porta aberta e cada túnel escuro de Santa Bruma.",
+      "Dorme num colchonete atrás de dois racks barulhentos, conversa com daemons Linux pelo primeiro nome e acredita sinceramente que a luz do sol é um ataque DDoS contra a espécie humana.",
+    originTitle: "O Incidente dos Semáforos da Procissão (2025)",
+    whyThisProfession:
+      "Você era engenheiro de NOC da operadora portuária até o aluguel atrasar três meses e a pensão virar mandado. Teve a ideia 'genial' de rodar um minerador silencioso nos controladores de semáforo da Avenida do Cais — que superaqueceram e travaram 14 cruzamentos no amarelo piscante durante a procissão de Nossa Senhora dos Navegantes. Expulso sem rescisão e com um processo na mesa, virou mercenário digital na Sala 304 porque quebrar servidor mal configurado paga a fibra antes do amanhecer.",
+    debtSummary: "Processo da operadora, dois meses de luz atrasada e um roteador TP-Link que parece te julgar.",
+    perkTitle: "Vampiro de Sub-rede",
+    perkDesc:
+      "Começa com Traço grátis, o pensamento Código Sujo desbloqueado e 2x Café extras. À Noite, invasões geram -40% de Calor e você ganha +2 em Intrusão e Insônia.",
+    flawTitle: "Fotofobia Social",
+    flawDesc:
+      "Pela Manhã seu cérebro ainda não compilou: -1 em testes sociais (Empatia, Retórica, Camaleão, Insinuação) enquanto o sol estiver alto.",
+    aiPersonaPrompt:
+      "O jogador é um ex-engenheiro de rede insone e esquisitão que foi demitido por minerar criptomoeda em semáforos municipais e fala em jargão de terminal. Reaja ao jeito noturno e antissocial dele; a voz interna dele é febril, cínica e obcecada por máquinas.",
+    startingTools: ["traco"],
+    startingThoughts: ["codigo_sujo"],
+    startingConsumables: { cafe_cais: 2 },
+    personalFileText: [
+      "================================================================",
+      "  /home/sala304/README_POR_QUE_ESTOU_AQUI.txt",
+      "================================================================",
+      "OPERADOR: Ex-Engenheiro NOC · Banido da Sub-rede Portuária",
+      "UPTIME PESSOAL: 31 horas sem sono REM · 2 racks roncando no canto",
+      "",
+      "[HISTÓRICO DE DEMISSÃO POR JUSTA CAUSA]",
+      "Data: 14/08/2025 (Procissão de Nossa Senhora dos Navegantes).",
+      "Incidente: Script 'farol_miner.sh' alocou 98% da CPU nos 14",
+      "controladores de semáforo da Av. do Cais para pagar a conta de luz.",
+      "Resultado: Congestionamento histórico de 4h, 1 padre irritado,",
+      "zero rescisão e um processo de R$ 18.000 parcelado em desespero.",
+      "",
+      "[ESTADO FINANCEIRO ATUAL]",
+      "Conta bancária: R$ 450,00. Café coado: estoque estratégico.",
+      "Por que virar investigador freelance?",
+      "Porque RH nenhum contrata quem derrubou o trânsito de uma",
+      "procissão, mas jornalistas e desesperados pagam bem por quem",
+      "sabe entrar onde o administrador deixou a porta 22 aberta.",
+      "Nota: Evite falar com seres humanos antes das 13h.",
+    ].join("\n"),
     signatureSkill: "intrusao",
     attributes: { intelecto: 3, psique: 2, tecnica: 5, mascara: 2 },
     bonuses: { intrusao: 2, insonia: 1 },
@@ -231,9 +323,46 @@ export const archetypes: readonly ArchetypeDef[] = [
   {
     id: "camaleao",
     name: "Camaleão de Cais",
-    subtitle: "Blefa melhor que um advogado, lê pessoas como páginas abertas.",
+    epithet: "O Ator Falido de 14 CPFs Emocionais",
+    subtitle: "Faliu montando uma peça de 5 horas sobre um peixe existencialista.",
     description:
-      "Consegue vestir a voz de um desconhecido em três mensagens e arrancar segredos antes de a vítima notar o anzol.",
+      "Cada pessoa que você engana é uma plateia que finalmente te aplaude. Você consegue virar auditor, primo distante ou analista desesperado em três mensagens — só não sabe mais quem você é quando o monitor apaga.",
+    originTitle: "O Fiasco de 'O Robalo de Sartre' (2024)",
+    whyThisProfession:
+      "Depois de largar a venda de consórcios de lancha, você estourou quatro cartões de crédito a 14% ao mês para produzir e estrelar 'O Robalo de Sartre' — um monólogo existencialista de cinco horas no teatro do cais que vendeu exatamente 7 ingressos (4 eram sua mãe e suas tias). Afundado em dívidas com um agiota do porto, descobriu que fingir ser outra pessoa em e-mails e telefones emprestados paga infinitamente mais do que teatro experimental.",
+    debtSummary: "Quatro cartões estourados, dívida teatral com juros portuários e um ego do tamanho do cais.",
+    perkTitle: "Palco de Mil Rostos",
+    perkDesc:
+      "Começa com Correio Mascarado grátis e Pele Emprestada desbloqueado. Ganha +2 em testes com dispositivo emprestado/forjado, 20% de desconto na Loja e +1 Moral ao vencer blefes.",
+    flawTitle: "Síndrome do Protagonista",
+    flawDesc:
+      "Falhar em qualquer teste de Camaleão ou Insinuação estilhaça seu ego teatral (-1 Moral adicional e surto dramático no Fluxo Mental).",
+    aiPersonaPrompt:
+      "O jogador é um ex-ator teatral falido e vaidoso que trata a investigação inteira como um palco dramático e adora assumir disfarces. Reaja ao charme exagerado ou suspeito dele; a voz interna dele é teatral, melodramática e absurdamente convencida.",
+    startingTools: ["correio"],
+    startingThoughts: ["mascara_alheia"],
+    startingConsumables: {},
+    shopDiscount: 0.2,
+    personalFileText: [
+      "================================================================",
+      "  DIÁRIO DE CAMARIM · SALA 304 (OU: POR QUE ACEITEI R$ 300)",
+      "================================================================",
+      "ARTISTA: Ex-Diretor/Protagonista de 'O Robalo de Sartre' (2024)",
+      "CRÍTICA DO JORNAL DA VOLTA: 'Uma agressão de 5 horas à ictiologia.'",
+      "",
+      "[BALANÇO DA RUÍNA]",
+      "Aluguel do Teatro da Barra + cenário de papel machê: R$ 26.400,00.",
+      "Bilheteria total (3 noites): R$ 140,00 (7 pagantes, 4 parentes).",
+      "Juros do cartão rotativo + empréstimo no cais: impagável com arte.",
+      "",
+      "[A DESCOBERTA DA NOVA CARREIRA]",
+      "Quando o cobrador bateu na sua porta, você atendeu fingindo ser",
+      "o advogado do próprio inquilino e convenceu o sujeito a voltar",
+      "mês que vem. Foi a melhor atuação da sua vida — e ali nasceu a",
+      "agência de investigação da Sala 304.",
+      "Hoje Helena Prado te contratou para achar uma garota sumida.",
+      "Iluminação ruim, cachê baixo, roteiro sombrio. Você vai brilhar.",
+    ].join("\n"),
     signatureSkill: "camaleao",
     attributes: { intelecto: 2, psique: 4, tecnica: 2, mascara: 4 },
     bonuses: { camaleao: 2, empatia: 1, insinuacao: 1 },
@@ -243,9 +372,46 @@ export const archetypes: readonly ArchetypeDef[] = [
   {
     id: "quebrado",
     name: "Jornalista Quebrado",
-    subtitle: "Cheio de dívidas, paranoico — e a cidade inteira sussurra para você.",
+    epithet: "O Profeta Encharcado da Sala 304",
+    subtitle: "Processado pelo Porto Sul em 2021; agora até as paredes úmidas falam com você.",
     description:
-      "Sobreviveu à enchente de 2021 com um gravador estragado e um pressentimento permanente. Santa Bruma conversa com você.",
+      "Um gravador cassete quebrado, um caderno mofado, uma conta penhorada e um pressentimento permanente no estômago. Santa Bruma conversa com você pelas goteiras, pelas buzinas das barcas e pelos nomes que o mar devolve.",
+    originTitle: "O Escândalo da Coletiva de Novembro (2021)",
+    whyThisProfession:
+      "Você era o melhor repórter de rua de Santa Bruma até a noite da enchente de 2021. Na coletiva oficial do dia seguinte, subiu na mesa molhado de lama gritando ao vivo que a água da Baixada tinha cheiro de óleo hidráulico da Comporta 3 — sem conseguir provar na hora. O Porto Sul te processou por calúnia, seu jornal te demitiu na sexta-feira e a Justiça penhorou seu carro. Hoje você faz bicos investigativos na Sala 304 para pagar o caderninho do Seu Ivo — e porque sabe, nos ossos, que a história de 2021 voltou pra cobrar a conta.",
+    debtSummary: "Conta penhorada pelo Porto Sul, caderninho vencido no Seu Ivo e 5 anos de insônia molhada.",
+    perkTitle: "Antena da Maré",
+    perkDesc:
+      "Começa com Os Quatorze da Enchente disponível + 1x Uísque Barato extra e +2 em Espírito da Baixada e Paranoia. Ganha +1 Moral em rotas da Comunidade e sussurros proféticos extras.",
+    flawTitle: "Marca do Processo de 2021",
+    flawDesc:
+      "O jurídico do Porto Sul já tem seu nome na parede (+10% Calor inicial) e seu corpo está em frangalhos (Fôlego máx. 3).",
+    aiPersonaPrompt:
+      "O jogador é um ex-jornalista quebrado, místico e paranoico que foi arruinado por acusar o Porto Sul em 2021 e ouve pressentimentos poéticos e malucos vindos da cidade e da chuva. A voz interna dele alterna entre poesia assombrosa sobre Santa Bruma e paranoia hilária.",
+    startingTools: [],
+    startingThoughts: ["quatorze_enchente"],
+    startingConsumables: { uisque_barato: 1 },
+    startingHeatBonus: 10,
+    personalFileText: [
+      "================================================================",
+      "  CADERNO ENCHARCADO · POR QUE AINDA ESTOU NA SALA 304",
+      "================================================================",
+      "NOME: Ex-Repórter Especial (Demitido em 22/11/2021)",
+      "PATRIMÔNIO: 1 gravador cassete travado, 1 goteira e R$ 450,00",
+      "",
+      "[AUTOS DO PROCESSO Nº 00419-2021 · PORTO SUL vs. VOCÊ]",
+      "Acusação: 'Perturbação de coletiva de imprensa e imputação",
+      "caluniosa de fechamento doloso da Comporta 3 durante tempestade.'",
+      "Resultado: Carro leiloado, carteira de imprensa recolhida,",
+      "bloqueio judicial no salário e dívida de R$ 210 no café do Seu Ivo.",
+      "",
+      "[POR QUE VOCÊ VIROU DETETIVE DE ALUGUEL]",
+      "Nenhuma redação assina teu crachá com o departamento jurídico",
+      "de Carlos Viana respirando na nuca — exceto Helena Prado quando",
+      "precisa de alguém descartável para segurar uma bomba por R$ 300.",
+      "Mas você sentiu o cheiro da lama ontem à noite no Cais 4.",
+      "A cidade está falando de novo. E desta vez você tem um teclado.",
+    ].join("\n"),
     signatureSkill: "espirito",
     attributes: { intelecto: 3, psique: 5, tecnica: 2, mascara: 2 },
     bonuses: { espirito: 2, paranoia: 1, vontade: 1 },
@@ -253,6 +419,10 @@ export const archetypes: readonly ArchetypeDef[] = [
     maxMorale: 5,
   },
 ] as const;
+
+export const archetypeMap: Record<ArchetypeId, ArchetypeDef> = Object.fromEntries(
+  archetypes.map((a) => [a.id, a]),
+) as Record<ArchetypeId, ArchetypeDef>;
 
 export type ThoughtId =
   | "quatorze_enchente"
