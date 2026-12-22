@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { EvidenceBoard } from "./EvidenceBoard";
 import { RichText } from "./RichText";
+import { AudioMessageCard } from "./VoiceControls";
+import { voiceEngine } from "./voice-engine";
 import type { DossierRecipient, Game } from "../kernel";
 import {
   deductionChaptersCatalog,
@@ -26,6 +28,22 @@ export function DeductionBoard({
   const [recipient, setRecipient] = useState<DossierRecipient>("mp");
   const [protectJoana, setProtectJoana] = useState(true);
   const [protectMauro, setProtectMauro] = useState(true);
+  const lastEnding = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!game.ending) {
+      lastEnding.current = null;
+      return;
+    }
+    if (lastEnding.current === game.ending) return;
+    lastEnding.current = game.ending;
+    const end = endingsCatalog[game.ending];
+    if (game.settings.autoPlayVoice) {
+      void voiceEngine.playClip(`ending_${game.ending}`, `Epílogo · ${end.title}`, {
+        auto: true,
+      });
+    }
+  }, [game.ending, game.settings.autoPlayVoice]);
 
   if (game.ending) {
     const end = endingsCatalog[game.ending];
@@ -37,6 +55,10 @@ export function DeductionBoard({
             <span>Edição final · Santa Bruma</span>
           </header>
           <h2>{end.headline}</h2>
+          <AudioMessageCard
+            clipId={`ending_${game.ending}`}
+            title={`Narração do Epílogo · ${end.title}`}
+          />
           {end.epilogue.map((paragraph, i) => (
             <p key={i} className="literary">
               <RichText text={paragraph} />

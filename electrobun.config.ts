@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { ElectrobunConfig } from "electrobun";
 
 const assets = [
@@ -18,6 +20,14 @@ const assets = [
   "lancha-netuno-2021.jpg",
   "evidence_flood_2021.jpg",
 ];
+
+const audioDir = fileURLToPath(new URL("./src/view/assets/audio", import.meta.url));
+const audioAssets = fs.existsSync(audioDir)
+  ? fs
+      .readdirSync(audioDir)
+      .filter((name) => name.endsWith(".mp3"))
+      .sort()
+  : [];
 
 export default {
   app: {
@@ -54,6 +64,12 @@ export default {
         assets.map((name) => [
           `src/view/assets/${name}`,
           `views/desktop/assets/${name}`,
+        ]),
+      ),
+      ...Object.fromEntries(
+        audioAssets.map((name) => [
+          `src/view/assets/audio/${name}`,
+          `views/desktop/assets/audio/${name}`,
         ]),
       ),
     },

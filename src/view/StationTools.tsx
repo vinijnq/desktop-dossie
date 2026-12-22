@@ -5,6 +5,7 @@ import { apps, Icon, toolApps, type App } from "./icons";
 import { below, contextAt, listKeys, Menu, type Anchor } from "./Menu";
 import { matchFile, searchStation, searchTerms } from "./file-search";
 import { RichText } from "./RichText";
+import { AudioMessageCard } from "./VoiceControls";
 
 type FilesProps = {
   showPin: (id: string) => void;
@@ -376,7 +377,17 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
                   </div>
                 </div>
               ) : (
-                <pre className="doc-pre">{current.body || "(vazio)"}</pre>
+                <>
+                  {source?.audioId && (
+                    <AudioMessageCard
+                      clipId={source.audioId}
+                      title={source.audioLabel ?? current.name}
+                      durationLabel={source.audioDuration}
+                      speakerColor="#d9a84e"
+                    />
+                  )}
+                  <pre className="doc-pre">{current.body || "(vazio)"}</pre>
+                </>
               )}
               {extraOut && <pre className="tool-console">{extraOut}</pre>}
             </div>

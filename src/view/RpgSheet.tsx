@@ -22,6 +22,7 @@ import { isNpcModel } from "../ai/npc-bridge-contract";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { saveStoredOpenRouterPrefs } from "./openrouter-storage";
 import { RichText } from "./RichText";
+import { VoicePlayButton } from "./VoiceControls";
 
 export function RpgSheetApp({ game, update }: { game: Game; update: () => void }) {
   const [tab, setTab] = useState<"skills" | "thoughts" | "desk" | "lore">("skills");
@@ -209,22 +210,29 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
                         <small className="lore-kicker">{activeThought.tagline}</small>
                         <h3>{activeThought.name}</h3>
                       </div>
-                      <span
-                        className={
-                          "status-rule " +
-                          (prog.status === "completed"
-                            ? "ok"
+                      <div className="thought-folio-right">
+                        <VoicePlayButton
+                          clipId={`thought_${activeThought.id}`}
+                          compact
+                          label={activeThought.name}
+                        />
+                        <span
+                          className={
+                            "status-rule " +
+                            (prog.status === "completed"
+                              ? "ok"
+                              : prog.status === "researching"
+                                ? "wait"
+                                : "")
+                          }
+                        >
+                          {prog.status === "available"
+                            ? "Disponível"
                             : prog.status === "researching"
-                              ? "wait"
-                              : "")
-                        }
-                      >
-                        {prog.status === "available"
-                          ? "Disponível"
-                          : prog.status === "researching"
-                            ? `${prog.phasesDone}/${activeThought.phasesRequired} turnos`
-                            : "Internalizado"}
-                      </span>
+                              ? `${prog.phasesDone}/${activeThought.phasesRequired} turnos`
+                              : "Internalizado"}
+                        </span>
+                      </div>
                     </header>
 
                     <p className="literary thought-body">
@@ -562,9 +570,18 @@ export function FluxoMental({
                 <span className="flux-voice" style={{ color }}>
                   {sdef ? sdef.name : "Sistema"}
                 </span>
-                <small>
-                  D{entry.day} · {entry.phase}
-                </small>
+                <span className="flux-meta-right">
+                  {entry.audioId && (
+                    <VoicePlayButton
+                      clipId={entry.audioId}
+                      compact
+                      label={sdef ? sdef.name : entry.title}
+                    />
+                  )}
+                  <small>
+                    D{entry.day} · {entry.phase}
+                  </small>
+                </span>
               </div>
               <div className="flux-title">{cleanTitle}</div>
               <p className="flux-body">
@@ -634,7 +651,10 @@ export function ContractApp({
           </figure>
           <div className="case-story">
             <div className="case-byline">Jornal da Volta</div>
-            <h2>O Arquivo que Sumiu</h2>
+            <div className="contract-voice-row">
+              <h2>O Arquivo que Sumiu</h2>
+              <VoicePlayButton clipId="intro_case" label="Narração da Abertura" />
+            </div>
             <p className="literary">
               Ontem à noite, <strong>Lia Vidal</strong> deixou um celular reserva na redação.
               A analista dizia ter encontrado uma “tabela fantasma” no portal Janela.
@@ -668,17 +688,23 @@ export function ContractApp({
             ))}
           </div>
           <div className="profile-detail" aria-live="polite">
-            <div className="arch-stats">
-              {attributes.map(({ id, name }) => (
-                <span key={id}>
-                  {name} <b>{profile.attributes[id]}</b>
-                  <span className="arch-meter" aria-hidden="true">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <i key={n} className={n <= profile.attributes[id] ? "filled" : undefined} />
-                    ))}
+            <div className="contract-voice-row">
+              <div className="arch-stats">
+                {attributes.map(({ id, name }) => (
+                  <span key={id}>
+                    {name} <b>{profile.attributes[id]}</b>
+                    <span className="arch-meter" aria-hidden="true">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <i key={n} className={n <= profile.attributes[id] ? "filled" : undefined} />
+                      ))}
+                    </span>
                   </span>
-                </span>
-              ))}
+                ))}
+              </div>
+              <VoicePlayButton
+                clipId={`intro_arch_${profile.id}`}
+                label="Apresentação do perfil"
+              />
             </div>
             <p><strong>{profile.subtitle}</strong> {profile.description}</p>
             <div className="arch-traits-strip">

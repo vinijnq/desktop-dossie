@@ -256,6 +256,9 @@ export const loreServerFiles: Partial<Record<ServerId, readonly ServerFileDef[]>
       name: "radio-corvo-mensagens.log",
       folder: "Fontes",
       access: "livre",
+      audioId: "tape_radio_corvo",
+      audioLabel: "Escuta VHF · Draga Maré-IX (Corvo -> CV)",
+      audioDuration: "0:18",
       body:
         "BUFFER DE RÁDIO CRIPTOGRAFADO · DRAGA MARÉ-IX\n" +
         "Dia 0 · 23:10 · CV -> CORVO: 'Analista no Cais 4. Câmera cai às 23:32 por 12 minutos. Deixa a mochila no banco e limpa o resto no anexo.'\n" +

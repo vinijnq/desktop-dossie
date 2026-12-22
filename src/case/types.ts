@@ -72,6 +72,9 @@ export type ServerFileDef = Readonly<{
   body: string;
   access: "livre" | "protegido" | "sistema";
   clueId?: string;
+  audioId?: string;
+  audioLabel?: string;
+  audioDuration?: string;
   exif?: Record<string, string>;
   hexPayload?: string;
   decodedText?: string;
@@ -180,6 +183,7 @@ export type DialogueCheckDef = Readonly<{
   onSuccess: {
     reply: string;
     moodCue: string;
+    toneCue?: string;
     innerVoice: { skill: SkillId; text: string };
     unlocksClue?: string;
     unlocksServer?: ServerId;
@@ -195,6 +199,7 @@ export type DialogueCheckDef = Readonly<{
   onFailure: {
     reply: string;
     moodCue: string;
+    toneCue?: string;
     innerVoice: { skill: SkillId; text: string };
     trustDelta?: number;
     suspicionDelta?: number;
@@ -204,6 +209,27 @@ export type DialogueCheckDef = Readonly<{
     blocksOnRedFail?: boolean;
     warnsViana?: boolean;
   };
+}>;
+
+export type QuickTopicDef = Readonly<{
+  id: string;
+  character: CharacterId;
+  label: string;
+  prompt: string;
+  requiresClue?: string;
+  minDay?: number;
+  deviceOnly?: DeviceId;
+  reply: string;
+  moodCue: string;
+  toneCue?: string;
+  audioId: string;
+  innerVoice?: { skill: SkillId; text: string; audioId?: string };
+  trustDelta?: number;
+  suspicionDelta?: number;
+  fearDelta?: number;
+  unlocksClue?: string;
+  unlocksThought?: ThoughtId;
+  xp?: number;
 }>;
 
 export type CharacterDef = Readonly<{
@@ -230,6 +256,10 @@ export type CharacterDef = Readonly<{
     time: string;
     text: string;
     attachmentClue?: string;
+    audioId?: string;
+    isVoiceNote?: boolean;
+    audioLabel?: string;
+    audioDuration?: string;
   }>[];
 }>;
 

@@ -7,6 +7,8 @@ import { attributeMap, difficultyLabel, skillMap } from "../rpg/skills";
 import { defaultOpenRouterModel, isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { loadStoredOpenRouterKey } from "./openrouter-storage";
+import { AudioMessageCard, VoicePlayButton } from "./VoiceControls";
+import { voiceEngine } from "./voice-engine";
 
 export function CommsApp({
   game,
@@ -31,6 +33,7 @@ export function CommsApp({
   const [spoofSender, setSpoofSender] = useState("");
   const [sending, setSending] = useState(false);
   const bridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
+  const lastNpcMsgByChar = useRef<Record<string, string>>({});
 
   const unlockedChars = charactersCatalog.filter((c) => game.unlockedNpcs.has(c.id));
   const activeNpc = unlockedChars.find((c) => c.id === selectedId) ?? unlockedChars[0];
@@ -46,6 +49,18 @@ export function CommsApp({
     log.scrollTop = lastContact.current === activeNpc.id ? log.scrollHeight : 0;
     lastContact.current = activeNpc.id;
   }, [activeNpc.id, runtime.messages.length]);
+
+  React.useEffect(() => {
+    const npcMsgs = runtime.messages.filter((m) => m.from === "npc");
+    const newest = npcMsgs[npcMsgs.length - 1];
+    if (!newest) return;
+    const prevId = lastNpcMsgByChar.current[activeNpc.id];
+    lastNpcMsgByChar.current[activeNpc.id] = newest.id;
+    // Skip initial mount/first view so switching contacts doesn't blast old history
+    if (!prevId || prevId === newest.id) return;
+    if (!game.settings.autoPlayVoice || !newest.audioId) return;
+    void voiceEngine.playClip(newest.audioId, activeNpc.name, { auto: true });
+  }, [activeNpc.id, activeNpc.name, game.settings.autoPlayVoice, runtime.messages.length]);
 
   useLayoutEffect(() => {
     let wasSmall: boolean | undefined;
@@ -67,6 +82,7 @@ export function CommsApp({
       (!chk.requiresClue || game.discoveredClues.has(chk.requiresClue)) &&
       (!chk.requiresDevice || game.activeDevice === chk.requiresDevice),
   );
+  const quickTopics = runtime.blocked ? [] : game.getQuickTopics(activeNpc.id);
 
   const activeModel = game.aiConfig.model.trim() || bridge?.model || defaultOpenRouterModel;
   const hasKey = Boolean(
@@ -223,6 +239,7 @@ export function CommsApp({
                 /^\[Histórico do Celular de Lia\]\s*(?:[^:]{1,24}:\s*)?/i,
                 "",
               );
+              const canSpeak = m.from === "npc" || m.from === "lia_past";
               return (
                 <React.Fragment key={m.id}>
                   {showArchiveStart && (
@@ -236,7 +253,12 @@ export function CommsApp({
                     </div>
                   )}
                   <article
-                    className={"msg-bubble " + m.from + (isArchived ? " archived" : "")}
+                    className={
+                      "msg-bubble " +
+                      m.from +
+                      (isArchived ? " archived" : "") +
+                      (m.isVoiceNote ? " is-voice-note" : "")
+                    }
                   >
                     <div className="msg-top">
                       <span className="msg-sender">
@@ -256,7 +278,16 @@ export function CommsApp({
                           </span>
                         )}
                       </span>
-                      <small>{m.time}</small>
+                      <span className="msg-top-right">
+                        {canSpeak && !m.isVoiceNote && m.audioId && (
+                          <VoicePlayButton
+                            clipId={m.audioId}
+                            compact
+                            label={m.from === "lia_past" ? "Lia Vidal" : activeNpc.name}
+                          />
+                        )}
+                        <small>{m.time}</small>
+                      </span>
                     </div>
                     {m.roll && (
                       <div className={"roll-tag " + (m.roll.success ? "ok" : "fail")}>
@@ -265,17 +296,27 @@ export function CommsApp({
                         {m.roll.outcome}
                       </div>
                     )}
-                    <p>
-                      {cleanText.split(/(`[^`]+`)/g).map((part, i) =>
-                        part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
-                          <code key={i} className="msg-inline-code">
-                            {part.slice(1, -1)}
-                          </code>
-                        ) : (
-                          part
-                        ),
-                      )}
-                    </p>
+                    {m.isVoiceNote && m.audioId ? (
+                      <AudioMessageCard
+                        clipId={m.audioId}
+                        title={m.audioLabel ?? `Nota de Voz · ${activeNpc.name}`}
+                        durationLabel={m.audioDuration}
+                        speakerColor={m.from === "lia_past" ? "#6cb4d8" : activeNpc.avatarColor}
+                        transcript={cleanText}
+                      />
+                    ) : (
+                      <p>
+                        {cleanText.split(/(`[^`]+`)/g).map((part, i) =>
+                          part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+                            <code key={i} className="msg-inline-code">
+                              {part.slice(1, -1)}
+                            </code>
+                          ) : (
+                            part
+                          ),
+                        )}
+                      </p>
+                    )}
                     {m.moodCue && <em className="mood-cue">Leitura — {m.moodCue}</em>}
                     {m.from === "npc" && (
                       <button
@@ -393,6 +434,26 @@ export function CommsApp({
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {quickTopics.length > 0 && (
+            <div className="quick-topics-row" role="group" aria-label="Perguntas rápidas dubladas">
+              <span className="qt-label">Perguntar:</span>
+              {quickTopics.map((qt) => (
+                <button
+                  key={qt.id}
+                  type="button"
+                  className="quick-topic-chip"
+                  onClick={() => {
+                    game.askQuickTopic(qt.id);
+                    update();
+                  }}
+                >
+                  <Icon app="voz" />
+                  <span>{qt.label}</span>
+                </button>
+              ))}
             </div>
           )}
 

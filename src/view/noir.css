@@ -3797,3 +3797,440 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
     border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
 }
+
+/* === PRE-GENERATED VOICE CONTROLS & CASSETTE CARDS (HARBOR NAVY THEME) === */
+.hud-toggle.voice-on {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.hud-now-playing {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 6px 0 9px;
+  border-radius: 5px;
+  background: var(--side);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  color: var(--fg);
+  font-size: 11.5px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.hud-np-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.hud-np-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.hud-np-stop:hover {
+  background: var(--danger-bg);
+  color: #ffb8b3;
+}
+
+.hud-np-stop svg {
+  width: 11px;
+  height: 11px;
+}
+
+.voice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font: 600 11px/1.2 Manrope, sans-serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.voice-btn svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.voice-btn:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  color: var(--fg);
+}
+
+.voice-btn.compact {
+  padding: 2px 5px;
+  gap: 0;
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--bar) 65%, transparent);
+  color: var(--muted);
+}
+
+.voice-btn.compact:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.voice-btn.playing {
+  border-color: var(--sea);
+  background: var(--select);
+  color: var(--fg);
+}
+
+.voice-btn-label {
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 11px;
+  width: 11px;
+  flex: none;
+}
+
+.voice-eq i {
+  display: block;
+  width: 2.5px;
+  height: 35%;
+  border-radius: 1px;
+  background: currentColor;
+  animation: voiceEqBar 780ms ease-in-out infinite alternate;
+}
+
+.voice-eq i:nth-child(2) {
+  height: 85%;
+  animation-delay: 190ms;
+  animation-duration: 620ms;
+}
+
+.voice-eq i:nth-child(3) {
+  height: 55%;
+  animation-delay: 340ms;
+  animation-duration: 860ms;
+}
+
+@keyframes voiceEqBar {
+  0% { height: 22%; }
+  100% { height: 100%; }
+}
+
+/* Cassette / voice-note card */
+.audio-msg-card {
+  --audio-ink: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--audio-ink);
+  margin: 4px 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.audio-msg-card.playing {
+  border-color: color-mix(in srgb, var(--audio-ink) 50%, var(--line));
+  border-left-color: var(--audio-ink);
+  background: var(--base);
+}
+
+.audio-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.audio-card-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--audio-ink);
+  font: 700 11px/1.2 Manrope, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.audio-card-kicker svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.audio-card-kicker strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.audio-card-time {
+  flex: none;
+  font: 600 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.audio-card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.audio-play-circle {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--audio-ink) 58%, transparent);
+  background: color-mix(in srgb, var(--audio-ink) 16%, transparent);
+  color: var(--audio-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+
+.audio-play-circle:hover {
+  background: color-mix(in srgb, var(--audio-ink) 28%, transparent);
+}
+
+.audio-play-circle.active {
+  background: var(--audio-ink);
+  color: var(--desk);
+}
+
+.audio-play-circle svg {
+  width: 13px;
+  height: 13px;
+}
+
+.audio-waveform {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.wf-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
+  transition: background 90ms linear;
+}
+
+.wf-bar.filled {
+  background: var(--audio-ink);
+}
+
+.audio-waveform:hover .wf-bar:not(.filled) {
+  background: color-mix(in srgb, var(--fg) 30%, transparent);
+}
+
+.audio-transcript-wrap {
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+}
+
+.audio-transcript-toggle {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 600 11px/1.2 Manrope, sans-serif;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.audio-transcript-toggle:hover {
+  color: var(--audio-ink);
+}
+
+.audio-transcript-text {
+  margin: 6px 0 0;
+  font: 400 12.5px/1.52 Lora, Georgia, serif;
+  color: var(--fg);
+  white-space: pre-wrap;
+}
+
+.msg-bubble.is-voice-note {
+  padding: 9px 11px;
+}
+
+.msg-top-right,
+.thought-folio-right,
+.flux-meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.voice-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.voice-badge-note {
+  margin: 6px 0 0;
+  padding: 6px 9px;
+  border-radius: 4px;
+  background: var(--accent-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+/* Inner monologue speaking state & audio header */
+.monologue-audio-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 4px 0 14px;
+}
+
+.monologue-line {
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border-left: 2px solid transparent;
+  border-radius: 0 4px 4px 0;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.monologue-line.speaking {
+  background: var(--accent-bg);
+  border-left-color: var(--accent);
+}
+
+.monologue-line-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.monologue-line-head .reel-speaker {
+  margin-bottom: 0;
+}
+
+/* Comms quick-topic voiced chips */
+.quick-topics-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--side);
+}
+
+.qt-label {
+  font: 700 10px/1 Manrope, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
+.quick-topic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font: 600 11.5px/1.2 Manrope, sans-serif;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.quick-topic-chip:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  color: var(--fg);
+}
+
+.broadsheet-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.contract-voice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0 0 6px;
+}
+
+@media (max-width: 760px) {
+  .hud-np-label {
+    max-width: 100px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hud-now-playing {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-eq i {
+    animation: none;
+  }
+}
+
