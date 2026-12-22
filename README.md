@@ -17,7 +17,7 @@
 [![Modo Offline](https://img.shields.io/badge/Modo_Offline-100%25_Jog%C3%A1vel-2f855a?style=for-the-badge)](README.md#jogar-em-30-segundos)
 [![OpenRouter IA](https://img.shields.io/badge/OpenRouter_IA-mistral--5--nano-d9a84e?style=for-the-badge)](README.md#ia-viva-com-openrouter-opcional)
 [![Campanha](https://img.shields.io/badge/Campanha-7_Dias_%C2%B7_~6h_%C2%B7_6_Finais-3182ce?style=for-the-badge)](README.md#o-dossi%C3%AA-em-n%C3%BAmeros)
-[![RPG 2d6](https://img.shields.io/badge/RPG-16_Vozes_%C2%B7_103_Passivas-805ad5?style=for-the-badge)](README.md#os-4-pilares-de-santa-bruma)
+[![RPG 2d6](https://img.shields.io/badge/RPG-16_Vozes_%C2%B7_125_Passivas_%C2%B7_10_Mon%C3%B3logos-805ad5?style=for-the-badge)](README.md#os-4-pilares-de-santa-bruma)
 
 <br />
 
@@ -64,8 +64,8 @@ Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de c
 | Dimensão | Escala do Caso |
 | :--- | :--- |
 | **Campanha Única Autoral** | **7 dias** (`Manhã`, `Tarde`, `Noite`) · ~**6 horas** de investigação · **3 grandes reviravoltas** · **6 finais distintos** |
-| **RPG Estilo *Disco Elysium*** | **4 arquétipos** · **16 habilidades/vozes** · **103 checagens passivas** (com debates internos) · **10 pensamentos** no Gabinete de Ideias |
-| **Mundo & Tocas de Coelho** | **12 personagens** com retratos pictóricos · **10 sites `.sb`** que evoluem por dia · **9 servidores** · **68 arquivos** |
+| **RPG Estilo *Disco Elysium*** | **4 personalidades absurdas** (vantagens, defeitos, testes exclusivos e dossiê de falência) · **16 vozes** · **125 checagens passivas** · **10 monólogos internos interativos** · **10 pensamentos** |
+| **Mundo & Tocas de Coelho** | **12 personagens** com retratos pictóricos · **10 sites `.sb`** que evoluem por dia · **9 servidores** · **69 arquivos** |
 | **Forense Tátil & Hacking** | **10 ferramentas** (filtro notch `140Hz`, fatiador hex `0x40`, calibração de relógio, diff clicável, OSINT, proxies, clonagem) |
 | **Vida na Cidade & Economia** | **16 eventos interativos** · **8 bicos em 2 etapas** com dilemas morais · boletos, **Calor**, **Expurgo**, corretora de dados e agiota |
 | **Zero Spoilers / Múltiplas Rotas** | **3 a 4 rotas independentes** para cada trava crítica (hacking, OSINT, engenharia social, empatia ou bicos) + **Mural progressivo** |
@@ -75,6 +75,20 @@ Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de c
 ## Tour Visual por Santa Bruma
 
 <table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="screenshots/tabela-zero/09-monologo-interno.png" alt="Monólogos Internos Interativos Estilo Disco Elysium" />
+      <br />
+      <strong>Monólogos Internos Interativos &amp; 4 Personalidades Absurdas</strong><br />
+      <sub>Discuta com as próprias vozes da sua cabeça — do <em>Auditor Messiânico do Excel</em> ao <em>Ator Falido de 14 CPFs Emocionais</em>. Cada perfil muda ferramentas iniciais, regras de jogo, falas da IA e manobras <code>2d6</code> exclusivas.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="screenshots/tabela-zero/10-minha-historia-lore.png" alt="Dossiê Pessoal da Sala 304 e Memórias Internas" />
+      <br />
+      <strong>Minha História · A Falência na Sala 304</strong><br />
+      <sub>Acompanhe o dossiê pessoal do protagonista (e o arquivo <code>sobre-mim-sala-304.txt</code> na estação), explicando exatamente por que você aceitou R$ 300 de adiantamento acima de uma lavanderia portuária, com vantagem ativa, defeito crônico e memórias gravadas.</sub>
+    </td>
+  </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="screenshots/tabela-zero/02-comms-portraits-and-dice.png" alt="Mensagens, Celular Emprestado e Dados 2d6" />

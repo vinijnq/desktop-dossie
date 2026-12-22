@@ -56,9 +56,18 @@ export function readNpcTurnRequest(raw: unknown): NpcTurnRequest | null {
     history.push({ from: entry.from, text: entry.text.slice(0, 600) });
   }
 
+  const validArchetype =
+    raw.archetype === "forense" ||
+    raw.archetype === "fantasma" ||
+    raw.archetype === "camaleao" ||
+    raw.archetype === "quebrado"
+      ? raw.archetype
+      : undefined;
+
   return {
     characterId: raw.characterId as NpcTurnRequest["characterId"],
     deviceId: raw.deviceId as NpcTurnRequest["deviceId"],
+    ...(validArchetype ? { archetype: validArchetype } : {}),
     phase: raw.phase as NpcTurnRequest["phase"],
     day: raw.day,
     trust: raw.trust,

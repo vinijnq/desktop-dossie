@@ -501,10 +501,88 @@ function Desktop() {
         update={update}
       />
 
+      {game.activeMonologue && !game.dailyModal && (
+        <div
+          className="modal-backdrop reel-backdrop monologue-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Monólogo Interno"
+        >
+          <aside className="disco-reel monologue-modal">
+            <div className="reel-spine" aria-hidden="true" />
+            <div className="reel-scroll">
+              <header className="reel-head">
+                <div>
+                  <span className="reel-kicker">{game.activeMonologue.kicker}</span>
+                  <h2>{game.activeMonologue.title}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="reel-dismiss"
+                  aria-label="Adiar monólogo"
+                  onClick={() => {
+                    const id = game.activeMonologue!.id;
+                    game.activeMonologue = null;
+                    if (!game.queuedMonologues.includes(id)) game.queuedMonologues.unshift(id);
+                    update();
+                  }}
+                >
+                  Mais tarde
+                </button>
+              </header>
+
+              <div className="reel-stream monologue-transcript">
+                {game.activeMonologue.lines.map((line, idx) => {
+                  const sdef = skillMap[line.skill];
+                  const color = attributeMap[sdef.attribute].color;
+                  return (
+                    <div key={idx} className="reel-entry monologue-line">
+                      <span className="reel-speaker" style={{ color }}>
+                        {sdef.name}
+                      </span>
+                      <p>{line.text}</p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="reel-choices event-choices" role="group" aria-label="Respostas internas">
+                {game.activeMonologue.choices.map((ch, idx) => {
+                  const toneDef = skillMap[ch.toneSkill];
+                  const toneColor = attributeMap[toneDef.attribute].color;
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      className="reel-choice event-choice-btn monologue-choice-btn"
+                      style={{ ["--choice-ink" as string]: toneColor }}
+                      onClick={() => {
+                        const res = game.resolveMonologue(ch.id);
+                        setEventResult(res.text);
+                        update();
+                      }}
+                    >
+                      <span className="choice-num">{idx + 1}.</span>
+                      <span className="choice-body">
+                        <span className="choice-voice" style={{ color: toneColor }}>
+                          {toneDef.name}
+                        </span>
+                        <span className="choice-sep"> — </span>
+                        <span className="event-choice-text">{ch.label}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
       {eventResult && !game.activeEvent && (
         <div className="event-toast" role="status">
-          <span>{eventResult}</span>
-          <button type="button" className="btn-mini" onClick={() => setEventResult("")}>
+          <span className="event-toast-copy">{eventResult}</span>
+          <button type="button" className="reel-dismiss" onClick={() => setEventResult("")}>
             OK
           </button>
         </div>
@@ -512,72 +590,92 @@ function Desktop() {
 
       {game.activeEvent && !game.dailyModal && (
         <div
-          className="modal-backdrop"
+          className="modal-backdrop reel-backdrop"
           role="dialog"
           aria-modal="true"
           aria-label="Evento em Santa Bruma"
         >
-          <div className="newspaper-modal event-modal">
-            <div className="case-stamp">{game.activeEvent.kicker.toUpperCase()}</div>
-            <h2>{game.activeEvent.title}</h2>
-            <small
-              className="event-voice-tag"
-              style={{
-                color: attributeMap[skillMap[game.activeEvent.voice].attribute].color,
-              }}
-            >
-              {skillMap[game.activeEvent.voice].name}
-            </small>
-            <p className="literary">{game.activeEvent.body}</p>
-            <div className="event-choices">
-              {game.activeEvent.choices.map((ch) => {
-                const cantAfford = Boolean(ch.costCash && game.cash < ch.costCash);
-                const checkDef = ch.skillCheck ? skillMap[ch.skillCheck.skill] : undefined;
-                const checkColor = checkDef
-                  ? attributeMap[checkDef.attribute].color
-                  : undefined;
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    className={"event-choice-btn" + (ch.skillCheck ? " has-check" : "")}
-                    disabled={cantAfford}
-                    onClick={() => {
-                      const res = game.resolveRandomEvent(ch.id);
-                      if (res.roll) {
-                        sound.playDiceRoll(res.roll.success);
-                        setActiveRoll(res.roll);
-                      }
-                      setEventResult(res.text);
-                      update();
+          <aside className="disco-reel event-modal">
+            <div className="reel-spine event-spine" aria-hidden="true" />
+            <div className="reel-scroll">
+              <header className="reel-head">
+                <div>
+                  <span className="reel-kicker">{game.activeEvent.kicker}</span>
+                  <h2>{game.activeEvent.title}</h2>
+                </div>
+              </header>
+
+              <div className="reel-stream">
+                <div className="reel-entry">
+                  <span
+                    className="reel-speaker"
+                    style={{
+                      color: attributeMap[skillMap[game.activeEvent.voice].attribute].color,
                     }}
                   >
-                    {ch.skillCheck && checkDef && (
-                      <span
-                        className="event-choice-skill"
-                        style={{ color: checkColor, borderColor: `${checkColor}55` }}
-                      >
-                        {checkDef.name} · Dif. {ch.skillCheck.target}
+                    {skillMap[game.activeEvent.voice].name}
+                  </span>
+                  <p>{game.activeEvent.body}</p>
+                </div>
+              </div>
+
+              <div className="reel-choices event-choices" role="group" aria-label="Escolhas do evento">
+                {game.activeEvent.choices.map((ch, idx) => {
+                  const cantAfford = Boolean(ch.costCash && game.cash < ch.costCash);
+                  const checkDef = ch.skillCheck ? skillMap[ch.skillCheck.skill] : undefined;
+                  const checkColor = checkDef
+                    ? attributeMap[checkDef.attribute].color
+                    : undefined;
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      className={"reel-choice event-choice-btn" + (ch.skillCheck ? " has-check" : "")}
+                      style={checkColor ? { ["--choice-ink" as string]: checkColor } : undefined}
+                      disabled={cantAfford}
+                      onClick={() => {
+                        const res = game.resolveRandomEvent(ch.id);
+                        if (res.roll) {
+                          sound.playDiceRoll(res.roll.success);
+                          setActiveRoll(res.roll);
+                        }
+                        setEventResult(res.text);
+                        update();
+                      }}
+                    >
+                      <span className="choice-num">{idx + 1}.</span>
+                      <span className="choice-body">
+                        {ch.skillCheck && checkDef && (
+                          <>
+                            <span className="choice-voice" style={{ color: checkColor }}>
+                              {checkDef.name} (Dif. {ch.skillCheck.target})
+                            </span>
+                            <span className="choice-sep"> — </span>
+                          </>
+                        )}
+                        <span className="event-choice-text">
+                          {ch.label.replace(/^\[[^\]]+\]\s*/, "")}
+                        </span>
+                        {cantAfford && <em className="choice-warn"> · saldo insuficiente</em>}
                       </span>
-                    )}
-                    <span className="event-choice-text">
-                      {ch.label.replace(/^\[[^\]]+\]\s*/, "")}
-                    </span>
-                    {cantAfford && <small className="warn-text">Saldo insuficiente</small>}
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          </aside>
         </div>
       )}
 
       {game.dailyModal && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Edição Matinal">
-          <div className="newspaper-modal">
-            <div className="case-stamp">JORNAL DA VOLTA · DIA {game.dailyModal.day} DE 7 · MANHÃ</div>
+          <article className="newspaper-modal broadsheet-sheet">
+            <div className="broadsheet-mast">
+              <span>Jornal da Volta</span>
+              <span>Dia {game.dailyModal.day} de 7 · Manhã</span>
+            </div>
             <h2>{game.dailyModal.headline}</h2>
-            <p className="literary">{game.dailyModal.subhead}</p>
+            <p className="literary broadsheet-lead">{game.dailyModal.subhead}</p>
             {game.dailyModal.notes.length > 0 && (
               <ul className="daily-notes">
                 {game.dailyModal.notes.map((n, idx) => (
@@ -585,17 +683,19 @@ function Desktop() {
                 ))}
               </ul>
             )}
-            <button
-              type="button"
-              className="btn-accent"
-              onClick={() => {
-                game.dailyModal = null;
-                update();
-              }}
-            >
-              Iniciar Dia {game.dailyModal.day}
-            </button>
-          </div>
+            <div className="broadsheet-foot">
+              <button
+                type="button"
+                className="btn-accent"
+                onClick={() => {
+                  game.dailyModal = null;
+                  update();
+                }}
+              >
+                Iniciar Dia {game.dailyModal.day}
+              </button>
+            </div>
+          </article>
         </div>
       )}
 

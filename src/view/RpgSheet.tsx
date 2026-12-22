@@ -1,6 +1,7 @@
 import React, { useState, useSyncExternalStore } from "react";
 import type { ArchetypeId, Game } from "../kernel";
 import {
+  archetypeMap,
   archetypes,
   attributeMap,
   attributes,
@@ -18,8 +19,9 @@ import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { saveStoredOpenRouterPrefs } from "./openrouter-storage";
 
 export function RpgSheetApp({ game, update }: { game: Game; update: () => void }) {
-  const [tab, setTab] = useState<"skills" | "thoughts" | "desk">("skills");
+  const [tab, setTab] = useState<"skills" | "thoughts" | "desk" | "lore">("skills");
   const [notice, setNotice] = useState("");
+  const profile = archetypeMap[game.archetype];
 
   const researchingCount = Object.values(game.thoughts).filter(
     (t) => t.status === "researching",
@@ -52,7 +54,14 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
             className={"subtab" + (tab === "desk" ? " active" : "")}
             onClick={() => setTab("desk")}
           >
-            Mesa & Consumíveis
+            Mesa &amp; Consumíveis
+          </button>
+          <button
+            type="button"
+            className={"subtab" + (tab === "lore" ? " active" : "")}
+            onClick={() => setTab("lore")}
+          >
+            Minha História
           </button>
         </div>
       </div>
@@ -232,6 +241,75 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
           </div>
         </div>
       )}
+
+      {tab === "lore" && (
+        <article className="lore-folio">
+          <header className="lore-folio-head">
+            <div>
+              <span className="lore-kicker">Sala 304 — Dossiê Pessoal</span>
+              <h3>{profile.name}</h3>
+              <p className="lore-epithet">{profile.epithet}</p>
+            </div>
+            <button
+              type="button"
+              className="btn-accent"
+              onClick={() => {
+                const opened = game.openMonologue();
+                if (!opened) {
+                  setNotice("Suas vozes internas deram uma trégua por enquanto. Avance o turno ou explore novas pistas.");
+                }
+                update();
+              }}
+            >
+              Abrir Monólogo Interno
+              {game.queuedMonologues.length > 0 ? ` (${game.queuedMonologues.length})` : ""}
+            </button>
+          </header>
+
+          <div className="lore-spread">
+            <div className="lore-main-col">
+              <section className="lore-origin">
+                <h4>{profile.originTitle}</h4>
+                <p className="literary">{profile.whyThisProfession}</p>
+                <p className="lore-debt">
+                  <strong>Situação financeira:</strong> {profile.debtSummary}
+                </p>
+              </section>
+
+              <section className="lore-ledger" aria-label="Vantagem e defeito do perfil">
+                <div className="lore-ledger-col perk">
+                  <div className="lore-ledger-label">Vantagem ativa</div>
+                  <strong>{profile.perkTitle}</strong>
+                  <p>{profile.perkDesc}</p>
+                </div>
+                <div className="lore-ledger-col flaw">
+                  <div className="lore-ledger-label">Defeito crônico</div>
+                  <strong>{profile.flawTitle}</strong>
+                  <p>{profile.flawDesc}</p>
+                </div>
+              </section>
+            </div>
+
+            <aside className="lore-memories">
+              <div className="lore-memories-head">
+                <h4>Memórias &amp; Decisões</h4>
+                <span>{game.personalMemories.length} registradas</span>
+              </div>
+              {game.personalMemories.length > 0 ? (
+                <ol className="memory-list">
+                  {game.personalMemories.map((mem, idx) => (
+                    <li key={idx}>{mem}</li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="muted-note">
+                  Abra um Monólogo Interno (aqui ou no Fluxo Mental) para discutir com sua própria cabeça e registrar decisões nesta folha.
+                </p>
+              )}
+            </aside>
+          </div>
+        </article>
+      )}
     </div>
   );
 }
@@ -245,24 +323,50 @@ export function FluxoMental({
   update: () => void;
   openApp: (a: App) => void;
 }) {
+  const pendingMonologues = game.queuedMonologues.length;
   return (
     <aside className="flux-sidebar" aria-label="Fluxo Mental">
       <div className="flux-head">
         <div>
           <strong>Fluxo Mental</strong>
-          <small>Vozes internas · Santa Bruma</small>
+          <small>{archetypeMap[game.archetype].epithet}</small>
         </div>
         <button type="button" className="btn-mini" onClick={() => openApp("Ficha RPG")}>
           Ficha ({game.skillPoints > 0 ? `+${game.skillPoints}` : `Nv ${game.level}`})
         </button>
       </div>
 
+      {game.started && (
+        <button
+          type="button"
+          className={"monologue-callout" + (pendingMonologues > 0 ? " pending" : "")}
+          onClick={() => {
+            game.openMonologue();
+            update();
+          }}
+        >
+          <span className="monologue-dot" aria-hidden="true" />
+          <span className="monologue-callout-copy">
+            <strong>
+              {pendingMonologues > 0
+                ? `Voz Insistindo (${pendingMonologues})`
+                : "Falar Consigo Mesmo"}
+            </strong>
+            <small>
+              {pendingMonologues > 0
+                ? "Sua cabeça quer discutir com você agora"
+                : "Abrir debate interno e memórias"}
+            </small>
+          </span>
+        </button>
+      )}
+
       {game.crisisMode && (
         <div className="crisis-banner" role="alert">
           <strong>
-            {game.crisisMode === "morale" ? "CRISE DE MORAL!" : "CRISE DE FÔLEGO!"}
+            {game.crisisMode === "morale" ? "Crise de Moral" : "Crise de Fôlego"}
           </strong>
-          <p>Estabilize agora usando Café ou Chá & Ansiolítico.</p>
+          <p>Estabilize agora usando Café ou Chá &amp; Ansiolítico.</p>
           <div className="inline-actions">
             {(game.consumables.cafe_cais ?? 0) > 0 && (
               <button
@@ -391,7 +495,9 @@ export function ContractApp({
                 className="arch-card"
                 onClick={() => setSelectedArch(a.id)}
               >
-                <strong>{a.name}</strong>
+                <strong>
+                  {a.name} <em className="arch-epithet">· {a.epithet}</em>
+                </strong>
                 <small>{a.subtitle}</small>
               </button>
             ))}
@@ -412,6 +518,14 @@ export function ContractApp({
               </span>
             </div>
             <p>{profile.description}</p>
+            <div className="arch-traits-strip">
+              <span className="arch-trait perk" title={profile.perkDesc}>
+                + {profile.perkTitle}
+              </span>
+              <span className="arch-trait flaw" title={profile.flawDesc}>
+                ! {profile.flawTitle}
+              </span>
+            </div>
           </div>
           <div className="inline-actions">
             <button

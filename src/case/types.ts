@@ -1,4 +1,4 @@
-import type { SkillId, ThoughtId } from "../rpg/skills.ts";
+import type { ArchetypeId, SkillId, ThoughtId } from "../rpg/skills.ts";
 
 export type Phase = "Manhã" | "Tarde" | "Noite";
 export const phases: readonly Phase[] = ["Manhã", "Tarde", "Noite"] as const;
@@ -48,6 +48,7 @@ export type PassiveCheckDef = Readonly<{
   skill: SkillId;
   difficulty: number;
   text: string;
+  archetypeOnly?: ArchetypeId;
   unlocksThought?: ThoughtId;
   unlocksClue?: string;
 }>;
@@ -168,6 +169,7 @@ export type DialogueCheckDef = Readonly<{
   target: number;
   label: string;
   prompt: string;
+  archetypeOnly?: ArchetypeId;
   requiresDevice?: DeviceId;
   requiresTool?: ToolId;
   requiresClue?: string;
