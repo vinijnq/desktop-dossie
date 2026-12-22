@@ -1,3 +1,4 @@
+import { evidence, isEvidence, type Finding } from "./case/board.ts";
 import {
   archetypeMap,
   archetypes,
@@ -26,8 +27,6 @@ import {
 import {
   dayBeats,
   deductionChaptersCatalog,
-  deductionTokenBank,
-  deductionTokenRequirements,
   endingsCatalog,
   passiveChecksCatalog,
   sideGigsCatalog,
@@ -156,6 +155,7 @@ export type FluxEntry = {
 };
 
 export type ChatMessage = {
+  clueId?: string;
   id: string;
   from: "npc" | "player" | "lia_past" | "system";
   device: DeviceId;
@@ -176,6 +176,7 @@ export type NpcRuntime = {
 };
 
 export type PinRelation =
+  | "Hipótese"
   | "Confirma"
   | "Contradiz"
   | "Mesma Pessoa"
@@ -199,6 +200,27 @@ export type PinLink = {
   to: string;
   relation: PinRelation;
 };
+
+const sourceClues = new Map<string, string>([
+  ["card_briefing", "briefing_helena"],
+  ["card_lia_sos", "lia_sos_decoded"],
+  ["comparador_porto_07", "diff_r4_r5"],
+  ["comparador_saude_2021", "otavio_diff_2021"],
+]);
+for (const server of serversCatalog) {
+  for (const file of server.files) {
+    if (file.clueId) sourceClues.set(`file_${server.id}_${file.name}`, file.clueId);
+  }
+}
+for (const site of websitesCatalog) {
+  for (const row of site.records) {
+    if (row.clueId) sourceClues.set(`site_${site.domain}_${row.id}`, row.clueId);
+  }
+}
+for (const gig of sideGigsCatalog) {
+  const primary = gig.rewards.unlocksClues.find(isEvidence);
+  if (primary) sourceClues.set(`card_${gig.id}`, primary);
+}
 
 export type ThoughtProgress = {
   status: "locked" | "available" | "researching" | "completed";
@@ -452,12 +474,10 @@ export class Game {
   failedRedChecks = new Set<string>();
   whiteCheckLocks: Record<string, WhiteCheckLock> = {};
 
-  // Hybrid Deduction Board
+  // Evidence board
   pinCards: PinCard[] = [];
   pinLinks: PinLink[] = [];
-  deductionAnswers: Record<string, string> = {};
   solvedChapters = new Set<string>();
-  chapterFeedback: Record<string, string> = {};
   finalDelivery: {
     recipient: DossierRecipient;
     protectJoana: boolean;
@@ -549,13 +569,7 @@ export class Game {
 
     this.applyArchetype(archetypeId);
     this.unlockClue("briefing_helena", false);
-    this.pinCard({
-      id: "card_briefing",
-      title: "Desaparecimento no Cais 4",
-      source: "contrato-helena.txt",
-      excerpt: "Lia sumiu após deixar celular reserva na redação. Post 23h47 parece suicídio; Linha Clara culpa Lia por 23h14.",
-      category: "prova",
-    });
+    this.seedBoard();
   }
 
   get phase(): Phase {
@@ -2384,6 +2398,7 @@ export class Game {
         device: this.activeDevice,
         time: stamp,
         text: s.reply,
+        clueId: s.unlocksClue,
         moodCue: s.moodCue,
       });
       if (s.trustDelta) npcState.trust = Math.max(0, Math.min(100, npcState.trust + s.trustDelta));
@@ -2670,7 +2685,22 @@ export class Game {
     };
   }
 
-  // --- Hybrid Deduction Board ---
+  // The four items in the brief are available before the first discovery.
+  // Older saves retain every existing pin, its position and the player's wires.
+  private seedBoard(restore = false) {
+    const add = (id: string, title: string, source: string, excerpt: string, x: number, y: number) =>
+      this.pinCard({ id, title, source, excerpt, category: "prova", ...(restore ? {} : { x, y }) });
+    const { briefing_helena: lia, scene, farewell } = evidence;
+    add("card_briefing", lia.title, lia.source, lia.excerpt, 277, 133);
+    add("card_scene", scene.title, scene.source, scene.excerpt, 35, 56);
+    add("card_client", "Helena Prado", "Jornal da Volta", "Editora-chefe. Pediu que eu descobrisse o que aconteceu com Lia em sete dias.", 519, 48);
+    add("card_farewell", farewell.title, farewell.source, farewell.excerpt, 508, 304);
+    if (!restore) {
+      this.addPinLink("card_briefing", "card_scene", "Confirma");
+      this.addPinLink("card_client", "card_briefing", "Confirma");
+    }
+  }
+
 
   isChapterUnlocked(chapterId: string): boolean {
     const ch = deductionChaptersCatalog.find((c) => c.id === chapterId);
@@ -2680,82 +2710,103 @@ export class Game {
     return ch.unlockAnyClues.some((c) => this.discoveredClues.has(c));
   }
 
-  getAvailableTokens(
-    category: "pessoa" | "hora" | "local" | "prova" | "motivo",
-  ): string[] {
-    const all = deductionTokenBank[category] ?? [];
-    const selectedValues = new Set(Object.values(this.deductionAnswers));
-    return all.filter((token) => {
-      if (selectedValues.has(token)) return true;
-      const req = deductionTokenRequirements[token];
-      if (!req || req.length === 0) return true;
-      return req.some((clue) => this.discoveredClues.has(clue));
-    });
+  // Resolve provenance from the source record, never from editable text.
+  // This also recognizes pre-board saves, which only stored the pin ID.
+  pinEvidenceId(card: PinCard) {
+    if (card.category === "nota") return;
+    if (card.id === "card_scene") return "scene";
+    if (card.id === "card_farewell") return "farewell";
+    let id = sourceClues.get(card.id);
+    if (card.id.startsWith("clue:")) id = card.id.slice(5);
+    if (card.category === "chat") {
+      for (const [npc, state] of Object.entries(this.npcs)) {
+        if (!card.id.startsWith(`chat_${npc}_`)) continue;
+        id = state.messages.find((m) => card.id === `chat_${npc}_${m.id}`)?.clueId;
+        break;
+      }
+    }
+    return id && isEvidence(id) && this.discoveredClues.has(id) ? id : undefined;
+  }
+
+  // Some discoveries (a passive observation, a comparison, a conversation)
+  // have no physical source file. They can be pinned from the evidence tray.
+  get unpinnedEvidence() {
+    const pinned = new Set(this.pinCards.map((card) => this.pinEvidenceId(card)));
+    return [...this.discoveredClues].filter(isEvidence).filter((id) => !pinned.has(id));
+  }
+
+  pinDiscovery(id: string) {
+    if (!isEvidence(id) || !this.unpinnedEvidence.includes(id)) return;
+    const { title, source, excerpt } = evidence[id];
+    const pinId = "clue:" + id;
+    this.pinCard({ id: pinId, title, source, excerpt, category: "prova" });
+    return pinId;
   }
 
   pinCard(card: Omit<PinCard, "x" | "y"> & { x?: number; y?: number }) {
     if (this.pinCards.some((c) => c.id === card.id)) return;
-    const idx = this.pinCards.length;
-    this.pinCards.push({
-      ...card,
-      x: card.x ?? 24 + (idx % 3) * 235,
-      y: card.y ?? 24 + Math.floor(idx / 3) * 140,
-    });
+    let x = card.x;
+    let y = card.y;
+    if (x == null || y == null) {
+      // Search open spaces first. The board grows by rows, including after
+      // manual rearrangement, instead of clamping every new card to row four.
+      let i = 0;
+      do {
+        x = 32 + (i % 3) * 240;
+        y = 48 + Math.floor(i / 3) * 238 + (i % 3 === 1 ? 42 : 0);
+        i++;
+      } while (this.pinCards.some((c) => Math.abs(c.x - x!) < 218 && Math.abs(c.y - y!) < 226));
+    }
+    this.pinCards.push({ ...card, x, y });
   }
 
   moveCard(id: string, x: number, y: number) {
     const c = this.pinCards.find((p) => p.id === id);
     if (c) {
-      c.x = Math.max(8, Math.min(720, Math.round(x)));
-      c.y = Math.max(8, Math.min(540, Math.round(y)));
+      c.x = Math.max(14, Math.round(x));
+      c.y = Math.max(22, Math.round(y));
     }
   }
 
-  addPinLink(from: string, to: string, relation: PinRelation) {
-    if (from === to) return;
-    if (this.pinLinks.some((l) => l.from === from && l.to === to && l.relation === relation)) return;
-    this.pinLinks.push({ id: `lnk-${Date.now()}-${Math.random()}`, from, to, relation });
+  matchingWire(finding: Finding) {
+    const pins = new Map(this.pinCards.map((c) => [c.id, this.pinEvidenceId(c)]));
+    return this.pinLinks.find((link) => {
+      const a = pins.get(link.from);
+      const b = pins.get(link.to);
+      return a && b && (
+        (finding.left.includes(a) && finding.right.includes(b)) ||
+        (finding.left.includes(b) && finding.right.includes(a))
+      );
+    });
+  }
+
+  addPinLink(from: string, to: string, relation: PinRelation = "Hipótese") {
+    if (from === to || !this.pinCards.some((c) => c.id === from) || !this.pinCards.some((c) => c.id === to)) return;
+    if (this.pinLinks.some((l) => (l.from === from && l.to === to) || (l.to === from && l.from === to))) return;
+    const link = { id: `lnk-${Date.now()}-${Math.random()}`, from, to, relation };
+    this.pinLinks.push(link);
+
+    for (const ch of deductionChaptersCatalog) {
+      if (this.solvedChapters.has(ch.id) || !this.isChapterUnlocked(ch.id)) continue;
+      const finding = ch.findings.find((f) => this.matchingWire(f) === link);
+      if (!finding) continue;
+      if (ch.findings.every((f) => this.matchingWire(f))) {
+        this.solvedChapters.add(ch.id);
+        this.gainXp(ch.xpReward);
+        this.pushFlux({
+          kind: "system",
+          skill: "logica",
+          title: `Capítulo ${ch.number} concluído · +${ch.xpReward} XP`,
+          text: ch.title,
+        });
+      }
+      return { chapter: ch, finding };
+    }
+    return { chapter: null, finding: null };
   }
 
   removePinLink(id: string) {
     this.pinLinks = this.pinLinks.filter((l) => l.id !== id);
-  }
-
-  setDeductionSlot(slotId: string, value: string) {
-    this.deductionAnswers[slotId] = value;
-  }
-
-  verifyChapter(chapterId: string): { status: "solved" | "close" | "far"; message: string } {
-    const ch = deductionChaptersCatalog.find((c) => c.id === chapterId);
-    if (!ch) return { status: "far", message: "Capítulo inválido." };
-    if (this.solvedChapters.has(chapterId)) {
-      return { status: "solved", message: "Capítulo já confirmado e travado." };
-    }
-    let wrong = 0;
-    for (const slot of ch.slots) {
-      if (this.deductionAnswers[slot.id] !== slot.answer) wrong += 1;
-    }
-    if (wrong === 0) {
-      this.solvedChapters.add(chapterId);
-      this.gainXp(ch.xpReward);
-      const msg = `Capítulo ${ch.number} CONFIRMADO! (+${ch.xpReward} XP)`;
-      this.chapterFeedback[chapterId] = msg;
-      this.pushFlux({
-        kind: "system",
-        skill: "logica",
-        title: `Dedução Confirmada · Cap. ${ch.number}`,
-        text: `${ch.title} fechado sem contradições.`,
-      });
-      return { status: "solved", message: msg };
-    }
-    if (wrong <= 2) {
-      const msg = "Quase lá — há 1 ou 2 lacunas incorretas neste capítulo.";
-      this.chapterFeedback[chapterId] = msg;
-      return { status: "close", message: msg };
-    }
-    const msg = "Várias lacunas ainda não batem com as provas.";
-    this.chapterFeedback[chapterId] = msg;
-    return { status: "far", message: msg };
   }
 
   deliverFinalDossier(opts: {
@@ -2862,7 +2913,6 @@ export class Game {
       whiteCheckLocks: this.whiteCheckLocks,
       pinCards: this.pinCards,
       pinLinks: this.pinLinks,
-      deductionAnswers: this.deductionAnswers,
       solvedChapters: [...this.solvedChapters],
       finalDelivery: this.finalDelivery,
       workFiles: Object.fromEntries(
@@ -2948,7 +2998,7 @@ export class Game {
       g.whiteCheckLocks = data.whiteCheckLocks ?? {};
       g.pinCards = Array.isArray(data.pinCards) ? data.pinCards : g.pinCards;
       g.pinLinks = Array.isArray(data.pinLinks) ? data.pinLinks : [];
-      g.deductionAnswers = data.deductionAnswers ?? {};
+      g.seedBoard(true);
       g.solvedChapters = new Set(data.solvedChapters ?? []);
       g.finalDelivery = data.finalDelivery ?? null;
       if (data.workFiles) {

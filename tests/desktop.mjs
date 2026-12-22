@@ -49,7 +49,7 @@ try {
   };
 
   await page.goto("https://bruma.test/views/desktop/index.html");
-  const front = page.locator(".active");
+  const front = page.locator(".win.active");
   const dock = (name) =>
     page.locator("nav.dock-bar").getByRole("button", { name, exact: false }).click();
 
@@ -65,14 +65,25 @@ try {
   await page.locator(".flux-sidebar").getByText("Dia 1 · Manhã em Santa Bruma").waitFor();
   await page.locator(".cash-chip").getByText("R$ 750").waitFor();
 
-  // 1b. Day-1 Spoiler-Free Mural verification: Chapters III-VI locked, zero late-game spoilers in dropdown!
+  // 1b. Only the first two investigations are known on day one.
   await dock("Mural");
-  await front.getByText("Capítulo III — Fio narrativo ainda não descoberto").waitFor();
-  const day1OptionsText = await front.getByLabel("Anomalia nos registros").textContent();
-  assert.ok(!day1OptionsText.includes("VALVULA_03_HOLD"), "No late-game SCADA spoilers on Day 1");
-  assert.ok(!day1OptionsText.includes("BAIXADA14"), "No late-game salt spoilers on Day 1");
-  assert.ok(day1OptionsText.includes("Queda de energia elétrica"), "Day 1 red herring should be present");
+  await front.locator(".board-viewport").waitFor();
+  assert.equal(await front.locator("select").count(), 0);
+  assert.equal(await front.locator(".case-journal nav").getByRole("button", { name: /Bloqueado/ }).count(), 4);
+  assert.doesNotMatch(await front.textContent(), /VALVULA_03_HOLD|BAIXADA14|Operação Tabela Zero|Farol Velho/);
   await snap("01b-mural-dia1-sem-spoilers");
+  const scenePin = front.locator('[data-pin="card_scene"] .pin-wire-btn');
+  const postPin = front.locator('[data-pin="card_farewell"] .pin-wire-btn');
+  await scenePin.dragTo(postPin);
+  await front.locator(".journal-progress").getByText("1 / 4").waitFor();
+  assert.equal(await front.locator(".pin-wires:not(.traced) .yarn").count(), 3);
+  await front.locator('[data-pin="card_farewell"]').click();
+  await page.getByRole("button", { name: "Remover fio com Cais 4" }).click();
+  await page.keyboard.press("Escape");
+  await front.locator(".journal-progress").getByText("0 / 4").waitFor();
+  await scenePin.press("Enter");
+  await postPin.press("Enter");
+  await front.locator(".journal-progress").getByText("1 / 4").waitFor();
 
   // 2. Mensagens: verify painterly portraits load, switch to Celular de Lia, chat & trigger 2d6 dice roll!
   await dock("Mensagens");
@@ -236,16 +247,19 @@ try {
   await page.keyboard.press("Enter");
   await front.getByText(/NetMap|Nenhum novo nó/).first().waitFor();
 
-  // 9. Mural Híbrido: verify progressive unlock (Cap. IV unlocked via Maré Viva EXIF!) + Pinboard red-string wire!
+  // 9. Recover an unpinned finding from the archive and inspect an unlocked line of inquiry.
   await dock("Mural");
-  await front.getByText("Capítulo IV — Operação Tabela Zero").waitFor();
+  await front.getByRole("button", { name: /Capítulo IV — Operação Tabela Zero/ }).click();
+  await front.getByRole("heading", { name: "Operação Tabela Zero" }).waitFor();
   await snap("06-mural-progressivo");
-
-  await front.getByRole("button", { name: /Quadro Visual/ }).click();
-  const wireBtns = front.locator(".pin-wire-btn");
-  await wireBtns.nth(0).click();
-  await wireBtns.nth(1).click();
-  await front.locator(".pin-wires path").first().waitFor();
+  await front.getByRole("button", { name: /Acervo/ }).click();
+  const archive = page.getByRole("dialog", { name: "Acervo do caso" });
+  await archive.getByRole("searchbox").fill("linha");
+  await archive.getByRole("searchbox").fill("");
+  await archive.getByRole("button", { name: /Fixar/ }).first().click();
+  await front.locator(".pin-card:focus").waitFor();
+  await front.getByRole("button", { name: "Afastar" }).click();
+  await front.locator(".board-viewport").evaluate((el) => el.scrollTo(0, 0));
   await snap("07-mural-quadro-visual");
 
   // 10. Multi-slot Save/Resume + Font Scale Settings check
@@ -266,6 +280,11 @@ try {
   await page.reload();
   await page.locator(".active").getByRole("button", { name: /Retomar Progresso Salvo/ }).click();
   await page.locator(".active").getByText("Campanha retomada.").waitFor();
+  await dock("Mural");
+  await front.locator(".journal-progress").getByText("1 / 4").waitFor();
+  await front.getByRole("button", { name: "Entregar dossiê" }).click();
+  await front.getByRole("button", { name: "Publicar e Encerrar Operação" }).click();
+  await front.getByRole("button", { name: "Jogar Nova Investigação" }).waitFor();
 
   // The actual bundled desktop sends only after opt-in, through a fake native
   // event transport executing the same main-side listener. No provider network.

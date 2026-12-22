@@ -600,15 +600,35 @@ export const deductionChaptersCatalog: readonly DeductionChapterDef[] = [
     number: "I",
     title: "A Noite no Cais 4",
     summary: "Reconstrua os horários do embarque, da câmera e da mensagem das 23h47.",
-    template:
-      "Na noite do Dia 0, {{c1_mauro}} não estava no terminal às 22h48 porque embarcou às {{c1_hora}} — o relógio do {{c1_local}} estava {{c1_desvio}}. Às 23h32, ele derrubou a câmera do Cais 4 sob pressão ligada a {{c1_chantagem}}. A mensagem das 23h47 saiu de {{c1_origem}}.",
-    slots: [
-      { id: "c1_mauro", prompt: "Supervisor do turno", answer: "Mauro Costa", category: "pessoa" },
-      { id: "c1_hora", prompt: "Horário real do embarque", answer: "22h38", category: "hora" },
-      { id: "c1_local", prompt: "Ponto de embarque", answer: "Portão B (Terminal das Marés)", category: "local" },
-      { id: "c1_desvio", prompt: "Anomalia nos registros", answer: "+14 minutos adiantado", category: "prova" },
-      { id: "c1_chantagem", prompt: "Motivo da coação", answer: "Cirurgia da filha Clara Costa", category: "motivo" },
-      { id: "c1_origem", prompt: "Origem técnica do post 23h47", answer: "Anexo do Cais (10.14.8.44 · SIM clonado)", category: "local" },
+    findings: [
+      {
+        question: "Por que a polícia suspeita de suicídio?",
+        hint: "Compare o que ficou no banco do cais com o que apareceu na conta de Lia.",
+        left: ["scene"],
+        right: ["farewell", "post_2347"],
+        conclusion: "A mochila e a despedida levaram à hipótese de suicídio. Nenhuma delas prova quem escreveu a mensagem.",
+      },
+      {
+        question: "De onde saiu a despedida?",
+        hint: "Inspecione a mensagem em Arquivos e procure a origem da sessão.",
+        left: ["farewell", "post_2347"],
+        right: ["spoofed_suicide", "scrub_r5_log"],
+        conclusion: "A postagem saiu do Anexo do Cais com uma sessão clonada.",
+      },
+      {
+        question: "Mauro podia estar no terminal às 22h48?",
+        hint: "Compare o registro do cartão com o horário oficial da travessia.",
+        left: ["catraca_mauro"],
+        right: ["clock_skew", "barca_official_time"],
+        conclusion: "A catraca estava adiantada. Mauro já tinha embarcado quando publicaram a nota.",
+      },
+      {
+        question: "Quem tinha motivo para desligar a câmera?",
+        hint: "Cruze a interrupção das imagens com o que aconteceu no posto de saúde.",
+        left: ["cam_reboot"],
+        right: ["mauro_blackmail", "mauro_confession"],
+        conclusion: "O apagão no cais coincide com a pressão pela cirurgia da filha de Mauro.",
+      },
     ],
     xpReward: 60,
   },
@@ -617,15 +637,28 @@ export const deductionChaptersCatalog: readonly DeductionChapterDef[] = [
     number: "II",
     title: "O Vazamento das 22h48",
     summary: "Separe quem publicou a planilha r4 de quem alterou o documento depois.",
-    template:
-      "Às 22h48, {{c2_autora}} usou a conta {{c2_conta}} no terminal TERM-04 para publicar `porto-07_r4.ods` e alertou o Arquivo da Chuva como {{c2_alias}}. Às 23h09, {{c2_limpeza}} executou {{c2_script}} para remover a linha de R$ 4,2M do {{c2_lote}}.",
-    slots: [
-      { id: "c2_autora", prompt: "Autora real das 22h48", answer: "Joana Reis", category: "pessoa" },
-      { id: "c2_conta", prompt: "Conta usada no terminal", answer: "Plantão-2", category: "prova" },
-      { id: "c2_alias", prompt: "Remetente do alerta ao arquivo", answer: "@marebaixa", category: "pessoa" },
-      { id: "c2_limpeza", prompt: "Responsável pela limpeza 23h09", answer: "Carlos Viana", category: "pessoa" },
-      { id: "c2_script", prompt: "Rotina executada", answer: "scrub_r5.sh", category: "prova" },
-      { id: "c2_lote", prompt: "Área ocultada na planilha", answer: "Lote 14-B (Maré Viva)", category: "local" },
+    findings: [
+      {
+        question: "Lia chegou a publicar a nota?",
+        hint: "Compare os dois primeiros registros de operação na pasta Fontes.",
+        left: ["revisao_lia"],
+        right: ["pub_plantao2"],
+        conclusion: "Lia revisou o arquivo às 22h36. A conta Plantão-2 publicou a nota às 22h48.",
+      },
+      {
+        question: "Quem estava ao teclado?",
+        hint: "Confronte a conta do turno com o relato de quem avisou o Arquivo da Chuva.",
+        left: ["pub_plantao2", "copia_ch07"],
+        right: ["joana_confession"],
+        conclusion: "Joana usou a sessão de Mauro e avisou o arquivo como @marebaixa.",
+      },
+      {
+        question: "Quem retirou a linha da dragagem?",
+        hint: "Cruze uma cópia anterior com a auditoria da substituição.",
+        left: ["diff_r4_r5", "copia_ch07"],
+        right: ["scrub_r5_log"],
+        conclusion: "Viana executou a limpeza às 23h09. A linha da Maré Viva sumiu da r5.",
+      },
     ],
     xpReward: 60,
   },
@@ -636,14 +669,28 @@ export const deductionChaptersCatalog: readonly DeductionChapterDef[] = [
     summary: "Reconstrua o que realmente aconteceu na madrugada de novembro de 2021 na Baixada.",
     unlockAnyClues: ["censo_2021", "mateus_erased", "foto_2021_exif", "tide_proof_2021", "valvula_2021"],
     lockedTeaser: "Fio narrativo bloqueado — investigue os registros antigos de 2021 na Baixada do Canal e no Arquivo da Chuva.",
-    template:
-      "Em novembro de 2021, {{c3_resp}} enviou o comando {{c3_cmd}} travando a Comporta 3 por {{c3_tempo}}, provocando a morte de {{c3_vitimas}} moradores do Beco da Maré para condenar o terreno para o {{c3_motivo}}.",
-    slots: [
-      { id: "c3_resp", prompt: "Operador do comando SCADA", answer: "Carlos Viana", category: "pessoa" },
-      { id: "c3_cmd", prompt: "Comando registrado", answer: "VALVULA_03_HOLD", category: "prova" },
-      { id: "c3_tempo", prompt: "Duração da trava", answer: "47 minutos", category: "hora" },
-      { id: "c3_vitimas", prompt: "Moradores afetados", answer: "14 moradores", category: "prova" },
-      { id: "c3_motivo", prompt: "Destino do terreno", answer: "Terminal Privado no Lote 14-B", category: "motivo" },
+    findings: [
+      {
+        question: "O que impediu o escoamento da água?",
+        hint: "Compare os registros de operação com a altura da água ou a maré.",
+        left: ["valvula_2021"],
+        right: ["tide_proof_2021", "foto_2021_exif"],
+        conclusion: "A ordem de Viana travou a Comporta 3 por 47 minutos durante a enchente.",
+      },
+      {
+        question: "Quem vivia na área atingida?",
+        hint: "Cruze o evento da enchente com uma lista de moradores.",
+        left: ["valvula_2021", "foto_2021_exif"],
+        right: ["censo_2021", "fourteen_names_list"],
+        conclusion: "Quatorze moradores viviam no Beco da Maré quando a água subiu.",
+      },
+      {
+        question: "Que projeto ocupou o endereço?",
+        hint: "Procure o mesmo terreno nos cadastros antigos e no planejamento do porto.",
+        left: ["censo_2021", "mateus_erased", "fourteen_names_list"],
+        right: ["lote_14b_mareviva", "contrato_mv14"],
+        conclusion: "O endereço das vítimas reaparece como área do terminal privado no Lote 14-B.",
+      },
     ],
     xpReward: 70,
   },
@@ -654,14 +701,28 @@ export const deductionChaptersCatalog: readonly DeductionChapterDef[] = [
     summary: "Conecte o apagamento nos bancos de dados à estrutura societária do Lote 14-B.",
     unlockAnyClues: ["mareviva_exif", "sync_obito_script", "otavio_diff_2021", "tabela_zero_master", "contrato_mv14", "renato_osint"],
     lockedTeaser: "Fio narrativo bloqueado — siga o dinheiro da Maré Viva e a rotina de sincronia da saúde.",
-    template:
-      "Para ocultar os óbitos, o módulo {{c4_script}} coagiu {{c4_medico}} a reclassificar as vítimas como 'endereço inválido'. O terreno foi entregue à fachada {{c4_empresa}}, em nome do cunhado {{c4_laranja}}, que devolve 82% dos R$ 4,2M para {{c4_benef}}.",
-    slots: [
-      { id: "c4_script", prompt: "Módulo de apagamento", answer: "sync-obito.sh (tabela_zero)", category: "prova" },
-      { id: "c4_medico", prompt: "Médico coagido", answer: "Dr. Otávio Lemos", category: "pessoa" },
-      { id: "c4_empresa", prompt: "Empresa beneficiária", answer: "Maré Viva Serviços Ltda.", category: "local" },
-      { id: "c4_laranja", prompt: "Sócio-laranja", answer: "Renato Dantas", category: "pessoa" },
-      { id: "c4_benef", prompt: "Beneficiário real", answer: "Carlos Viana", category: "pessoa" },
+    findings: [
+      {
+        question: "Como os óbitos desapareceram?",
+        hint: "Compare a alteração do boletim com a pressão sobre o médico.",
+        left: ["otavio_coerced", "otavio_testimony"],
+        right: ["sync_obito_script", "otavio_diff_2021"],
+        conclusion: "Otávio foi coagido a registrar os óbitos como mudanças de endereço.",
+      },
+      {
+        question: "Onde funciona a empresa?",
+        hint: "Confronte a foto da sede com os registros do lote ou da marina.",
+        left: ["mareviva_exif"],
+        right: ["renato_osint", "lote_14b_mareviva", "contrato_mv14"],
+        conclusion: "A imagem da sede mostra a marina de Renato, longe do endereço declarado.",
+      },
+      {
+        question: "Quem está por trás da contratada?",
+        hint: "Cruze o vínculo familiar com os documentos da diretoria.",
+        left: ["viana_dantas_kinship", "renato_osint"],
+        right: ["tabela_zero_master", "contrato_mv14"],
+        conclusion: "A empresa de Renato liga o dinheiro do contrato ao cunhado dele, Carlos Viana.",
+      },
     ],
     xpReward: 70,
   },
@@ -672,14 +733,28 @@ export const deductionChaptersCatalog: readonly DeductionChapterDef[] = [
     summary: "Aponte quem avisou o consórcio no Dia 0 e quem opera os apagões marítimos.",
     unlockAnyClues: ["helena_ad_tie", "helena_betrayal", "ais_blackout", "draga_disappearances", "corvo_forum_post"],
     lockedTeaser: "Fio narrativo bloqueado — investigue os bastidores financeiros da imprensa e os apagões AIS do canal.",
-    template:
-      "Às 21h58 do Dia 0, {{c5_traidora}} avisou {{c5_dest}} que Lia pegaria a barca, sob pressão ligada ao {{c5_motivo}}. O diretor então despachou {{c5_executor}}, operador da embarcação {{c5_navio}}.",
-    slots: [
-      { id: "c5_traidora", prompt: "Informante das 21h58", answer: "Helena Prado", category: "pessoa" },
-      { id: "c5_dest", prompt: "Destinatário do aviso", answer: "Carlos Viana", category: "pessoa" },
-      { id: "c5_motivo", prompt: "Vínculo financeiro", answer: "Patrocínio de R$ 480 mil do Porto Sul", category: "motivo" },
-      { id: "c5_executor", prompt: "Executor marítimo", answer: "Dário Braga (@corvo_mar)", category: "pessoa" },
-      { id: "c5_navio", prompt: "Embarcação envolvida", answer: "Draga Maré-IX", category: "local" },
+    findings: [
+      {
+        question: "O que comprometia a independência da redação?",
+        hint: "Compare a correspondência da editora com o financiamento do jornal.",
+        left: ["helena_ad_tie", "helena_subsidy"],
+        right: ["helena_betrayal", "helena_complicity"],
+        conclusion: "O jornal que deveria investigar o consórcio dependia de seu patrocínio.",
+      },
+      {
+        question: "Como a rota de Lia chegou à operação?",
+        hint: "Confronte o aviso da redação com o despacho ou a movimentação no porto.",
+        left: ["helena_betrayal"],
+        right: ["alert_771", "corvo_forum_post", "draga_disappearances"],
+        conclusion: "O aviso de Helena a Viana antecedeu a mobilização do operador no Cais 4.",
+      },
+      {
+        question: "Quem opera a embarcação no escuro?",
+        hint: "Procure o operador nos registros do porto, do fórum ou de pagamentos.",
+        left: ["ais_blackout", "draga_disappearances"],
+        right: ["corvo_forum_post", "dario_payments", "alert_771"],
+        conclusion: "O rastro de @corvo_mar leva à Draga Maré-IX e aos apagões no canal.",
+      },
     ],
     xpReward: 75,
   },
@@ -688,111 +763,34 @@ export const deductionChaptersCatalog: readonly DeductionChapterDef[] = [
     number: "VI",
     title: "O Rastro Além do Cais",
     summary: "Feche o paradeiro de Lia Vidal e a origem do sinal anômalo.",
-    unlockAnyClues: ["farol_discovered", "farol_raw", "lia_sos_decoded", "joana_farol_hint"],
+    unlockAnyClues: ["farol_discovered", "farol_raw", "lia_sos_decoded", "joana_farol_hint", "joana_confession", "lia_diary_farol"],
     lockedTeaser: "Fio narrativo bloqueado — siga pistas de resgate no Cais 4 ou anomalias de transmissão na barra.",
-    template:
-      "No Cais 4, {{c6_salvadora}} impediu o sequestro e escondeu {{c6_vitima}} no {{c6_local}}, de onde ela transmitiu o SOS e o salt {{c6_salt}} nos pacotes de {{c6_host}}.",
-    slots: [
-      { id: "c6_salvadora", prompt: "Quem interveio no píer", answer: "Joana Reis", category: "pessoa" },
-      { id: "c6_vitima", prompt: "Testemunha protegida", answer: "Lia Vidal", category: "pessoa" },
-      { id: "c6_local", prompt: "Refúgio na barra", answer: "Farol Velho", category: "local" },
-      { id: "c6_salt", prompt: "Chave transmitida", answer: "BAIXADA14", category: "prova" },
-      { id: "c6_host", prompt: "Estação transmissora", answer: "farol-tx.sb", category: "local" },
+    findings: [
+      {
+        question: "Quem tirou Lia do cais?",
+        hint: "Procure marcas da fuga e o relato de uma das duas mulheres.",
+        left: ["joana_scooter_exit", "van_cais4_hit", "scene"],
+        right: ["lia_diary_farol", "joana_confession"],
+        conclusion: "Joana saiu de moto e ajudou Lia a escapar do cais.",
+      },
+      {
+        question: "Onde termina a fuga?",
+        hint: "Cruze o relato da fuga com a localização do repetidor.",
+        left: ["lia_diary_farol", "joana_confession"],
+        right: ["farol_discovered", "farol_raw"],
+        conclusion: "O rastro das duas termina no Farol Velho.",
+      },
+      {
+        question: "Que sinal confirma o paradeiro de Lia?",
+        hint: "Compare a transmissão da estação com a mensagem recuperada.",
+        left: ["farol_raw", "farol_discovered"],
+        right: ["lia_sos_decoded"],
+        conclusion: "Os dados da estação escondiam o SOS de Lia e o código BAIXADA14.",
+      },
     ],
     xpReward: 85,
   },
 ] as const;
-
-/**
- * Tokens unlocked progressively as clues are uncovered — zero late-game spoilers on Day 1!
- * Tokens NOT listed here are available from Day 1 (initial characters + believable red herrings).
- */
-export const deductionTokenRequirements: Readonly<Record<string, readonly string[]>> = {
-  // Pessoas descobertas durante a investigação
-  "Dário Braga (@corvo_mar)": ["corvo_forum_post", "draga_disappearances", "van_cais4_hit", "alert_771"],
-  "Dr. Otávio Lemos": ["otavio_coerced", "mateus_receipt", "otavio_diff_2021", "sync_obito_script"],
-  "Renato Dantas": ["mareviva_exif", "renato_osint", "viana_dantas_kinship", "contrato_mv14", "fatura_ivo_raw"],
-  "Sérgio Moura": ["sergio_ticket", "sergio_2fa"],
-  "@marebaixa": ["copia_ch07", "joana_marebaixa"],
-  // Horas descobertas
-  "22h38": ["clock_skew", "catraca_mauro"],
-  "23h09": ["scrub_r5_log", "diff_r4_r5", "alert_771"],
-  "47 minutos": ["valvula_2021", "tide_proof_2021", "tabela_zero_master"],
-  // Locais descobertos
-  "Portão B (Terminal das Marés)": ["catraca_mauro", "clock_skew", "mares_access"],
-  "Anexo do Cais (10.14.8.44 · SIM clonado)": ["spoofed_suicide", "scrub_r5_log"],
-  "Lote 14-B (Maré Viva)": ["copia_ch07", "diff_r4_r5", "lote_14b_mareviva", "censo_2021"],
-  "Maré Viva Serviços Ltda.": ["copia_ch07", "fatura_ivo_raw", "mareviva_exif", "lote_14b_mareviva"],
-  "Draga Maré-IX": ["ais_blackout", "draga_disappearances", "ais_farol_threat", "clock_skew"],
-  "Farol Velho": ["farol_discovered", "farol_raw", "lia_sos_decoded", "joana_farol_hint"],
-  "farol-tx.sb": ["farol_discovered", "farol_raw", "lia_sos_decoded"],
-  // Provas descobertas
-  "+14 minutos adiantado": ["clock_skew"],
-  "scrub_r5.sh": ["diff_r4_r5", "scrub_r5_log", "alert_771"],
-  "VALVULA_03_HOLD": ["valvula_2021"],
-  "14 moradores": ["censo_2021", "mateus_erased", "fourteen_names_list", "sync_obito_script", "tabela_zero_master"],
-  "sync-obito.sh (tabela_zero)": ["sync_obito_script", "otavio_diff_2021", "tabela_zero_master"],
-  "BAIXADA14": ["lia_sos_decoded", "tabela_zero_decrypted"],
-  // Motivos descobertos
-  "Cirurgia da filha Clara Costa": ["mauro_blackmail", "mauro_confession"],
-  "Terminal Privado no Lote 14-B": ["lote_14b_mareviva", "valvula_2021", "contrato_mv14"],
-  "Patrocínio de R$ 480 mil do Porto Sul": ["helena_ad_tie", "helena_betrayal", "helena_subsidy"],
-};
-
-export const deductionTokenBank: Readonly<Record<string, readonly string[]>> = {
-  pessoa: [
-    "Lia Vidal",
-    "Mauro Costa",
-    "Joana Reis",
-    "Carlos Viana",
-    "Helena Prado",
-    "Nina Barros",
-    "Tereza Nascimento",
-    "Fábio Nogueira", // pista falsa realista (Dia 1)
-    "Almir Tavares", // pista falsa realista (Dia 1)
-    "Camila Duarte", // pista falsa realista (Dia 1)
-    "Dário Braga (@corvo_mar)",
-    "Dr. Otávio Lemos",
-    "Renato Dantas",
-    "Sérgio Moura",
-    "@marebaixa",
-  ],
-  hora: ["21h40", "22h36", "22h38", "22h48", "22h52", "23h09", "23h14", "23h47", "00h15", "47 minutos"],
-  local: [
-    "Cais 4 · Banco do Poste 07", // pista falsa / inicial
-    "Banca do Seu Ivo", // pista falsa / inicial
-    "Doca Norte", // pista falsa / inicial
-    "Jornal da Volta",
-    "Portão B (Terminal das Marés)",
-    "Anexo do Cais (10.14.8.44 · SIM clonado)",
-    "Lote 14-B (Maré Viva)",
-    "Maré Viva Serviços Ltda.",
-    "Draga Maré-IX",
-    "Farol Velho",
-    "farol-tx.sb",
-  ],
-  prova: [
-    "Plantão-2",
-    "porto-07_r4.ods",
-    "Mochila dobrada no Cais 4", // pista inicial
-    "Queda de energia elétrica", // pista falsa oficial de 2021
-    "+14 minutos adiantado",
-    "scrub_r5.sh",
-    "VALVULA_03_HOLD",
-    "14 moradores",
-    "sync-obito.sh (tabela_zero)",
-    "BAIXADA14",
-  ],
-  motivo: [
-    "Erro acidental de revisão",
-    "Suicídio no Cais 4",
-    "Corte de verba nas comportas",
-    "Vingança de ex-funcionário",
-    "Cirurgia da filha Clara Costa",
-    "Terminal Privado no Lote 14-B",
-    "Patrocínio de R$ 480 mil do Porto Sul",
-  ],
-};
 
 export type DayBeat = Readonly<{
   day: number;

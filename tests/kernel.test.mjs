@@ -102,15 +102,36 @@ test("Full 7-day investigation loop: side-gigs, hacking tools, multi-hop servers
   assert.equal(rescue.ok, true);
   assert.ok(game.flags.has("lia_saved"));
 
-  // 12. Hybrid Deduction Board: verify partial error ("close") vs full solve across all 6 chapters
-  const ch1 = deductionChaptersCatalog[0];
-  for (const s of ch1.slots) game.setDeductionSlot(s.id, s.answer);
-  game.setDeductionSlot(ch1.slots[0].id, "Lia Vidal"); // 1 deliberate error
-  assert.equal(game.verifyChapter(ch1.id).status, "close");
-
-  for (const ch of deductionChaptersCatalog) {
-    for (const s of ch.slots) game.setDeductionSlot(s.id, s.answer);
-    assert.equal(game.verifyChapter(ch.id).status, "solved");
+  // 12. Each finding must be supported by two separate records on the board.
+  // Gather the remaining records before filing the dossier.
+  for (const clue of [
+    "spoofed_suicide", "cam_reboot", "revisao_lia", "pub_plantao2", "joana_confession",
+    "copia_ch07", "scrub_r5_log", "tide_proof_2021", "censo_2021", "otavio_coerced",
+    "renato_osint", "helena_ad_tie", "alert_771", "ais_blackout", "corvo_forum_post",
+    "joana_scooter_exit",
+  ]) game.unlockClue(clue);
+  for (const id of game.unpinnedEvidence) game.pinDiscovery(id);
+  const find = (id) => {
+    const card = game.pinCards.find((c) => game.pinEvidenceId(c) === id);
+    assert.ok(card, id);
+    return card.id;
+  };
+  const proofs = [
+    [["scene", "farewell"], ["farewell", "spoofed_suicide"], ["catraca_mauro", "clock_skew"], ["cam_reboot", "mauro_blackmail"]],
+    [["revisao_lia", "pub_plantao2"], ["pub_plantao2", "joana_confession"], ["copia_ch07", "scrub_r5_log"]],
+    [["valvula_2021", "tide_proof_2021"], ["valvula_2021", "censo_2021"], ["censo_2021", "lote_14b_mareviva"]],
+    [["otavio_coerced", "sync_obito_script"], ["mareviva_exif", "lote_14b_mareviva"], ["renato_osint", "tabela_zero_master"]],
+    [["helena_ad_tie", "helena_betrayal"], ["helena_betrayal", "alert_771"], ["ais_blackout", "corvo_forum_post"]],
+    [["joana_scooter_exit", "joana_confession"], ["farol_raw", "joana_confession"], ["farol_raw", "lia_sos_decoded"]],
+  ];
+  for (const [i, pairs] of proofs.entries()) {
+    const chapter = deductionChaptersCatalog[i];
+    for (const [left, right] of pairs) {
+      assert.equal(game.solvedChapters.has(chapter.id), false);
+      const result = game.addPinLink(find(right), find(left));
+      assert.equal(result?.chapter?.id, chapter.id);
+    }
+    assert.ok(game.solvedChapters.has(chapter.id));
   }
   assert.equal(game.solvedChapters.size, 6);
 
@@ -196,23 +217,70 @@ test("Commercial content scale: 100+ passive voices, 16 random events, 8 multi-s
   assert.equal(g.isChapterUnlocked("cap_5"), false);
   assert.equal(g.isChapterUnlocked("cap_6"), false);
 
-  const day1Provas = g.getAvailableTokens("prova");
-  const day1Pessoas = g.getAvailableTokens("pessoa");
-  const day1Motivos = g.getAvailableTokens("motivo");
-  assert.equal(day1Provas.includes("VALVULA_03_HOLD"), false);
-  assert.equal(day1Provas.includes("BAIXADA14"), false);
-  assert.equal(day1Motivos.includes("Patrocínio de R$ 480 mil do Porto Sul"), false);
-  assert.equal(day1Pessoas.includes("Fábio Nogueira"), true);
-  assert.equal(day1Provas.includes("Queda de energia elétrica"), true);
-
-  // Unlocking clues progressively unlocks chapters and tokens
+  assert.deepEqual(g.unpinnedEvidence, []);
+  assert.equal(g.pinDiscovery("lia_sos_decoded"), undefined);
+  assert.doesNotMatch(JSON.stringify(g.pinCards), /VALVULA_03_HOLD|BAIXADA14|Farol Velho/);
   g.unlockClue("valvula_2021");
   assert.equal(g.isChapterUnlocked("cap_3"), true);
-  assert.equal(g.getAvailableTokens("prova").includes("VALVULA_03_HOLD"), true);
-
+  assert.ok(g.unpinnedEvidence.includes("valvula_2021"));
   g.unlockClue("lia_sos_decoded");
   assert.equal(g.isChapterUnlocked("cap_6"), true);
-  assert.equal(g.getAvailableTokens("prova").includes("BAIXADA14"), true);
+  assert.ok(g.unpinnedEvidence.includes("lia_sos_decoded"));
+});
+
+test("Mural: free hypotheses, real sources, incomplete chains and a permanent single award", () => {
+  const g = new Game();
+  g.startCampaign("forense");
+  const chapter = deductionChaptersCatalog[1];
+  const [first] = chapter.findings;
+  const source = (name) => {
+    const { file } = g.readServerFile("estacao-local", name);
+    const id = "file_estacao-local_" + name;
+    g.pinCard({ id, title: name, category: "prova", excerpt: file.body, source: "estacao-local" });
+    return id;
+  };
+  const revision = source("revisao.txt");
+  const pub = source("publicacao.txt");
+  g.pinCard({ id: "note", title: "revisao.txt", category: "nota", source: "estacao-local", excerpt: "revisao_lia" });
+  assert.equal(g.addPinLink("note", pub).chapter, null);
+  assert.equal(g.matchingWire(first), undefined);
+  assert.equal(g.addPinLink("missing", pub), undefined);
+  assert.equal(g.addPinLink(pub, pub), undefined);
+  g.addPinLink(pub, revision);
+  assert.equal(g.addPinLink(revision, pub), undefined);
+  const restored = Game.resume(g.checkpoint());
+  restored.removePinLink(restored.matchingWire(first).id);
+  assert.equal(restored.matchingWire(first), undefined);
+  for (const id of ["joana_confession", "scrub_r5_log", "copia_ch07"]) restored.unlockClue(id, false);
+  restored.addPinLink(pub, restored.pinDiscovery("joana_confession"));
+  restored.addPinLink(restored.pinDiscovery("scrub_r5_log"), restored.pinDiscovery("copia_ch07"));
+  assert.equal(restored.solvedChapters.size, 0);
+  restored.addPinLink(pub, revision);
+  assert.ok(restored.solvedChapters.has(chapter.id));
+  const xp = restored.xp;
+  restored.removePinLink(restored.matchingWire(first).id);
+  restored.addPinLink(pub, revision);
+  assert.equal(restored.xp, xp);
+  assert.equal(restored.solvedChapters.size, 1);
+});
+
+test("Mural: earlier saves retain solved chapters, manually placed cards and threads", () => {
+  const original = new Game();
+  const save = JSON.parse(original.checkpoint());
+  save.pinCards = [
+    { id: "card_briefing", x: 24, y: 24, category: "prova", title: "Contrato" },
+    { id: "note_1", x: 460, y: 72, category: "nota", title: "Minha ideia" },
+  ];
+  save.pinLinks = [{ id: "lnk-1", from: "note_1", to: "card_briefing", relation: "Contradiz" }];
+  save.solvedChapters = ["cap_3"];
+  save.deductionAnswers = { c1_mauro: "Mauro Costa" };
+  const g = Game.resume(JSON.stringify(save));
+  assert.deepEqual(g.pinCards.slice(0, 2), save.pinCards);
+  assert.deepEqual(g.pinLinks, save.pinLinks);
+  assert.ok(g.solvedChapters.has("cap_3"));
+  assert.ok(g.pinCards.some((c) => c.id === "card_scene"));
+  assert.equal(g.pinCards.length, Game.resume(g.checkpoint()).pinCards.length);
+  assert.ok(!("deductionAnswers" in JSON.parse(g.checkpoint())));
 });
 
 test("Tactile forensics, interactive random events, multi-stage side-gigs, and settings persistence", () => {

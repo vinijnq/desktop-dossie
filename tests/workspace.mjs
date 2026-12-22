@@ -23,7 +23,7 @@ export async function checkWorkspace(page) {
       return rect && rect.right <= innerWidth && rect.bottom <= innerHeight;
     });
     const overflow = await front
-      .locator(".noir-app, .thread-pane, .file-inspector-pane, .chapter-card")
+      .locator(".noir-app, .thread-pane, .file-inspector-pane, .board-workspace")
       .evaluateAll((nodes) =>
         nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className),
       );
@@ -95,18 +95,22 @@ export async function checkWorkspace(page) {
   await button(/Ver no Mural/).click();
   const focusedCard = front.locator(".pin-card:focus");
   await focusedCard.getByText("contrato-helena.txt", { exact: true }).waitFor();
-  assert.equal(await front.locator(".pin-card").count(), 3);
+  assert.equal(await front.locator(".pin-card").count(), 6);
   const start = await focusedCard.boundingBox();
   await key("ArrowRight");
   assert.equal((await focusedCard.boundingBox()).x, start.x + 10);
   await key("ArrowLeft");
-  await button(/Reconstrução/).click();
   await snap("mural");
   await button(/Capítulo III/).click();
-  await front.getByText("Capítulo III bloqueado").waitFor();
-  assert.equal(await front.locator(".slot-select").count(), 0);
+  await front.getByText("Investigação bloqueada").waitFor();
+  assert.equal(await front.locator("select").count(), 0);
   await button(/Capítulo I —/).click();
-  await button(/Quadro Visual/).click();
+  await button(/Nova nota/).click();
+  const note = page.getByRole("dialog", { name: "Nova nota" });
+  await note.getByLabel("Título").fill("Horário da travessia");
+  await note.getByLabel("Anotação").fill("Confirmar com a Capitania");
+  await note.getByRole("button", { name: "Fixar nota" }).click();
+  await focusedCard.getByText("Horário da travessia").waitFor();
   await snap("quadro");
   await dock("Mensagens");
   await button(/Ver no Mural/)

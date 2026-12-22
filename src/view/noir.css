@@ -1090,7 +1090,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   color: #e6c47f;
 }
 
-/* Files, contacts and chapters share list behaviour, not the same row height. */
+/* Files and contacts share list behaviour, not the same row height. */
 .files-app, .comms-app, .mural-app {
   padding: 0;
   gap: 0;
@@ -1120,7 +1120,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
 .search-scope { padding: 5px 13px; font-size: 12px; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .search-scope button { padding: 3px 7px; }
 .search-scope button[aria-pressed="true"] { color: var(--mark); }
-.files-app .split-pane, .comms-split, .chapter-layout {
+.files-app .split-pane, .comms-split {
   display: grid;
   flex: 1;
   min-height: 195px;
@@ -1128,7 +1128,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   gap: 0;
 }
 
-.files-app .file-list-pane, .contact-list, .chapters-list {
+.files-app .file-list-pane, .contact-list {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1138,7 +1138,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   overflow-y: auto;
 }
 
-.files-app .file-row, .contact-row, .chapters-list button {
+.files-app .file-row, .contact-row {
   flex: none;
   flex-direction: row;
   justify-content: flex-start;
@@ -1154,7 +1154,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
 .files-app .file-row { font-weight: 600; padding-block: calc(var(--row) - 1px); }
 .files-app .file-row svg { color: #a9c2d5; }
 .files-app .file-row small { display: block; margin-top: 2px; font-size: 12px; }
-.files-app .file-row.active, .contact-row.active, .chapters-list button[aria-pressed="true"] {
+.files-app .file-row.active, .contact-row.active {
   background: var(--selection);
   color: #fff;
   box-shadow: inset 3px 0 var(--mark);
@@ -1745,71 +1745,6 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   color: var(--accent);
 }
 
-/* Mural — list of chapters and a single working manuscript */
-.mural-app .panel-bar { padding-block: 4px 0; }
-
-.chapter-progress { font-size: 12px; color: var(--muted); }
-.chapter-layout { grid-template-columns: clamp(208px, 28%, 285px) minmax(0, 1fr); }
-.chapters-list button { justify-content: space-between; font-weight: 700; }
-.chapter-dash { position: absolute; clip-path: inset(50%); }
-.chapters-list small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; font-weight: 550; }
-.chapters-list button[aria-pressed="true"] small { color: var(--mark); }
-.chapters-list .locked-chapter { opacity: 1; color: #a3aab0; font-weight: 500; font-size: 12px; }
-.chapters-list .locked-chapter svg { width: 14px; }
-.chapter-card {
-  padding: clamp(16px, 3cqw, 36px);
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-}
-
-.chapter-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 17px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.chapter-head .status-rule { flex: none; }
-.chapter-head h3 {
-  font: 600 23px/1.3 Lora, serif;
-  margin: 0 0 5px;
-}
-
-.chapter-head small { color: #b6bfc8; font-size: 13px; }
-.chapter-sentence.literary {
-  margin: 0;
-  font-size: 16px;
-  line-height: 2.55;
-  max-width: 66ch;
-}
-
-.chapter-sentence select.slot-select {
-  margin: 0 3px;
-  padding: 4px 8px;
-  max-width: calc(100% - 6px);
-  border: 0;
-  border-bottom: 1px solid var(--mark);
-  border-radius: 3px 3px 0 0;
-  background: var(--selection);
-  font: 600 13.5px Manrope, sans-serif;
-  cursor: pointer;
-  color: var(--fg);
-}
-
-.desktop.font-large .chapter-sentence.literary { font-size: 18px; }
-.desktop.font-large .chapter-sentence select.slot-select { font-size: 14.5px; }
-
-.chapter-sentence select:hover { border-bottom-color: var(--mark); background: #ffffff0d; }
-.chapter-sentence select.filled {
-  color: #f3ce80;
-  border-bottom-style: solid;
-  border-bottom-color: var(--mark);
-  background: #c99b5214;
-}
-.chapter-footer { display: flex; align-items: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
 .delivery-panel, .ending-screen {
   flex: 1;
   display: grid;
@@ -1857,120 +1792,6 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   .delivery-brief, .delivery-form { padding: 18px; }
   .delivery-brief p { margin-bottom: 0; }
 }
-.pinboard-wrap {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 300px;
-}
-
-.pinboard-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: var(--row) 13px;
-  border-bottom: 1px solid var(--line);
-}
-
-.pinboard-controls select { min-width: 0; max-width: 100%; }
-.pinboard-controls select:not([aria-label="Relação"]) { flex: 1 1 120px; }
-.pinboard-canvas {
-  position: relative;
-  min-height: 200px;
-  flex: 1;
-  background: radial-gradient(#aac8e837 1px, transparent 1px) 0 0 / 20px 20px, var(--desk);
-  overflow: auto;
-}
-
-.pin-wires {
-  position: absolute;
-  inset: 0;
-  width: 960px;
-  height: 640px;
-  z-index: 5;
-  pointer-events: none;
-}
-
-.pin-wire-del {
-  pointer-events: auto;
-  cursor: pointer;
-}
-.pin-wire-del:hover text { fill: #fff; }
-
-.pin-card {
-  position: absolute;
-  width: 215px;
-  padding: 13px 10px 10px;
-  border-radius: 1px;
-  background: #f6e7b9;
-  color: #172437;
-  border: 1px solid #0003;
-  box-shadow: 0 8px 20px #0006;
-  cursor: grab;
-  touch-action: none;
-  overflow-wrap: anywhere;
-  min-height: 125px;
-}
-
-.pin-tack {
-  position: absolute;
-  top: -5px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #f08a7e, #b53830 70%);
-  border: 1px solid #00000088;
-  box-shadow: 0 2px 4px #000a;
-}
-
-.pin-card:focus-within, .pin-card:hover {
-  z-index: 4;
-  outline: 2px solid var(--mark);
-  outline-offset: 2px;
-}
-
-.pin-head > div { min-width: 0; }
-.pin-card:not(:focus-within,:hover) .pin-head :is(strong,small) {
-  display: block;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.pin-card:not(:focus-within,:hover) p {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-/* Color the paper by source. The pin and wire stay in the same place
-   when the text expands on focus. */
-.pin-card.prova { background: #f3eddb; }
-.pin-card.log { background: #cee7dd; }
-.pin-card.chat { background: #e2d9ef; }
-.pin-card.site { background: #d6e6f4; }
-.pin-card .inline-code { color: #203549; border: 0; background: #11274416; }
-
-.pin-head strong {
-  display: block;
-  font-size: 13px;
-}
-
-.pin-head small {
-  color: #43536a;
-  font-size: 11.5px;
-}
-
-.pin-card p {
-  margin: 5px 0 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #253248;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
 /* Delivery & Gigs & Modals */
 .gig-form fieldset,
 .delivery-checks {
@@ -2115,34 +1936,6 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   height: auto;
 }
 
-/* Direct Pinboard Wire Anchors */
-.pin-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.pin-wire-btn {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1px solid #14223666;
-  color: var(--desk);
-  font-size: 12px;
-  flex: none;
-}
-
-.pin-wire-btn:enabled:hover, .pin-wire-btn:focus-visible {
-  background: var(--base);
-  color: #fff;
-}
-
-.pin-card.wiring-source {
-  border-color: #cf5249;
-  box-shadow: 0 0 0 2px #cf524966, 0 8px 20px #00000080;
-}
-
 /* Animated 2d6 Dice Overlay — Sharp Disco Elysium Roll Strip */
 .dice-toast {
   position: fixed;
@@ -2255,11 +2048,10 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   font-size: 16px;
 }
 
-.desktop.font-large .literary:not(.chapter-sentence),
+.desktop.font-large .literary,
 .desktop.font-large .msg-bubble p,
 .desktop.font-large .flux-body,
 .desktop.font-large .doc-pre,
-.desktop.font-large .pin-card p,
 .desktop.font-large .compose-bar input,
 .desktop.font-large .record-card p {
   font-size: 16px;
@@ -2776,18 +2568,15 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   .thread-header small { font-size: 11.5px; }
   .file-search { max-width: none; }
   .stat-strip { grid-template-columns: repeat(2, 1fr); }
-  .chapter-progress { display: none; }
-  .mural-app .subtabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
 }
 
 @container (max-width: 620px) {
-  .files-app .split-pane, .chapter-layout, .gigs-app .split-pane {
+  .files-app .split-pane, .gigs-app .split-pane {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(70px, 30%) minmax(130px, 1fr);
     min-height: 245px;
   }
-  .chapters-list, .file-list-pane { border-right: 0; border-bottom: 1px solid var(--line); }
-  .chapters-list button { padding-block: 5px; }
+  .file-list-pane { border-right: 0; border-bottom: 1px solid var(--line); }
   .comms-ai-pill span { display: none; }
   .device-pill { padding: 5px 7px; gap: 5px; }
   .comms-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(236px, 1fr); }
@@ -2806,11 +2595,9 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   .thread-header, .thread-messages { padding: 10px 13px; }
   .msg-bubble { max-width: 100%; }
   .compose-bar { margin: 0 9px 9px; }
-  .device-label, .mural-app .subtab svg { display: none; }
+  .device-label { display: none; }
   .checks-drawer { margin: 0 10px 5px; }
   .checks-title { font-size: 11.5px; }
-  .mural-app .pinboard-controls input { min-width: 100px; }
-  .pinboard-controls select, .pinboard-controls select:not([aria-label="Relação"]) { flex: 1 1 78px; }
   .device-bar { padding: 5px 9px; }
   .files-app .toolbar-row { padding: 8px 10px; gap: 6px; }
   .files-app .tabs { order: 2; }
@@ -2820,8 +2607,6 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   .files-app .file-row { padding-block: 6px; }
   .files-app .doc-pre { padding: 12px 0; }
   .mural-app .panel-bar { padding: 5px; }
-  .mural-app .subtab { padding: 6px 4px; font-size: 12px; }
-  .chapter-head h3 { font-size: 20px; }
   .record-top, .save-slot-row { white-space: normal; flex-wrap: wrap; }
   .record-top > *, .save-slot-row > * { min-width: 0; overflow-wrap: anywhere; }
 }
