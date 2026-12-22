@@ -114,10 +114,17 @@ try {
   const floodImgWidth = await front.locator("img").first().evaluate((img) => img.naturalWidth);
   assert.ok(floodImgWidth > 200, "2021 Flood archival photo should load");
   await snap("03-navegador-chuva-2021");
+  await front.getByRole("button", { name: "Censo", exact: true }).click();
+  await front.getByText(/Cadastro Escolar/).first().waitFor();
+  await front.getByRole("button", { name: "Todo o acervo" }).click();
 
   await front.getByRole("button", { name: /ais\.portobr\.sb/ }).click();
   await front.locator(".radar-svg").waitFor();
   await snap("03b-navegador-ais-radar");
+  const lighthouse = front.locator(".radar-svg").getByRole("button", { name: "FAROL VELHO" });
+  await lighthouse.press("Enter");
+  assert.equal(await lighthouse.getAttribute("aria-pressed"), "true");
+  await front.getByText("BATERIA EMERGÊNCIA").waitFor();
 
   await front.getByRole("button", { name: /janela\.santabruma\.sb/ }).click();
   await front.getByRole("searchbox").fill("Lote 14-B");
@@ -243,6 +250,14 @@ try {
 
   // 10. Multi-slot Save/Resume + Font Scale Settings check
   await dock("Contrato");
+  await front.locator(".case-bill").click();
+  await front.getByRole("button", { name: "Boletos & Agiota" }).waitFor();
+  await front.locator(".shop-main").getByText(/Aluguel/).first().waitFor();
+  await dock("Contrato");
+  await front.locator(".desk-pins button").first().click();
+  await front.locator(".pin-card").first().waitFor();
+  await dock("Contrato");
+  await snap("07b-contrato");
   await front.getByRole("button", { name: /Fonte: Normal/ }).click();
   await front.getByRole("button", { name: /Fonte: Grande/ }).waitFor();
   await front.locator(".save-slot-row", { hasText: "Slot 2" }).getByRole("button", { name: "Salvar" }).click();
@@ -282,6 +297,7 @@ try {
   await send();
   assert.equal(turns.length, 0);
   await bridgeDock("Contrato");
+  await bridgeFront.getByRole("button", { name: "Preferências" }).click();
   await bridgeFront.getByLabel("Modelo OpenRouter").fill("test/escolhido");
   await bridgeFront.getByRole("button", { name: "Habilitar ponte OpenRouter" }).click();
   await bridgeFront.getByText("OpenRouter Nativo Ativo").waitFor();
@@ -356,6 +372,7 @@ try {
   await cfgDialog.getByRole("button", { name: "Salvar chave" }).click();
   await cfgDialog.getByText(/Salva: sk-or-••••9876/).waitFor();
   assert.equal(cfgKey, "sk-or-v1-demo-key-9876");
+  await cfgDialog.getByRole("button", { name: "Modelos", exact: true }).click();
   await cfgDialog.getByRole("button", { name: /Claude 3\.5 Haiku/ }).click();
   assert.equal(
     await cfgDialog.getByLabel("Modelo OpenRouter personalizado").inputValue(),
@@ -366,6 +383,10 @@ try {
   if (shots) {
     await cfgPage.screenshot({ path: join(shots, "08-config-openrouter.png") });
   }
+  await cfgDialog.getByRole("button", { name: "Leitura e áudio" }).click();
+  await cfgDialog.getByRole("button", { name: "Fonte: Normal" }).click();
+  await cfgDialog.getByRole("button", { name: "Fonte: Grande" }).waitFor();
+  await cfgDialog.getByRole("button", { name: "Conexão", exact: true }).click();
   await cfgDialog.getByRole("button", { name: "Limpar chave" }).click();
   assert.equal(cfgKey, null);
   await cfgDialog.getByRole("button", { name: "Concluir" }).click();

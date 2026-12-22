@@ -110,7 +110,7 @@ export function EspectroApp({
       <div className="esp-chassis-bar">
         <div className="tool-topbar-group">
           <span className="esp-stencil">ESPECTRO-4B</span>
-          <span className="esp-led-badge">{hasMk2 ? "MK.II · ±15HZ" : "STD · ±5HZ"}</span>
+          <span className="esp-led-badge">{hasMk2 ? "MK.II · 15 Hz" : "STD · 5 Hz"}</span>
         </div>
         <div className="seg-toggle esp-seg" role="tablist" aria-label="Amostra carregada">
           <button
@@ -138,21 +138,21 @@ export function EspectroApp({
         <div className="esp-body">
           <div className="esp-meter-deck">
             <div className="esp-led-screen">
-              <span>NOTCH FREQ</span>
+              <span>Filtro</span>
               <strong>{audioFreq} <em>Hz</em></strong>
             </div>
             <div className="esp-led-screen">
-              <span>CLAREZA / SNR</span>
+              <span>Clareza</span>
               <strong className={lockedOn || audioSolved ? "crt-ok" : "crt-warn"}>
                 {audioSolved ? "100" : clarity} <em>%</em>
               </strong>
             </div>
             <div className="esp-led-screen">
-              <span>BANDA</span>
+              <span>Tolerância</span>
               <strong>±{tol} <em>Hz</em></strong>
             </div>
             <div className="esp-led-screen">
-              <span>DETECTOR</span>
+              <span>Sinal</span>
               <strong className={audioSolved ? "crt-ok" : lockedOn ? "crt-hi" : "t-muted"}>
                 {audioSolved ? "LIMPO" : lockedOn ? "LOCK" : "RUÍDO"}
               </strong>
@@ -160,6 +160,10 @@ export function EspectroApp({
           </div>
 
           <div className="esp-scope-box">
+            <div className="esp-legend">
+              <span>Espectro de áudio</span>
+              <span className="crt-ok">Filtro em {audioFreq} Hz</span>
+            </div>
             <svg viewBox="0 0 600 170" className="esp-svg" aria-label="Espectrograma FFT de áudio">
               <rect width="600" height="170" fill="#080b07" />
               {[
@@ -170,11 +174,13 @@ export function EspectroApp({
               ].map(([y, lbl]) => (
                 <g key={String(y)}>
                   <line x1="34" y1={Number(y)} x2="594" y2={Number(y)} stroke="#283524" strokeWidth="1" />
-                  <text x="6" y={Number(y) + 3} fill="#5e7457" fontSize="8.5" fontFamily="ui-monospace, monospace">
+                  <text x="6" y={Number(y) + 3} fill="#97ac90" fontSize="8.5" fontFamily="ui-monospace, monospace">
                     {lbl}
                   </text>
                 </g>
               ))}
+              <line x1={36 + (audioFreq - 60) * 556 / 180} x2={36 + (audioFreq - 60) * 556 / 180}
+                y1="8" y2="144" stroke="#c2ffcc" strokeDasharray="2 2" />
               {spectrumBars.map((bar, i) => {
                 const bw = 556 / spectrumBars.length;
                 const x = 36 + i * bw + 1.5;
@@ -221,7 +227,7 @@ export function EspectroApp({
                     key={hz}
                     x={Math.min(568, Math.max(36, x - 12))}
                     y={161}
-                    fill={hz === 140 ? "#f5a623" : "#6b8064"}
+                    fill={hz === 140 ? "#f5a623" : "#97ac90"}
                     fontSize="9.5"
                     fontFamily="ui-monospace, monospace"
                   >
@@ -301,21 +307,21 @@ export function EspectroApp({
             <>
               <div className="esp-meter-deck">
                 <div className="esp-led-screen">
-                  <span>ARQUIVO</span>
+                  <span>Arquivo</span>
                   <strong className="esp-small-strong">farol-telemetria.bin</strong>
                 </div>
                 <div className="esp-led-screen">
-                  <span>TAMANHO</span>
+                  <span>Tamanho</span>
                   <strong>149 <em>B</em></strong>
                 </div>
                 <div className="esp-led-screen">
-                  <span>CURSOR</span>
+                  <span>Posição</span>
                   <strong className="crt-warn">
                     0x{hexOffset.toString(16).padStart(2, "0").toUpperCase()}
                   </strong>
                 </div>
                 <div className="esp-led-screen">
-                  <span>ESTADO</span>
+                  <span>Estado</span>
                   <strong className={hexSolved ? "crt-ok" : "t-muted"}>
                     {hexSolved ? "EXTRAÍDO" : "BRUTO"}
                   </strong>

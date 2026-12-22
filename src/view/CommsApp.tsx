@@ -128,7 +128,7 @@ export function CommsApp({
             onClick={openConfig}
           >
             <Icon app="config" />
-            <span>{aiLive ? activeModel.split("/").pop() : "IA: Offline"}</span>
+            <span>{aiLive ? activeModel.split("/").pop() : "IA offline"}</span>
           </button>
         )}
       </div>
@@ -155,7 +155,6 @@ export function CommsApp({
                   className="contact-portrait"
                   src={`./assets/portrait_${c.id}.jpg`}
                   alt=""
-                  style={{ borderColor: c.avatarColor }}
                 />
                 <div className="contact-meta">
                   <strong>{c.name}</strong>
@@ -166,7 +165,7 @@ export function CommsApp({
                       {c.channel === "email"
                         ? "E-mail"
                         : c.channel[0].toUpperCase() + c.channel.slice(1)}{" "}
-                      · {onlineNow ? "Ativo agora" : c.activePhases.join("/")}
+                      / {onlineNow ? "Ativo agora" : c.activePhases.join(", ")}
                     </small>
                   )}
                 </div>
@@ -183,7 +182,6 @@ export function CommsApp({
                 className="hero-portrait"
                 src={`./assets/portrait_${activeNpc.id}.jpg`}
                 alt={activeNpc.name}
-                style={{ borderColor: activeNpc.avatarColor }}
               />
               <div>
                 <h3>{activeNpc.name}</h3>
@@ -239,17 +237,10 @@ export function CommsApp({
                   )}
                   <article
                     className={"msg-bubble " + m.from + (isArchived ? " archived" : "")}
-                    style={
-                      m.from === "npc"
-                        ? ({ ["--npc-ink" as string]: activeNpc.avatarColor } as React.CSSProperties)
-                        : undefined
-                    }
                   >
                     <div className="msg-top">
                       <span className="msg-sender">
-                        <strong
-                          style={m.from === "npc" ? { color: activeNpc.avatarColor } : undefined}
-                        >
+                        <strong>
                           {m.from === "player"
                             ? "Você"
                             : m.from === "lia_past"

@@ -12,7 +12,10 @@ import {
   thoughts,
   type ThoughtId,
 } from "../rpg/skills";
-import { dayBeats } from "../case/gigs_and_deduction";
+import { serversCatalog } from "../case/servers";
+import { dayBeats, deductionChaptersCatalog, sideGigsCatalog } from "../case/gigs_and_deduction";
+import { AudioSettings, FontSizeButton } from "./Preferences";
+import { ProfileArt, ThoughtArt } from "./StationArt";
 import { Icon, type App } from "./icons";
 import { listKeys } from "./Menu";
 import { isNpcModel } from "../ai/npc-bridge-contract";
@@ -100,7 +103,7 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
                     <div key={s.id} className="skill-row">
                       <div className="skill-info">
                         <div className="skill-name-line">
-                          <strong style={{ color: attr.color }}>{s.name}</strong>
+                          <strong>{s.name}</strong>
                           <span className="score-num">
                             {eff}
                             {delta !== 0 && (
@@ -200,6 +203,7 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
                 const prog = game.thoughts[activeThought.id];
                 return (
                   <article className="thought-folio">
+                    <ThoughtArt progress={prog.phasesDone / activeThought.phasesRequired} />
                     <header className="thought-folio-head">
                       <div>
                         <small className="lore-kicker">{activeThought.tagline}</small>
@@ -240,9 +244,22 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
                       </div>
                     ) : (
                       <div className="thought-perk-line">
-                        <span className="dossier-section-label">
-                          Cada turno avançado progride a internalização ({activeThought.phasesRequired} turno{activeThought.phasesRequired > 1 ? "s" : ""})
-                        </span>
+                        <div className="thought-duration">
+                          <span>
+                            {prog.status === "available"
+                              ? "Tempo para internalizar"
+                              : "Internalização em andamento"}
+                          </span>
+                          <strong>{prog.phasesDone} / {activeThought.phasesRequired} turnos</strong>
+                        </div>
+                        <div className="thought-progress" aria-hidden="true">
+                          {Array.from({ length: activeThought.phasesRequired }, (_, i) => (
+                            <i key={i} className={i < prog.phasesDone ? "complete" : undefined} />
+                          ))}
+                        </div>
+                        {prog.status === "available" && researchingCount >= game.maxResearchingThoughts && (
+                          <p>Aguarde a conclusão de uma das ideias em andamento.</p>
+                        )}
                         {prog.status === "available" && (
                           <button
                             type="button"
@@ -268,6 +285,7 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
               })()
             ) : (
               <div className="thought-empty-folio">
+                <ThoughtArt progress={0} />
                 <h3>O arquivo mental está em silêncio</h3>
                 <p className="literary">
                   Explore arquivos em servidores, leia documentos no Navegador e pressione fontes em Mensagens. Quando uma contradição grudar na cabeça, ela aparece aqui para internalização.
@@ -331,7 +349,7 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
                 const slotLabel =
                   slot === "mesa" ? "Mesa" : slot === "vestuario" ? "Vestuário" : "Bolso";
                 return (
-                  <div key={slot} className="desk-slot-row">
+                  <div key={slot} className={"desk-slot-row" + (eqDef ? "" : " empty")}>
                     <span>{slotLabel}</span>
                     <strong>{eqDef ? eqDef.name : "Vazio"}</strong>
                   </div>
@@ -491,7 +509,7 @@ export function FluxoMental({
             </strong>
             <small>
               {pendingMonologues > 0
-                ? "Sua cabeça quer discutir com você agora"
+                ? "Ouvir o monólogo interno"
                 : "Abrir debate interno e memórias"}
             </small>
           </span>
@@ -574,6 +592,8 @@ export function ContractApp({
   game,
   saved,
   slots,
+  openBills,
+  showPin,
   feedback,
   checkpoint,
   saveToSlot,
@@ -587,6 +607,8 @@ export function ContractApp({
   game: Game;
   saved: Game | null;
   slots: Record<"autosave" | "slot1" | "slot2" | "slot3", SlotSummary | null>;
+  openBills: () => void;
+  showPin: (id: string) => void;
   feedback: string;
   checkpoint: () => void;
   saveToSlot: (slot: "autosave" | "slot1" | "slot2" | "slot3") => void;
@@ -599,33 +621,34 @@ export function ContractApp({
 }) {
   const [selectedArch, setSelectedArch] = useState<ArchetypeId>(game.archetype);
 
-  const nativeBridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
-  const modelOverride = game.aiConfig.model.trim();
-  const validModel = !modelOverride || isNpcModel(modelOverride);
+  const [preferences, setPreferences] = useState(false);
 
   if (!game.started) {
     const profile = archetypes.find((a) => a.id === selectedArch)!;
     return (
       <div className="noir-app contract-intro">
-        <div className="case-brief">
+        <article className="case-brief">
           <figure>
             <img src="./assets/evidence_pier4.jpg" alt="Cais 4 sob chuva em Santa Bruma" />
-            <figcaption>Cais 4 · Santa Bruma · 23h47</figcaption>
+            <figcaption>Cais 4, Santa Bruma <time dateTime="23:47">23h47</time></figcaption>
           </figure>
           <div className="case-story">
-            <div>Jornal da Volta · Operação Tabela Zero</div>
+            <div className="case-byline">Jornal da Volta</div>
             <h2>O Arquivo que Sumiu</h2>
             <p className="literary">
-              Ontem à noite, a analista <strong>Lia Vidal</strong> deixou um telefone reserva na redação
-              dizendo ter achado uma <em>“tabela fantasma”</em> no portal Janela. Duas horas depois, a
-              Linha Clara a acusou de vazar o orçamento portuário, uma despedida apareceu na conta dela
-              às 23h47 e sua mochila foi achada dobrada no Cais 4. Você tem <strong>7 dias</strong> para
-              descobrir o que realmente aconteceu — sem ser engolido pelas contas nem apagado do sistema.
+              Ontem à noite, <strong>Lia Vidal</strong> deixou um celular reserva na redação.
+              A analista dizia ter encontrado uma “tabela fantasma” no portal Janela.
             </p>
+            <p className="literary">
+              Duas horas depois, a Linha Clara a acusou de vazar o orçamento portuário.
+              Às 23h47, apareceu uma despedida na conta dela. No Cais 4, encontraram
+              a mochila de Lia, dobrada.
+            </p>
+            <p className="literary">Você tem <strong>7 dias</strong> para descobrir o que aconteceu.</p>
           </div>
-        </div>
+        </article>
         <section className="profile-picker">
-          <h3>Perfil de investigador</h3>
+          <h3>Escolha seu perfil</h3>
           <div className="arch-grid" onKeyDown={listKeys}>
             {archetypes.map((a) => (
               <button
@@ -635,35 +658,35 @@ export function ContractApp({
                 className="arch-card"
                 onClick={() => setSelectedArch(a.id)}
               >
-                <strong>
-                  {a.name} <em className="arch-epithet">· {a.epithet}</em>
-                </strong>
-                <small>{a.subtitle}</small>
+                <ProfileArt id={a.id} />
+                <span>
+                  <strong>{a.name}</strong>
+                  <small>{a.epithet}</small>
+                </span>
+                {selectedArch === a.id && <Icon app="marca" />}
               </button>
             ))}
           </div>
           <div className="profile-detail" aria-live="polite">
             <div className="arch-stats">
-              <span title="Intelecto">
-                INT <b>{profile.attributes.intelecto}</b>
-              </span>
-              <span title="Psique">
-                PSI <b>{profile.attributes.psique}</b>
-              </span>
-              <span title="Técnica">
-                TEC <b>{profile.attributes.tecnica}</b>
-              </span>
-              <span title="Máscara">
-                MAS <b>{profile.attributes.mascara}</b>
-              </span>
+              {attributes.map(({ id, name }) => (
+                <span key={id}>
+                  {name} <b>{profile.attributes[id]}</b>
+                  <span className="arch-meter" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <i key={n} className={n <= profile.attributes[id] ? "filled" : undefined} />
+                    ))}
+                  </span>
+                </span>
+              ))}
             </div>
-            <p>{profile.description}</p>
+            <p><strong>{profile.subtitle}</strong> {profile.description}</p>
             <div className="arch-traits-strip">
               <span className="arch-trait perk" title={profile.perkDesc}>
                 + {profile.perkTitle}
               </span>
               <span className="arch-trait flaw" title={profile.flawDesc}>
-                ! {profile.flawTitle}
+                − {profile.flawTitle}
               </span>
             </div>
           </div>
@@ -677,15 +700,15 @@ export function ContractApp({
                 openApp("Mensagens");
               }}
             >
-              Aceitar Contrato · +R$ 300
+              Aceitar Contrato <span>+ R$ 300</span>
             </button>
             {saved && (
               <button type="button" className="btn-ghost" onClick={resume}>
-                Retomar Progresso Salvo (Dia {saved.day})
+                Retomar Progresso Salvo (dia {saved.day})
               </button>
             )}
             {openConfig && (
-              <button type="button" className="btn-ghost intro-config-btn" onClick={openConfig}>
+              <button type="button" className="intro-config-btn" onClick={openConfig}>
                 <Icon app="config" /> Configurar IA (OpenRouter)
               </button>
             )}
@@ -695,239 +718,49 @@ export function ContractApp({
     );
   }
 
-  const nextBill = dayBeats.find((b) => b.billDue && !game.billsPaid[b.day]);
-
   return (
     <div className="noir-app contract-dashboard">
-      <header className="desk-mast">
-        <div className="desk-mast-meta">
-          <span>Dia {game.day} de 7 · {game.phase}</span>
-          <span>{game.currentBeat.headline}</span>
-        </div>
-        <p className="literary desk-mast-sub">{game.currentBeat.subhead}</p>
-      </header>
-
-      <div className="ledger-summary-strip desk-kpi-strip">
-        <div>
-          <span>Pistas coletadas</span>
-          <strong>{game.totalCluesCount}</strong>
-        </div>
-        <div>
-          <span>Servidores abertos</span>
-          <strong>{game.unlockedServers.size} / 9</strong>
-        </div>
-        <div>
-          <span>Bicos feitos</span>
-          <strong>{game.completedGigs.size} / 8</strong>
-        </div>
-        <div>
-          <span>Capítulos do Mural</span>
-          <strong>{game.solvedChapters.size} / 6</strong>
-        </div>
-      </div>
-
-      {nextBill?.billDue && (
-        <div className="inline-banner">
-          Próximo boleto: <strong>{nextBill.billDue.label}</strong> — R$ {game.billAmount(nextBill.day)} (vence na Noite do Dia {nextBill.day}).
-        </div>
-      )}
-
       <div className="desk-grid">
-        <nav className="desk-nav-list" aria-label="Atalhos da investigação">
-          <div className="dossier-section-label">Mesa de trabalho</div>
-          <button type="button" className="desk-nav-item" onClick={() => openApp("Mensagens")}>
-            <Icon app="Mensagens" />
-            <span>Mensagens &amp; Celular de Lia</span>
-          </button>
-          <button type="button" className="desk-nav-item" onClick={() => openApp("Navegador")}>
-            <Icon app="Navegador" />
-            <span>Navegador (10 sites)</span>
-          </button>
-          <button type="button" className="desk-nav-item" onClick={() => openApp("NetMap")}>
-            <Icon app="NetMap" />
-            <span>NetMap (Rede &amp; VLAN)</span>
-          </button>
-          <button type="button" className="desk-nav-item" onClick={() => openApp("Terminal")}>
-            <Icon app="Terminal" />
-            <span>Terminal (CLI &amp; Chaveiro)</span>
-          </button>
-          <button type="button" className="desk-nav-item" onClick={() => openApp("Bicos")}>
-            <Icon app="Bicos" />
-            <span>Bicos Laterais (8 contratos)</span>
-          </button>
-          <button type="button" className="desk-nav-item" onClick={() => openApp("Loja")}>
-            <Icon app="Loja" />
-            <span>Loja do Cais Escuro</span>
-          </button>
-          <button
-            type="button"
-            className="desk-nav-item accent"
-            onClick={() => openApp("Mural")}
-          >
-            <Icon app="Mural" />
-            <span>Mural de Dedução &amp; Entrega</span>
-          </button>
-        </nav>
-
-        <div className="desk-right-col">
-          <section className="desk-section">
-            <div className="desk-section-head">
-              <h3>Espaços de Salvamento</h3>
-              <small>Autosave a cada amanhecer</small>
-            </div>
-            <div className="save-slots-list">
-              {(
-                [
-                  ["autosave", "Autosave (Dia)"],
-                  ["slot1", "Slot 1"],
-                  ["slot2", "Slot 2"],
-                  ["slot3", "Slot 3"],
-                ] as const
-              ).map(([id, label]) => {
-                const info = slots[id];
-                return (
-                  <div key={id} className="save-slot-row">
-                    <div>
-                      <strong>{label}</strong>
-                      <small>
-                        {info
-                          ? `Dia ${info.day} (${info.phase}) · R$ ${info.cash} · ${info.solved}/6 Cap.`
-                          : "Vazio"}
-                      </small>
-                    </div>
-                    <div className="inline-actions">
-                      {id !== "autosave" && (
-                        <button
-                          type="button"
-                          className="btn-mini"
-                          onClick={() => saveToSlot(id)}
-                        >
-                          Salvar
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn-mini"
-                        disabled={!info}
-                        onClick={() => loadFromSlot(id)}
-                      >
-                        Carregar
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="desk-section">
-            <div className="desk-section-head">
-              <h3>Leitura &amp; Áudio</h3>
-              <button
-                type="button"
-                className="btn-mini"
-                onClick={() => {
-                  game.settings.fontScale =
-                    game.settings.fontScale === "normal" ? "large" : "normal";
-                  update();
-                }}
-              >
-                Fonte: {game.settings.fontScale === "large" ? "Grande" : "Normal"}
-              </button>
-            </div>
-            <div className="settings-grid">
-              <label className="slider-row">
-                <span>Volume SFX ({Math.round(game.settings.sfxVol * 100)}%)</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  value={game.settings.sfxVol}
-                  onChange={(e) => {
-                    game.settings.sfxVol = Number(e.target.value);
-                    update();
-                  }}
-                />
-              </label>
-              <label className="slider-row">
-                <span>Volume Chuva &amp; Porto ({Math.round(game.settings.rainVol * 100)}%)</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  value={game.settings.rainVol}
-                  onChange={(e) => {
-                    game.settings.rainVol = Number(e.target.value);
-                    update();
-                  }}
-                />
-              </label>
-            </div>
-          </section>
-
-          <section className="desk-section">
-            <div className="desk-section-head">
-              <h3>OpenRouter IA</h3>
-              <span
-                className={
-                  "status-rule " + (game.aiConfig.enabled && nativeBridge && validModel ? "ok" : "")
-                }
-              >
-                {game.aiConfig.enabled && nativeBridge && validModel
-                  ? "OpenRouter Nativo Ativo"
-                  : "Offline Determinístico"}
-              </span>
-            </div>
-            <div className="connect-row">
-              <input
-                type="text"
-                aria-label="Modelo OpenRouter"
-                placeholder={nativeBridge?.model}
-                disabled={!nativeBridge}
-                aria-invalid={!validModel}
-                maxLength={128}
-                value={game.aiConfig.model}
-                onChange={(e) => {
-                  game.aiConfig.model = e.target.value;
-                  saveStoredOpenRouterPrefs({
-                    enabled: game.aiConfig.enabled,
-                    model: game.aiConfig.model,
-                  });
-                  update();
-                }}
-              />
-              <button
-                type="button"
-                className="btn-ghost"
-                disabled={!nativeBridge || (!game.aiConfig.enabled && !validModel)}
-                onClick={() => {
-                  game.aiConfig.enabled = !game.aiConfig.enabled;
-                  saveStoredOpenRouterPrefs({
-                    enabled: game.aiConfig.enabled,
-                    model: game.aiConfig.model,
-                  });
-                  update();
-                }}
-              >
-                {game.aiConfig.enabled ? "Desativar ponte OpenRouter" : "Habilitar ponte OpenRouter"}
-              </button>
-              {openConfig && (
-                <button type="button" className="btn-mini" onClick={openConfig}>
-                  Configurar chave
-                </button>
-              )}
-            </div>
-            {!validModel && <p className="muted-note">Use um modelo no formato provedor/modelo.</p>}
-          </section>
+        <CaseReport game={game} openApp={openApp} openBills={openBills} />
+        <div className="desk-work">
+          <div className="desk-switch">
+            <button aria-pressed={!preferences} onClick={() => setPreferences(false)}>
+              Progresso
+            </button>
+            <button aria-pressed={preferences} onClick={() => setPreferences(true)}>
+              Preferências
+            </button>
+            <FontSizeButton game={game} update={update} />
+          </div>
+          {preferences ? (
+            <StationPreferences game={game} update={update} openConfig={openConfig} restart={restart} />
+          ) : (
+            <>
+              <div className="desk-section-head">
+                <h3>Partidas salvas</h3>
+                <small>Salvamento automático ao amanhecer</small>
+              </div>
+              <SaveSlots slots={slots} saveToSlot={saveToSlot} loadFromSlot={loadFromSlot} />
+              <div className="desk-section-head">
+                <h3>Últimas fixações no Mural</h3>
+              </div>
+              <div className="desk-pins">
+                {game.pinCards.length ? game.pinCards.slice(-3).reverse().map((card) => (
+                  <button key={card.id} onClick={() => showPin(card.id)}>
+                    <Icon app="Mural" /><span>{card.title}</span>
+                  </button>
+                )) : (
+                  <p>Fixe uma mensagem ou um arquivo para reunir as pistas aqui.</p>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
-
       <footer className="desk-actions">
         <div className="inline-actions">
-          <button type="button" className="btn-accent" onClick={checkpoint}>
-            Salvar Progresso
+          <button type="button" className="btn-accent" aria-label="Salvar Progresso" onClick={checkpoint}>
+            Salvar Progresso · Slot 1
           </button>
           <button
             type="button"
@@ -943,12 +776,172 @@ export function ContractApp({
               : `Dia ${Math.min(7, game.day + 1)}`}
             )
           </button>
-          <button type="button" className="btn-danger" onClick={restart}>
-            Recomeçar Caso
-          </button>
         </div>
-        {feedback && <small className="muted-note">{feedback}</small>}
+        {feedback && <small role="status" className="muted-note">{feedback}</small>}
       </footer>
     </div>
+  );
+}
+
+type ContractProps = React.ComponentProps<typeof ContractApp>;
+
+function CaseReport({ game, openApp, openBills }: Pick<ContractProps, "game" | "openApp" | "openBills">) {
+  const nextBill = dayBeats.find((beat) => beat.billDue && !game.billsPaid[beat.day]);
+  const entries = [
+    ["Arquivos", "Pistas coletadas", game.totalCluesCount],
+    ["NetMap", "Servidores abertos", `${game.unlockedServers.size} / ${serversCatalog.length}`],
+    ["Bicos", "Bicos concluídos", `${game.completedGigs.size} / ${sideGigsCatalog.length}`],
+    ["Mural", "Capítulos resolvidos", `${game.solvedChapters.size} / ${deductionChaptersCatalog.length}`],
+  ] as const;
+
+  return (
+    <article className="case-report">
+      <header>
+        <strong>Jornal da Volta</strong>
+        <span>Dia {game.day} de 7 · {game.phase}</span>
+      </header>
+      <h2>{game.currentBeat.headline}</h2>
+      <p>{game.currentBeat.subhead}</p>
+      <nav aria-label="Andamento da investigação">
+        {entries.map(([app, label, amount]) => (
+          <button key={app} onClick={() => openApp(app)} title={app}>
+            <Icon app={app} />
+            <span>{label}</span>
+            <strong>{amount}</strong>
+            <span aria-hidden="true">→</span>
+          </button>
+        ))}
+      </nav>
+      {nextBill?.billDue && (
+        <button className="case-bill" onClick={openBills}>
+          <span>{nextBill.billDue.label.replace(/ \(Dia \d+\)$/, "")}<small>Vence na noite do dia {nextBill.day}</small></span>
+          <strong>R$ {game.billAmount(nextBill.day)}</strong>
+          <span aria-hidden="true">→</span>
+        </button>
+      )}
+    </article>
+  );
+}
+
+function SaveSlots({ slots, saveToSlot, loadFromSlot }: Pick<ContractProps, "slots" | "saveToSlot" | "loadFromSlot">) {
+  return (
+    <div className="save-slots-list">
+      {(
+        [
+          ["autosave", "Automático"],
+          ["slot1", "Slot 1"],
+          ["slot2", "Slot 2"],
+          ["slot3", "Slot 3"],
+        ] as const
+      ).map(([id, label]) => {
+        const info = slots[id];
+        return (
+          <div key={id} className="save-slot-row">
+            <div>
+              <strong>{label}</strong>
+              <small>
+                {info
+                  ? `Dia ${info.day} (${info.phase}) · R$ ${info.cash} · ${info.solved}/${deductionChaptersCatalog.length} cap.`
+                  : "Vazio"}
+              </small>
+            </div>
+            <div className="inline-actions">
+              {id !== "autosave" && (
+                <button
+                  type="button"
+                  className="btn-mini"
+                  onClick={() => saveToSlot(id)}
+                >
+                  Salvar
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-mini"
+                disabled={!info}
+                onClick={() => loadFromSlot(id)}
+              >
+                Carregar
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function StationPreferences({
+  game, update, openConfig, restart,
+}: Pick<ContractProps, "game" | "update" | "openConfig" | "restart">) {
+  const nativeBridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
+  const modelOverride = game.aiConfig.model.trim();
+  const validModel = !modelOverride || isNpcModel(modelOverride);
+
+  return (
+    <>
+      <section className="desk-section">
+        <h3>Áudio</h3>
+        <AudioSettings game={game} update={update} />
+      </section>
+
+      <section className="desk-section">
+        <div className="desk-section-head">
+          <h3>OpenRouter IA</h3>
+          <span
+            className={
+              "status-rule " + (game.aiConfig.enabled && nativeBridge && validModel ? "ok" : "")
+            }
+          >
+            {game.aiConfig.enabled && nativeBridge && validModel
+              ? "OpenRouter Nativo Ativo"
+              : "Offline Determinístico"}
+          </span>
+        </div>
+        <div className="connect-row">
+          <input
+            type="text"
+            aria-label="Modelo OpenRouter"
+            placeholder={nativeBridge?.model}
+            disabled={!nativeBridge}
+            aria-invalid={!validModel}
+            maxLength={128}
+            value={game.aiConfig.model}
+            onChange={(e) => {
+              game.aiConfig.model = e.target.value;
+              saveStoredOpenRouterPrefs({
+                enabled: game.aiConfig.enabled,
+                model: game.aiConfig.model,
+              });
+              update();
+            }}
+          />
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={!nativeBridge || (!game.aiConfig.enabled && !validModel)}
+            onClick={() => {
+              game.aiConfig.enabled = !game.aiConfig.enabled;
+              saveStoredOpenRouterPrefs({
+                enabled: game.aiConfig.enabled,
+                model: game.aiConfig.model,
+              });
+              update();
+            }}
+          >
+            {game.aiConfig.enabled ? "Desativar ponte OpenRouter" : "Habilitar ponte OpenRouter"}
+          </button>
+          {openConfig && (
+            <button type="button" className="btn-mini" onClick={openConfig}>
+              Configurar chave
+            </button>
+          )}
+        </div>
+        {!validModel && <p className="muted-note">Use um modelo no formato provedor/modelo.</p>}
+      </section>
+      <button type="button" className="btn-danger" onClick={restart}>
+        Recomeçar Caso
+      </button>
+    </>
   );
 }

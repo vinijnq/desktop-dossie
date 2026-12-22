@@ -74,6 +74,8 @@ Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de c
 
 ## Tour Visual por Santa Bruma
 
+[Abra o contrato em andamento](screenshots/tabela-zero/07b-contrato.png) para ver a edição do dia, consultar o próximo boleto e voltar às últimas pistas fixadas no Mural.
+
 <table>
   <tr>
     <td width="50%" valign="top">
@@ -127,8 +129,8 @@ Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de c
     <td width="50%" valign="top">
       <img src="screenshots/tabela-zero/08-config-openrouter.png" alt="Tela de Configurações e OpenRouter" />
       <br />
-      <strong>Configuração OpenRouter em 1 Clique</strong><br />
-      <sub>Cole sua chave, escolha <code>mistralai/mistral-5-nano</code> (padrão) ou qualquer modelo da OpenRouter, teste a conexão na hora e ajuste escala de fonte e paisagem sonora procedural (chuva &amp; porto).</sub>
+      <strong>Configuração de conversas e áudio</strong><br />
+      <sub>Salve a chave em <strong>Conexão</strong>. Em <strong>Modelos</strong>, escolha como os personagens respondem e teste a conexão. Em <strong>Leitura e áudio</strong>, ajuste o texto e o volume do porto e da chuva.</sub>
     </td>
   </tr>
 </table>
@@ -174,7 +176,7 @@ O jogo já é **100% completo offline**. Se quiser ativar respostas improvisadas
 1. Rode o jogo (`npm run play` ou `npm run dev`).
 2. Clique em **`Config IA`** no topo da tela (ou **`Configurar IA (OpenRouter)`** na tela inicial).
 3. Cole sua chave gerada em [openrouter.ai/keys](https://openrouter.ai/keys) e clique em **`Salvar chave`**.
-4. Use o modelo padrão **`mistralai/mistral-5-nano`** ou escolha outro preset com 1 clique (`openai/gpt-4o-mini`, `google/gemini-2.5-flash`, `anthropic/claude-3.5-haiku`, `anthropic/claude-sonnet-4`, `meta-llama/llama-3.3-70b-instruct`) — ou digite qualquer `provedor/modelo` da OpenRouter.
+4. Abra **`Modelos`**. Use o modelo padrão **`mistralai/mistral-5-nano`** ou escolha outro preset com 1 clique (`openai/gpt-4o-mini`, `google/gemini-2.5-flash`, `anthropic/claude-3.5-haiku`, `anthropic/claude-sonnet-4`, `meta-llama/llama-3.3-70b-instruct`) — ou digite qualquer `provedor/modelo` da OpenRouter.
 5. Clique em **`Testar conexão`** e pronto.
 
 > **Segurança e privacidade:** sua chave fica salva **apenas localmente** no seu dispositivo (em armazenamento isolado, fora dos arquivos de save e nunca gravada no repositório). O servidor local de `npm run play` escuta apenas em `127.0.0.1` com verificação de origem.

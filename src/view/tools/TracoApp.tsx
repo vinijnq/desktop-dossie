@@ -17,10 +17,6 @@ const NTP_EVENTS = [
   { label: "Partida Barca 22h40", rawH: 22, rawM: 54, sec: "00", refH: 22, refM: 40, refStr: "22:40:00" },
 ] as const;
 
-// Map minutes between 22:30 (1350) and 22:58 (1378) onto 0..100%
-const minToPct = (totalMin: number) =>
-  Math.max(2, Math.min(98, ((totalMin - 1350) / 28) * 100));
-
 export function TracoApp({
   game,
   update,
@@ -34,6 +30,9 @@ export function TracoApp({
   const [corrB, setCorrB] = useState<ServerId>("estacao-local");
   const [consoleOut, setConsoleOut] = useState("");
 
+  // Keep the entire adjustable range visible, including the last event at +30 min.
+  const startMinute = 22 * 60 + 20;
+  const minToPct = (minute: number) => (minute - startMinute) * 100 / 65;
   const aligned = clockDelta === -14;
   const calibrated = game.discoveredClues.has("clock_skew");
   const discoveredServers = serversCatalog.filter((s) => game.discoveredServers.has(s.id));
@@ -74,17 +73,17 @@ export function TracoApp({
         <div className="traco-body">
           <div className="trc-chrono-strip">
             <div className="trc-clock-box">
-              <span>CAPITANIA · UTC-3 (REF)</span>
+              <span>Capitania (UTC−3)</span>
               <strong className="trc-blue">22:38:09</strong>
             </div>
             <div className="trc-clock-box">
-              <span>PORTÃO B · AJUSTADO</span>
+              <span>Portão B ajustado</span>
               <strong className={aligned ? "trc-green" : "trc-amber"}>
                 {shiftClock(22, 52, "09", clockDelta)}
               </strong>
             </div>
             <div className="trc-clock-box">
-              <span>DERIVA APLICADA</span>
+              <span>Correção aplicada</span>
               <strong className={aligned ? "trc-green" : "trc-amber"}>
                 {clockDelta >= 0 ? `+${clockDelta}` : clockDelta}m 00s
               </strong>
@@ -93,9 +92,9 @@ export function TracoApp({
 
           <div className="traco-timeline-box">
             <div className="traco-ruler">
-              {Array.from({ length: 29 }, (_, idx) => {
-                const m = 22 * 60 + 30 + idx;
-                const major = idx % 5 === 0;
+              {Array.from({ length: 66 }, (_, idx) => {
+                const m = startMinute + idx;
+                const major = idx % 10 === 0;
                 return (
                   <span
                     key={m}
@@ -150,7 +149,7 @@ export function TracoApp({
 
           <div className="esp-controls">
             <label htmlFor="traco-skew">
-              Correção de deriva NTP:{" "}
+              Ajustar relógio do Portão B{" "}
               <strong className={aligned ? "t-ok" : "t-warn"}>
                 {clockDelta >= 0 ? `+${clockDelta}` : clockDelta} min
               </strong>
@@ -186,42 +185,44 @@ export function TracoApp({
                   update();
                 }}
               >
-                Confirmar Calibração ({clockDelta >= 0 ? `+${clockDelta}` : clockDelta} min)
+                Confirmar ajuste
               </button>
             </div>
           </div>
 
-          <table className="tool-table">
-            <thead>
-              <tr>
-                <th>Evento</th>
-                <th>Portão B Bruto</th>
-                <th>Ajustado</th>
-                <th>Rádio Oficial</th>
-                <th>Delta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {NTP_EVENTS.map((ev) => {
-                const diff = ev.rawH * 60 + ev.rawM + clockDelta - (ev.refH * 60 + ev.refM);
-                return (
-                  <tr key={ev.label}>
-                    <td>{ev.label}</td>
-                    <td className="mono-cell t-muted">
-                      {String(ev.rawH).padStart(2, "0")}:{String(ev.rawM).padStart(2, "0")}:{ev.sec}
-                    </td>
-                    <td className={"mono-cell " + (diff === 0 ? "t-ok" : "t-warn")}>
-                      {shiftClock(ev.rawH, ev.rawM, ev.sec, clockDelta)}
-                    </td>
-                    <td className="mono-cell">{ev.refStr}</td>
-                    <td className={"mono-cell " + (diff === 0 ? "t-ok" : "t-warn")}>
-                      {diff === 0 ? "0m ✓" : `${diff > 0 ? "+" : ""}${diff}m`}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="traco-records">
+            <table className="tool-table">
+              <thead>
+                <tr>
+                  <th>Evento</th>
+                  <th>Portão B Bruto</th>
+                  <th>Ajustado</th>
+                  <th>Rádio Oficial</th>
+                  <th>Delta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {NTP_EVENTS.map((ev) => {
+                  const diff = ev.rawH * 60 + ev.rawM + clockDelta - (ev.refH * 60 + ev.refM);
+                  return (
+                    <tr key={ev.label}>
+                      <td>{ev.label}</td>
+                      <td className="mono-cell t-muted">
+                        {String(ev.rawH).padStart(2, "0")}:{String(ev.rawM).padStart(2, "0")}:{ev.sec}
+                      </td>
+                      <td className={"mono-cell " + (diff === 0 ? "t-ok" : "t-warn")}>
+                        {shiftClock(ev.rawH, ev.rawM, ev.sec, clockDelta)}
+                      </td>
+                      <td className="mono-cell">{ev.refStr}</td>
+                      <td className={"mono-cell " + (diff === 0 ? "t-ok" : "t-warn")}>
+                        {diff === 0 ? "0m ✓" : `${diff > 0 ? "+" : ""}${diff}m`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="traco-body">
@@ -246,7 +247,7 @@ export function TracoApp({
                 update();
               }}
             >
-              Correlacionar Logs
+              Correlacionar registros
             </button>
           </div>
 

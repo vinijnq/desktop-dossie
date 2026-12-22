@@ -14,6 +14,8 @@ const assets = [
   "portrait_rui.jpg",
   "portrait_renato.jpg",
   "evidence_pier4.jpg",
+  "foto-sede-mareviva.jpg",
+  "lancha-netuno-2021.jpg",
   "evidence_flood_2021.jpg",
 ];
 

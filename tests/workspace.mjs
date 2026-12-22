@@ -42,6 +42,17 @@ export async function checkWorkspace(page) {
   const contract = await front.boundingBox();
   assert.ok(box.y + box.height < contract.y + contract.height);
   await snap("contrato");
+  await button(/Investigador Forense/).focus();
+  await key("ArrowDown");
+  await key("Enter");
+  assert.equal(await button(/Fantasma da Rede/).getAttribute("aria-pressed"), "true");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await fits();
+    assert.ok(await page.locator("nav.dock-bar").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await page.setViewportSize({ width: 1380, height: 840 });
+  await button(/Investigador Forense/).click();
   await accept.click();
   await front.locator(".thread-pane").waitFor();
   await snap("mensagens");

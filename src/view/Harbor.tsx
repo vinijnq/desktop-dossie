@@ -153,13 +153,13 @@ export const Harbor = React.memo(function Harbor() {
     >
       <defs>
         <linearGradient id="water" x2=".85" y2="1">
-          <stop stopColor="#0f2839" />
-          <stop offset=".52" stopColor="#143c49" />
-          <stop offset="1" stopColor="#0b2838" />
+          <stop stopColor="#0c213c" />
+          <stop offset=".52" stopColor="#112c4f" />
+          <stop offset="1" stopColor="#101e38" />
         </linearGradient>
         <linearGradient id="land" x2=".9" y2=".4">
-          <stop stopColor="#244756" />
-          <stop offset="1" stopColor="#356161" />
+          <stop stopColor="#254464" />
+          <stop offset="1" stopColor="#345679" />
         </linearGradient>
         <pattern
           id="grid"
@@ -190,12 +190,12 @@ export const Harbor = React.memo(function Harbor() {
         >
           <path
             fill="none"
-            stroke="#bbd4c9"
+            stroke="#9cbddd"
             strokeOpacity=".3"
             d="M0 0H114V96H0ZM4 0V96M0 4H114M45 0V96M0 37H114M0 70H114M76 37V96M28 4V37"
           />
           <path
-            fill="#a9c5ba"
+            fill="#a4c5e5"
             opacity=".16"
             d="M8 9h15v22H8zM50 10h51v15H50zM51 42h20v23H51zM10 43h29v12H10zM81 76h27v15H81z"
           />
@@ -209,7 +209,7 @@ export const Harbor = React.memo(function Harbor() {
         <g key={v}>
           <use
             href="#coast"
-            stroke="#8cbbb2"
+            stroke="#77bee5"
             strokeWidth={v + 1.5}
             opacity=".28"
           />
@@ -217,13 +217,13 @@ export const Harbor = React.memo(function Harbor() {
             href="#coast"
             stroke={
               [
-                "#173e4d",
-                "#1b4551",
-                "#1e4c56",
-                "#215360",
-                "#255c65",
-                "#29636a",
-                "#2f6970",
+                "#112e51",
+                "#143457",
+                "#153a5d",
+                "#184061",
+                "#1b4569",
+                "#205179",
+                "#2c5a7e",
               ][i]
             }
             strokeWidth={v}
@@ -232,7 +232,7 @@ export const Harbor = React.memo(function Harbor() {
       ))}
       <use
         href="#coast"
-        stroke="#90afa9"
+        stroke="#92c8ed"
         strokeWidth="1.25"
         fill="url(#land)"
       />

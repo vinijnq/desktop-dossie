@@ -6,6 +6,7 @@ import type { DossierRecipient, Game, PinRelation } from "../kernel";
 import {
   deductionChaptersCatalog,
   endingsCatalog,
+  sideGigsCatalog,
 } from "../case/gigs_and_deduction";
 
 const relations: readonly PinRelation[] = [
@@ -59,10 +60,19 @@ export function DeductionBoard({
     const end = endingsCatalog[game.ending];
     return (
       <div className="noir-app ending-screen">
-        <div className={"case-stamp ending-tone " + end.tone}>
-          Desfecho · {end.title}
-        </div>
-        <figure className="evidence-figure compact-banner">
+        <article className="epilogue-body">
+          <header className="broadsheet-mast">
+            <span>Jornal da Volta</span>
+            <span>Edição final · Santa Bruma</span>
+          </header>
+          <h2>{end.headline}</h2>
+          {end.epilogue.map((paragraph, i) => (
+            <p key={i} className="literary">
+              <RichText text={paragraph} />
+            </p>
+          ))}
+        </article>
+        <aside className="closing-record">
           <img
             src={
               end.tone === "triunfo" || end.tone === "frio"
@@ -71,36 +81,18 @@ export function DeductionBoard({
             }
             alt="Santa Bruma · Epílogo"
           />
-        </figure>
-        <h2>{end.headline}</h2>
-        <div className="epilogue-body">
-          {end.epilogue.map((p, i) => (
-            <p key={i} className="literary">
-              {p}
-            </p>
-          ))}
-        </div>
-        <div className="ledger-summary-strip">
-          <div>
-            <span>Capítulos resolvidos</span>
-            <strong>{game.solvedChapters.size} / 6</strong>
-          </div>
-          <div>
-            <span>Bicos concluídos</span>
-            <strong>{game.completedGigs.size} / 8</strong>
-          </div>
-          <div>
-            <span>Saldo final</span>
-            <strong>R$ {game.cash}</strong>
-          </div>
-          <div>
-            <span>Nível RPG</span>
-            <strong>Nv {game.level}</strong>
-          </div>
-        </div>
-        <button type="button" className="btn-accent" onClick={restart}>
-          Jogar Nova Investigação
-        </button>
+          <div className="case-stamp">Desfecho</div>
+          <h3>{end.title}</h3>
+          <dl>
+            <div><dt>Capítulos resolvidos</dt><dd>{game.solvedChapters.size} / {deductionChaptersCatalog.length}</dd></div>
+            <div><dt>Bicos concluídos</dt><dd>{game.completedGigs.size} / {sideGigsCatalog.length}</dd></div>
+            <div><dt>Saldo final</dt><dd>R$ {game.cash}</dd></div>
+            <div><dt>Nível RPG</dt><dd>{game.level}</dd></div>
+          </dl>
+          <button type="button" className="btn-accent" onClick={restart}>
+            Jogar Nova Investigação
+          </button>
+        </aside>
       </div>
     );
   }
@@ -358,25 +350,25 @@ export function DeductionBoard({
                 const b = game.pinCards.find((c) => c.id === lnk.to);
                 if (!a || !b) return null;
                 const x1 = a.x + 108;
-                const y1 = a.y + 42;
+                const y1 = a.y;
                 const x2 = b.x + 108;
-                const y2 = b.y + 42;
+                const y2 = b.y;
                 const mx = (x1 + x2) / 2;
-                const my = (y1 + y2) / 2 + 22;
+                const my = (y1 + y2) / 2 + 10;
                 const color = lnk.relation === "Contradiz" ? "#cf5249" : "#d9a84e";
                 return (
                   <g key={lnk.id} className="pin-wire-group">
                     <path
-                      d={`M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`}
+                      d={`M ${x1} ${y1} Q ${mx} ${my + 10} ${x2} ${y2}`}
                       fill="none"
                       stroke={color}
                       strokeWidth="2.2"
                       strokeDasharray={lnk.relation === "Contradiz" ? "6 4" : undefined}
                     />
                     <rect
-                      x={mx - 44}
+                      x={mx - 56}
                       y={my - 15}
-                      width="88"
+                      width="112"
                       height="18"
                       rx="1"
                       fill="#121519f2"
@@ -387,7 +379,7 @@ export function DeductionBoard({
                       x={mx - 6}
                       y={my - 2}
                       fill="#ece9e1"
-                      fontSize="10"
+                      fontSize="11"
                       fontWeight="700"
                       textAnchor="middle"
                     >
@@ -411,14 +403,14 @@ export function DeductionBoard({
                       }}
                     >
                       <rect
-                        x={mx + 29}
+                        x={mx + 36}
                         y={my - 14}
-                        width="14"
+                        width="20"
                         height="16"
                         fill="transparent"
                       />
                       <text
-                        x={mx + 36}
+                        x={mx + 46}
                         y={my - 2}
                         fill="#e89a93"
                         fontSize="11"
@@ -527,116 +519,119 @@ export function DeductionBoard({
 
       {tab === "entrega" && (
         <div className="delivery-panel">
-          <header className="manifest-head">
-            <h3>Fechamento da Operação Tabela Zero</h3>
+          <div className="delivery-brief">
+            <div className="case-byline">Operação Tabela Zero</div>
+            <h3>Entrega do dossiê</h3>
             <small>
               {game.solvedChapters.size} de 6 capítulos confirmados
             </small>
-          </header>
-          <p className="literary">
-            Situação de Lia Vidal:{" "}
-            <strong>
-              {game.flags.has("lia_saved") || game.discoveredClues.has("lia_rescued")
-                ? "Resgatada / Draga desviada ✓"
-                : game.discoveredClues.has("lia_sos_decoded") ||
-                    game.discoveredClues.has("farol_discovered")
-                  ? "Em perigo no Farol Velho!"
-                  : "Desaparecida (paradeiro ainda em apuração)"}
-            </strong>
-          </p>
+            <p className="literary">
+              Situação de Lia Vidal:{" "}
+              <strong>
+                {game.flags.has("lia_saved") || game.discoveredClues.has("lia_rescued")
+                  ? "Resgatada / Draga desviada ✓"
+                  : game.discoveredClues.has("lia_sos_decoded") ||
+                      game.discoveredClues.has("farol_discovered")
+                    ? "Em perigo no Farol Velho!"
+                    : "Desaparecida (paradeiro ainda em apuração)"}
+              </strong>
+            </p>
 
-          <div className="gig-stage" role="radiogroup" aria-label="Para quem entregar o Dossiê Final?">
-            <div className="dossier-section-label">Para quem entregar o Dossiê Final?</div>
-            <div className="ruled-options">
-              <label className={"ruled-opt" + (recipient === "mp" ? " chosen" : "")}>
-                <input
-                  type="radio"
-                  name="recipient"
-                  checked={recipient === "mp"}
-                  onChange={() => setRecipient("mp")}
-                />
-                <span>
-                  <strong>Ministério Público + Arquivo da Chuva</strong> — Fura o bloqueio editorial e força prisão imediata.
-                </span>
-              </label>
-              <label className={"ruled-opt" + (recipient === "chuva" ? " chosen" : "")}>
-                <input
-                  type="radio"
-                  name="recipient"
-                  checked={recipient === "chuva"}
-                  onChange={() => setRecipient("chuva")}
-                />
-                <span>
-                  <strong>Vazamento Público no Arquivo da Chuva</strong> — Entrega a verdade direto aos moradores de Santa Bruma.
-                </span>
-              </label>
-              <label className={"ruled-opt" + (recipient === "helena" ? " chosen" : "")}>
-                <input
-                  type="radio"
-                  name="recipient"
-                  checked={recipient === "helena"}
-                  onChange={() => setRecipient("helena")}
-                />
-                <span>
-                  <strong>Helena Prado · Jornal da Volta</strong> — Cumpre o contrato original com sua cliente.
-                </span>
-              </label>
-              {game.flags.has("viana_bribe_available") && (
-                <label
-                  className={
-                    "ruled-opt danger-opt" + (recipient === "viana_bribe" ? " chosen" : "")
-                  }
-                >
+          </div>
+          <div className="delivery-form">
+            <div className="gig-stage" role="radiogroup" aria-label="Para quem entregar o Dossiê Final?">
+              <div className="dossier-section-label">Para quem entregar o Dossiê Final?</div>
+              <div className="ruled-options">
+                <label className={"ruled-opt" + (recipient === "mp" ? " chosen" : "")}>
                   <input
                     type="radio"
                     name="recipient"
-                    checked={recipient === "viana_bribe"}
-                    onChange={() => setRecipient("viana_bribe")}
+                    checked={recipient === "mp"}
+                    onChange={() => setRecipient("mp")}
                   />
                   <span>
-                    <strong>Aceitar Acordo de Carlos Viana (+R$ 4.000)</strong> — Enterrar o dossiê e garantir sua sobrevivência.
+                    <strong>Ministério Público + Arquivo da Chuva</strong> — Fura o bloqueio editorial e força prisão imediata.
                   </span>
                 </label>
-              )}
+                <label className={"ruled-opt" + (recipient === "chuva" ? " chosen" : "")}>
+                  <input
+                    type="radio"
+                    name="recipient"
+                    checked={recipient === "chuva"}
+                    onChange={() => setRecipient("chuva")}
+                  />
+                  <span>
+                    <strong>Vazamento Público no Arquivo da Chuva</strong> — Entrega a verdade direto aos moradores de Santa Bruma.
+                  </span>
+                </label>
+                <label className={"ruled-opt" + (recipient === "helena" ? " chosen" : "")}>
+                  <input
+                    type="radio"
+                    name="recipient"
+                    checked={recipient === "helena"}
+                    onChange={() => setRecipient("helena")}
+                  />
+                  <span>
+                    <strong>Helena Prado · Jornal da Volta</strong> — Cumpre o contrato original com sua cliente.
+                  </span>
+                </label>
+                {game.flags.has("viana_bribe_available") && (
+                  <label
+                    className={
+                      "ruled-opt danger-opt" + (recipient === "viana_bribe" ? " chosen" : "")
+                    }
+                  >
+                    <input
+                      type="radio"
+                      name="recipient"
+                      checked={recipient === "viana_bribe"}
+                      onChange={() => setRecipient("viana_bribe")}
+                    />
+                    <span>
+                      <strong>Aceitar Acordo de Carlos Viana (+R$ 4.000)</strong> — Enterrar o dossiê e garantir sua sobrevivência.
+                    </span>
+                  </label>
+                )}
+              </div>
             </div>
-          </div>
 
-          {recipient !== "viana_bribe" && (
-            <div className="delivery-checks">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={protectJoana}
-                  onChange={(e) => setProtectJoana(e.target.checked)}
-                />
-                Proteger identidade de <strong>Joana Reis (@marebaixa)</strong> sob sigilo de fonte
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={protectMauro}
-                  onChange={(e) => setProtectMauro(e.target.checked)}
-                />
-                Documentar coação sobre <strong>Mauro Costa</strong> (proteger contra processo criminal)
-              </label>
+            {recipient !== "viana_bribe" && (
+              <div className="delivery-checks">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={protectJoana}
+                    onChange={(e) => setProtectJoana(e.target.checked)}
+                  />
+                  <span>Proteger a identidade de <strong>Joana Reis (@marebaixa)</strong> com sigilo de fonte</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={protectMauro}
+                    onChange={(e) => setProtectMauro(e.target.checked)}
+                  />
+                  <span>Documentar a coação sofrida por <strong>Mauro Costa</strong> para protegê-lo de um processo criminal</span>
+                </label>
+              </div>
+            )}
+
+            <div>
+              <button
+                type="button"
+                className="btn-accent"
+                onClick={() => {
+                  game.deliverFinalDossier({
+                    recipient,
+                    protectJoana,
+                    protectMauro,
+                  });
+                  update();
+                }}
+              >
+                Publicar e Encerrar Operação
+              </button>
             </div>
-          )}
-
-          <div>
-            <button
-              type="button"
-              className="btn-accent"
-              onClick={() => {
-                game.deliverFinalDossier({
-                  recipient,
-                  protectJoana,
-                  protectMauro,
-                });
-                update();
-              }}
-            >
-              Publicar e Encerrar Operação
-            </button>
           </div>
         </div>
       )}

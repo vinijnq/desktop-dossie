@@ -328,7 +328,9 @@ export function BrowserApp({
                 className={"wb-bm" + (active ? " active" : "")}
                 onClick={() => go(w.domain)}
               >
-                <span className="wb-bm-dot" style={{ background: meta.color }} aria-hidden="true" />
+                <span className="wb-tab-fav" style={{ background: meta.color }} aria-hidden="true">
+                  {meta.glyph}
+                </span>
                 <span>{meta.short}</span>
               </button>
             );
