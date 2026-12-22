@@ -601,7 +601,7 @@ export const extraDialogueChecks: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "insinuacao",
     target: 10,
-    label: "[BRANCO · Insinuação] Blefar que a Receita já travou o CNPJ da Maré Viva e arrancar a confissão sobre Viana",
+    label: "Blefar que a Receita já travou o CNPJ da Maré Viva e arrancar a confissão sobre Viana",
     prompt: "Renato, o Ministério Público já bloqueou o aditivo de R$ 4,2M da Maré Viva e a foto da Marina Sul desmontou o endereço do Lote 14-B. Você vai responder sozinho ou vai confirmar para onde vai o dinheiro?",
     modifiers: [
       { label: "EXIF da Marina Sul (mareviva-log.sb)", value: 2, clue: "mareviva_exif" },
@@ -637,7 +637,7 @@ export const extraDialogueChecks: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "submundo",
     target: 10,
-    label: "[BRANCO · Submundo] Negociar mapa interno e janela de baixa vigilância com @ponte_zero",
+    label: "Negociar mapa interno e janela de baixa vigilância com @ponte_zero",
     prompt: "Rui, sem conversa fiada: eu sei que você já prestou serviço na rede do porto. Me passa a rota do staging e como contornar o `expurgo` sem me cobrar o olho da cara.",
     modifiers: [
       { label: "Pensamento: O Preço do Silêncio", value: 2, thought: "preco_silencio" },
@@ -671,7 +671,7 @@ export const extraDialogueChecks: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "enciclopedia",
     target: 10,
-    label: "[BRANCO · Enciclopédia] Pedir o arquivo hidrológico de 2021 e as notas sobre os sumiços anteriores",
+    label: "Pedir o arquivo hidrológico de 2021 e as notas sobre os sumiços anteriores",
     prompt: "Nina, pela Lei Orgânica o Lote 14-B só podia virar concessão se os moradores 'sumissem' do cadastro. Me abre os dados hidrológicos de 2021 e o que aconteceu com Everaldo e Marcelo.",
     modifiers: [
       { label: "Censo 2021 consultado", value: 2, clue: "censo_2021" },
@@ -705,7 +705,7 @@ export const extraDialogueChecks: readonly DialogueCheckDef[] = [
     kind: "red",
     skill: "insinuacao",
     target: 11,
-    label: "[VERMELHO · Insinuação] Plantar isca falsa na Helena: dizer que Lia fugiu para a Doca Norte",
+    label: "Plantar isca falsa na Helena: dizer que Lia fugiu para a Doca Norte",
     prompt: "Helena, só um aviso reservado: confirmei que Lia está escondida num galpão na Doca Norte tentando pegar carona amanhã. Mantenha em sigilo enquanto fecho os papéis.",
     requiresClue: "helena_betrayal",
     modifiers: [
@@ -741,7 +741,7 @@ export const extraDialogueChecks: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "empatia",
     target: 8,
-    label: "[BRANCO · Empatia] Prometer que o nome de Mateus vai voltar ao cadastro — não como emigrado",
+    label: "Prometer que o nome de Mateus vai voltar ao cadastro — não como emigrado",
     prompt: "Dona Tereza, eu vi a foto das 02h55 e o cadastro apagado do Mateus. Eu não vou aceitar dinheiro sujo nem matéria pela metade. Me dá a cópia do recibo do Dr. Otávio.",
     modifiers: [
       { label: "Foto da enchente 2021 (02h55)", value: 2, clue: "foto_2021_exif" },
@@ -774,7 +774,7 @@ export const extraDialogueChecks: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "empatia",
     target: 10,
-    label: "[BRANCO · Empatia] Falar de pai pra investigador: eu sei sobre a cirurgia da Clara",
+    label: "Falar de pai pra investigador: eu sei sobre a cirurgia da Clara",
     prompt: "Mauro, eu vi o log das 22h18 no posto da Baixada. Sei que suspenderam a cirurgia da Clara pra te obrigar a apagar a câmera. Eu posso proteger seu nome no dossiê, mas você precisa abrir tudo.",
     requiresClue: "mauro_blackmail",
     modifiers: [

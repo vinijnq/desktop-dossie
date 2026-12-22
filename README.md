@@ -1,52 +1,227 @@
-# Desktop Dossiê · Operação Tabela Zero
+<div align="center">
 
-Thriller cyber-detetive e RPG investigativo inteiro dentro de um desktop fictício em **Santa Bruma**. Um **único caso sombrio, complexo e 100% autoral** (~6h de investigação) que se desenrola ao longo de **7 dias** (`Manhã`, `Tarde`, `Noite`), combinando mecânicas de RPG no estilo *Disco Elysium*, 103 vozes internas passivas, 16 eventos aleatórios interativos, invasão de servidores fictícios, 10 sites temáticos dinâmicos, dispositivos emprestados/clonados, 8 bicos laterais em duas etapas com dilemas éticos, forense tátil e um mural progressivo sem spoilers.
+```
+██████╗ ███████╗███████╗██╗  ██╗████████╗ ██████╗ ██████╗     ██████╗  ██████╗ ███████╗███████╗██╗███████╗
+██╔══██╗██╔════╝██╔════╝██║ ██╔╝╚══██╔══╝██╔═══██╗██╔══██╗    ██╔══██╗██╔═══██╗██╔════╝██╔════╝██║██╔════╝
+██║  ██║█████╗  ███████╗█████╔╝    ██║   ██║   ██║██████╔╝    ██║  ██║██║   ██║███████╗███████╗██║█████╗
+██║  ██║██╔══╝  ╚════██║██╔═██╗    ██║   ██║   ██║██╔═══╝     ██║  ██║██║   ██║╚════██║╚════██║██║██╔══╝
+██████╔╝███████╗███████║██║  ██╗   ██║   ╚██████╔╝██║         ██████╔╝╚██████╔╝███████║███████║██║███████╗
+╚═════╝ ╚══════╝╚══════╝╚═╝  ╚═╝   ╚═╝    ╚═════╝ ╚═╝         ╚═════╝  ╚═════╝ ╚══════╝╚══════╝╚═╝╚══════╝
+```
 
-![Mensagens com Retratos Pictóricos, Celular Emprestado, Dados 2d6 e Fluxo Mental](screenshots/tabela-zero/02-comms-portraits-and-dice.png)
+### `OPERAÇÃO TABELA ZERO` · Santa Bruma · 23h47
 
-## O que dá identidade ao jogo
+**Um thriller cyber-detetive e RPG investigativo inteiro dentro de um desktop fictício.**  
+*7 dias. 12 pessoas. 16 vozes na sua cabeça. Nenhum tutorial segurando sua mão.*
 
-- **Caso único autoral com 3 grandes reviravoltas e múltiplas rotas (`Operação Tabela Zero`):** Começa como o desaparecimento de Lia Vidal após um vazamento portuário no Cais 4 e se desdobra sem spoilers antecipados nem tutoriais quebrando a imersão — toda pista é diegética e cada trava crítica oferece 3 a 4 rotas independentes (hacking, OSINT, engenharia social, empatia ou bicos).
-- **RPG estilo *Disco Elysium* (`Ficha RPG` + `Fluxo Mental`):** 4 atributos × 4 vozes internas (**16 habilidades**), **103 checagens passivas** (incluindo debates internos entre vozes), **16 eventos interativos de Santa Bruma**, **testes `2d6` Brancos e Vermelhos** com dados animados, **Gabinete de Ideias** (10 pensamentos), **Fôlego**, **Moral**, XP/níveis, equipamentos e consumíveis.
-- **Forense Tátil & Tocas de Coelho (10 sites dinâmicos + 9 servidores + 68 arquivos + 10 ferramentas):** Navegador com skins próprias, fotografia forense, radar AIS e notícias que evoluem dia a dia (`minDay`), mais bancada tátil (`Espectro` com filtro notch de frequência 140Hz e fatiador hexadecimal `0x40`, `Traço` com calibração manual de desvio `-14 min`, `Comparador` linha-a-linha clicável, `Chaveiro` OSINT, `NetMap`, `ExifScope`, `Tormenta`, `Correio Mascarado`, `Clonador` e `GhostTrace`).
-- **Dispositivos emprestados & IA viva (`src/main/ai.ts`):** Alterne entre sua estação, o **Celular de Lia**, a sessão clonada **Plantão-2 (Mauro)** e o burner **`@corvo_mar`**. O adaptador nativo OpenRouter usa saída estruturada JSON validada contra as ações permitidas de cada personagem, com fallback offline completo e determinístico.
-- **Economia, Calor (`Expurgo`) e 8 Bicos Laterais em 2 Etapas:** Pague boletos nos Dias 3, 5 e 6, controle seu Calor (invadir à Noite reduz rastreamento), enfrente a retaliação `Expurgo` e conclua bicos investigativos escolhendo entre entrega **Limpa**, **Comunidade** (+Moral/+XP) ou **Submundo** (+Dinheiro/+Calor).
-- **Mural Progressivo sem Spoilers (`Mural`) & Qualidade de Vida:** Capítulos III–VI e tokens de dedução só se destravam conforme você descobre as pistas (misturados a pistas falsas realistas), quadro visual com cartões arrastáveis e fios curvos, **6 finais distintos**, **3 espaços de salvamento + Autosave**, escala de fonte e paisagem sonora procedural em Web Audio (chuva e buzina do porto).
+[![Modo Offline](https://img.shields.io/badge/Modo_Offline-100%25_Jog%C3%A1vel-2f855a?style=for-the-badge)](README.md#jogar-em-30-segundos)
+[![OpenRouter IA](https://img.shields.io/badge/OpenRouter_IA-mistral--5--nano-d9a84e?style=for-the-badge)](README.md#ia-viva-com-openrouter-opcional)
+[![Campanha](https://img.shields.io/badge/Campanha-7_Dias_%C2%B7_~6h_%C2%B7_6_Finais-3182ce?style=for-the-badge)](README.md#o-dossi%C3%AA-em-n%C3%BAmeros)
+[![RPG 2d6](https://img.shields.io/badge/RPG-16_Vozes_%C2%B7_103_Passivas-805ad5?style=for-the-badge)](README.md#os-4-pilares-de-santa-bruma)
 
-## Como executar e testar
+<br />
 
-Em um computador com Node.js 22+, Bun e sessão gráfica:
+<img src="screenshots/tabela-zero/01-intro-archetypes.png" alt="Desktop Dossiê — Cais 4 sob chuva em Santa Bruma" width="96%" />
+
+> *Ontem à noite, a analista **Lia Vidal** deixou um telefone reserva na redação do Jornal da Volta dizendo ter encontrado uma **"tabela fantasma"** no portal público da cidade. Duas horas depois, uma despedida apareceu na conta dela às `23h47` e sua mochila foi encontrada dobrada no **Cais 4**.*
+>
+> *Você tem **7 dias** para descobrir o que realmente aconteceu — antes que os boletos vençam, o rastreamento da Linha Clara feche sua estação ou o nome de alguém desapareça do sistema de vez.*
+
+</div>
+
+---
+
+## Jogar em 30 Segundos
+
+Pré-requisitos: **Node.js 22+** e **Bun** (`curl -fsSL https://bun.sh/install | bash`).
+
+### Opção 1 — Navegador (Mais Fácil · 2 comandos)
 
 ```sh
-npm ci
-npm test
+npm install
+npm run play
+```
+
+Compila em menos de 1 segundo, sobe a estação localmente em **`http://127.0.0.1:4173`** e abre direto no seu navegador.
+
+- **100% jogável offline** desde o primeiro segundo — sem conta, sem cartão, sem chave de API.
+- **IA ao vivo integrada** — basta clicar em **`Config IA`** no topo da tela e colar sua chave da OpenRouter (sem mexer em `.env`).
+- **Porta ocupada?** O launcher escolhe a próxima porta livre automaticamente. Também aceita `PORT=5000 npm run play` e `NO_OPEN=1 npm run play`.
+
+### Opção 2 — Aplicativo Desktop Nativo (Electrobun)
+
+```sh
+npm install
 npm run dev
 ```
 
-Para rodar a suíte completa de testes (unitários em Node + E2E no Chromium sem servidor externo):
+Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de configuração da OpenRouter.
+
+---
+
+## O Dossiê em Números
+
+| Dimensão | Escala do Caso |
+| :--- | :--- |
+| **Campanha Única Autoral** | **7 dias** (`Manhã`, `Tarde`, `Noite`) · ~**6 horas** de investigação · **3 grandes reviravoltas** · **6 finais distintos** |
+| **RPG Estilo *Disco Elysium*** | **4 arquétipos** · **16 habilidades/vozes** · **103 checagens passivas** (com debates internos) · **10 pensamentos** no Gabinete de Ideias |
+| **Mundo & Tocas de Coelho** | **12 personagens** com retratos pictóricos · **10 sites `.sb`** que evoluem por dia · **9 servidores** · **68 arquivos** |
+| **Forense Tátil & Hacking** | **10 ferramentas** (filtro notch `140Hz`, fatiador hex `0x40`, calibração de relógio, diff clicável, OSINT, proxies, clonagem) |
+| **Vida na Cidade & Economia** | **16 eventos interativos** · **8 bicos em 2 etapas** com dilemas morais · boletos, **Calor**, **Expurgo**, corretora de dados e agiota |
+| **Zero Spoilers / Múltiplas Rotas** | **3 a 4 rotas independentes** para cada trava crítica (hacking, OSINT, engenharia social, empatia ou bicos) + **Mural progressivo** |
+
+---
+
+## Tour Visual por Santa Bruma
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="screenshots/tabela-zero/02-comms-portraits-and-dice.png" alt="Mensagens, Celular Emprestado e Dados 2d6" />
+      <br />
+      <strong>Interrogatórios, Dispositivos Emprestados &amp; Dados 2d6</strong><br />
+      <sub>Alterne entre sua estação, o <em>Celular de Lia</em>, a sessão clonada <em>Plantão-2</em> e um burner do porto. Teste <code>2d6</code> Brancos (repetíveis) e Vermelhos (únicos) enquanto o <em>Fluxo Mental</em> comenta cada detalhe.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="screenshots/tabela-zero/03b-navegador-ais-radar.png" alt="Radar Marítimo AIS e Sites Dinâmicos" />
+      <br />
+      <strong>10 Sites Dinâmicos &amp; Radar Marítimo AIS</strong><br />
+      <sub>Explore portais governamentais, fóruns do Cais Escuro, arquivos da enchente de 2021 e telemetria marítima ao vivo — com inspeção de código-fonte, EXIF de fotos e diffs de página.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="screenshots/tabela-zero/04-ferramentas-espectro-tactile.png" alt="Bancada de Hacking e Forense Tátil" />
+      <br />
+      <strong>Bancada Forense Tátil (10 Ferramentas)</strong><br />
+      <sub>Sintonize o filtro notch do <em>Espectro</em> em <code>140Hz</code>, calibre manualmente desvios de relógio no <em>Traço</em>, clique em linhas adulteradas no <em>Comparador</em> e quebre hashes com pistas OSINT no <em>Chaveiro</em>.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="screenshots/tabela-zero/05-ficha-rpg-thought-cabinet.png" alt="Ficha RPG e Gabinete de Ideias" />
+      <br />
+      <strong>16 Vozes Internas &amp; Gabinete de Ideias</strong><br />
+      <sub>Evolua habilidades, internalize 10 pensamentos obsessivos ao longo dos turnos, equipe roupas/itens da Loja do Cais Escuro e equilibre <em>Fôlego</em> e <em>Moral</em> sob pressão.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="screenshots/tabela-zero/07-mural-quadro-visual.png" alt="Mural de Dedução com Fios Vermelhos" />
+      <br />
+      <strong>Mural Progressivo sem Spoilers &amp; Quadro Visual</strong><br />
+      <sub>Fixe falas, logs e documentos como cartões arrastáveis, conecte provas com fios coloridos e reconstrua os 6 capítulos do dossiê sem ver pistas de capítulos futuros antes da hora.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="screenshots/tabela-zero/08-config-openrouter.png" alt="Tela de Configurações e OpenRouter" />
+      <br />
+      <strong>Configuração OpenRouter em 1 Clique</strong><br />
+      <sub>Cole sua chave, escolha <code>mistralai/mistral-5-nano</code> (padrão) ou qualquer modelo da OpenRouter, teste a conexão na hora e ajuste escala de fonte e paisagem sonora procedural (chuva &amp; porto).</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Os 4 Pilares de Santa Bruma
+
+### 1. As 16 Vozes na Sua Cabeça (*Disco-like* RPG)
+Cada ação dispara testes passivos invisíveis das suas habilidades — às vezes duas vozes **discutem entre si** no *Fluxo Mental* enquanto você lê um documento ou interroga um suspeito.
+
+<details>
+<summary><strong>Ver os 4 Atributos e as 16 Vozes Internas</strong></summary>
+
+| Atributo | Vozes Internas | Papel na Investigação |
+| :--- | :--- | :--- |
+| **Intelecto** | `Lógica`, `Forense`, `Enciclopédia`, `Retórica` | Contradições em logs, metadados, leis municipais e confrontos com provas |
+| **Psique** | `Empatia`, `Vontade`, `Paranoia`, `Espírito da Baixada` | Leitura emocional, resistência a subornos, armadilhas e a memória viva da cidade |
+| **Técnica** | `Intrusão`, `Percepção`, `Insônia`, `Frieza` | Invadir servidores, notar ruídos e detalhes ocultos, agir sob risco letal |
+| **Máscara** | `Camaleão`, `Insinuação`, `Submundo`, `Eletroquímica` | Impersonar Lia no celular emprestado, blefes, Cais Escuro e tentações |
+
+</details>
+
+### 2. Dispositivos Emprestados, Servidores & Forense Tátil
+Você não investiga apenas olhando textos:
+- **Identidades trocáveis:** fale como você mesmo, use o **Celular de Lia**, assuma a sessão clonada **Plantão-2** ou opere um **burner** do porto — cada personagem reage de forma diferente ao aparelho usado.
+- **9 servidores interligados** com terminal virtual, busca sem acentos em disco multi-servidor, logs reais e pivôs de rede.
+- **Forense manual:** nenhuma ferramenta "aperta um botão e resolve sozinha" — você ajusta frequência, offset de relógio, escolhe a linha adulterada no diff e monta dicionários OSINT com o que descobriu.
+
+### 3. Economia de Sobrevivência, Calor & `Expurgo`
+- **Boletos reais no calendário** (Dias 3, 5 e 6), **8 bicos laterais em 2 etapas** com escolhas éticas (**Limpa**, **Comunidade** ou **Submundo**), **Corretora de Dados**, upgrades de escritório, ferramentas **Mk.II** e até empréstimo de emergência se o caixa secar.
+- **Calor dinâmico:** invadir à **Noite** e com **Tormenta** reduz seu rastro; exagerar dispara o encarecimento de mercado e a retaliação **`Expurgo`**, exigindo neutralização com `GhostTrace`.
+
+### 4. IA Viva + Determinismo Blindado
+As 12 personagens têm motor offline completo e determinístico. Quando você ativa a **OpenRouter**, os diálogos livres ganham respostas improvisadas em tempo real usando **Structured Outputs (`json_schema`)**, estritamente validadas contra a lista imutável de fatos e ações permitidas de cada personagem — a IA nunca alucina senhas, nunca quebra o caso e cai suavemente para o modo offline se a rede oscilar.
+
+---
+
+## IA Viva com OpenRouter (Opcional)
+
+O jogo já é **100% completo offline**. Se quiser ativar respostas improvisadas por LLM nos diálogos livres:
+
+1. Rode o jogo (`npm run play` ou `npm run dev`).
+2. Clique em **`Config IA`** no topo da tela (ou **`Configurar IA (OpenRouter)`** na tela inicial).
+3. Cole sua chave gerada em [openrouter.ai/keys](https://openrouter.ai/keys) e clique em **`Salvar chave`**.
+4. Use o modelo padrão **`mistralai/mistral-5-nano`** ou escolha outro preset com 1 clique (`openai/gpt-4o-mini`, `google/gemini-2.5-flash`, `anthropic/claude-3.5-haiku`, `anthropic/claude-sonnet-4`, `meta-llama/llama-3.3-70b-instruct`) — ou digite qualquer `provedor/modelo` da OpenRouter.
+5. Clique em **`Testar conexão`** e pronto.
+
+> **Segurança e privacidade:** sua chave fica salva **apenas localmente** no seu dispositivo (em armazenamento isolado, fora dos arquivos de save e nunca gravada no repositório). O servidor local de `npm run play` escuta apenas em `127.0.0.1` com verificação de origem.
+>
+> *(Opcional)* Também funciona via variáveis de ambiente:
+> ```sh
+> OPENROUTER_API_KEY="sk-or-v1-..." DOSSIE_OPENROUTER_MODEL="mistralai/mistral-5-nano" npm run play
+> ```
+
+---
+
+## Atalhos & Qualidade de Vida
+
+<details>
+<summary><strong>Atalhos de teclado da estação Santa Bruma</strong></summary>
+
+| Atalho | Ação |
+| :--- | :--- |
+| `Alt + 1` … `Alt + 0` | Abrir / focar aplicativos da barra (`Contrato` até `Mural`) |
+| `Alt + F` | Mostrar / ocultar painel **Fluxo Mental** |
+| `Alt + B` | Abrir menu **Santa Bruma** (inclui Layout compacto e Configurações) |
+| `Alt + [` / `Alt + ]` | Encaixar janela ativa à esquerda ou à direita |
+| `Alt + Enter` / `Alt + M` / `Alt + Q` | Maximizar, minimizar ou fechar janela ativa |
+| `Ctrl + F` | Buscar arquivos (sem diferenciação de acentos) dentro de **Arquivos** |
+| `Esc` | Fechar menus, dados ou modal de configurações |
+
+</details>
+
+- **3 slots manuais + Autosave automático** a cada amanhecer.
+- **Escala de fonte (`Normal` / `Grande`)** e **Layout compacto** salvos localmente.
+- **Paisagem sonora procedural** em Web Audio (chuva no vidro e buzina do porto, com volumes independentes).
+
+---
+
+## Testes & Arquitetura
 
 ```sh
-CHROMIUM_PATH=/usr/bin/google-chrome npm run test:all
+npm test                                              # 23 testes unitários (Node 22, zero rede)
+CHROMIUM_PATH=/usr/bin/google-chrome npm run test:all # Suíte completa (Unitários + Playwright E2E)
 ```
 
-Dispositivos, domínios `.sb`, servidores, credenciais e ferramentas existem exclusivamente dentro da simulação local do jogo.
+<details>
+<summary><strong>Mapa rápido do repositório & documentos de design</strong></summary>
 
-### Diálogo opcional com OpenRouter
+- `scripts/play.mjs` — Launcher 1-comando (`npm run play`) com build via Bun e ponte local OpenRouter (`127.0.0.1`)
+- `src/kernel.ts` — Motor determinístico do jogo (tempo, RPG 2d6, economia, servidores, forense, Mural, finais)
+- `src/case/` — Conteúdo autoral de *Operação Tabela Zero* (`characters.ts`, `servers.ts`, `websites.ts`, `voices_and_events.ts`, `gigs_and_deduction.ts`, `expansion.ts`)
+- `src/ai/` & `src/main/` — Contratos NPC, ponte nativa Electrobun e adaptador OpenRouter (`@openrouter/sdk`)
+- `src/view/` — Desktop React + janelas arrastáveis, `ConfigModal.tsx`, `CommsApp.tsx`, `HackWorkbench.tsx`, `DeductionBoard.tsx`, `sound.ts`
 
-O jogo funciona offline por padrão. No app nativo, configure
-`OPENROUTER_API_KEY` e `DOSSIE_OPENROUTER_ENABLED=1` no ambiente do processo,
-abra **Contrato** e escolha **Habilitar ponte OpenRouter**. O modelo padrão
-vem de `DOSSIE_OPENROUTER_MODEL` (ou `openai/gpt-4o-mini`), com substituição
-opcional no campo da interface. As mensagens da conversa podem consumir
-créditos e são enviadas junto de um contexto fictício limitado. A chave fica
-no processo principal. Sem configuração, sem rede ou com falha na ponte,
-as respostas continuam no motor offline.
-
-
-## Documentos de design
-
+**Documentos de design:**
 1. [Universo: Santa Bruma](docs/01-universo.md)
 2. [Mecânicas e aplicativos](docs/02-mecanicas.md)
 3. [IA para personagens, interrogatórios e manipulação](docs/03-ia-e-casos.md)
-4. [Operação Tabela Zero — Caso Único (7 Dias)](docs/04-caso-piloto.md) *(spoilers)*
+4. [Operação Tabela Zero — Caso Único (7 Dias)](docs/04-caso-piloto.md) *(contém spoilers)*
 5. [Interface da estação de Santa Bruma](docs/06-interface.md)
+
+</details>
+
+---
+
+<div align="center">
+  <sub>Dispositivos, domínios <code>.sb</code>, servidores, credenciais e ferramentas existem exclusivamente dentro da simulação local do jogo.</sub>
+</div>

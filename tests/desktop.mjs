@@ -94,7 +94,12 @@ try {
 
   await front.getByRole("button", { name: /Celular de Lia/ }).click();
   await front.getByRole("button", { name: /Joana Reis/ }).click();
+  await front.getByText("Histórico recuperado · Celular de Lia").waitFor();
   await front.getByText("Banca do Seu Ivo").first().waitFor();
+  const joanaThreadText = await front.locator(".thread-pane").textContent();
+  assert.equal(joanaThreadText.includes("[Histórico do Celular de Lia]"), false);
+  assert.equal(joanaThreadText.includes("[VERMELHO"), false);
+  assert.equal(joanaThreadText.includes("[BRANCO"), false);
   await front.getByRole("textbox").fill("Lembra da Banca do Seu Ivo e da Linha 04?");
   await front.getByRole("button", { name: "Enviar", exact: true }).click();
   await front.getByText(/Seu Ivo/).nth(1).waitFor();
@@ -271,6 +276,74 @@ try {
   assert.equal(turns.length, 2);
   await messageInput().fill("Outra pergunta");
   assert.equal(await bridgeFront.getByRole("button", { name: "Enviar", exact: true }).isEnabled(), true);
+
+  // 11. Dedicated OpenRouter Config Screen: API key setup, preset model selection, connection test & clear!
+  const cfgPage = await browser.newPage({
+    viewport: { width: 1400, height: 860 },
+    reducedMotion: "reduce",
+  });
+  cfgPage.on("pageerror", (e) => errors.push(e.message));
+  await cfgPage.route("**/*", routeLocal);
+  let cfgKey = null;
+  let cfgModel = "mistralai/mistral-5-nano";
+  const cfgEmit = (message) => {
+    void cfgPage.evaluate(npcEventScript(message));
+  };
+  const cfgNative = createNpcHostListener(
+    cfgModel,
+    async (request, model) => ({
+      source: "openrouter",
+      reply: `Resposta via ${model || cfgModel}.`,
+      moodCue: "",
+      trustDelta: 0,
+      suspicionDelta: 0,
+      fearDelta: 0,
+    }),
+    cfgEmit,
+    {
+      getStatus: () => ({ model: cfgModel, hasApiKey: Boolean(cfgKey), hasEnvKey: false }),
+      setConfig: ({ apiKey, model }) => {
+        if (apiKey === null) cfgKey = null;
+        else if (apiKey) cfgKey = apiKey;
+        if (model) cfgModel = model;
+        return { model: cfgModel, hasApiKey: Boolean(cfgKey), hasEnvKey: false };
+      },
+      testConnection: async ({ apiKey, model }) => ({
+        ok: Boolean(apiKey || cfgKey),
+        model: model || cfgModel,
+        message: `Conexão confirmada com ${model || cfgModel} (38 ms).`,
+        latencyMs: 38,
+      }),
+    },
+  );
+  await cfgPage.exposeFunction("npcConfigHostForTest", (detail) => cfgNative({ data: { detail } }));
+  await cfgPage.addInitScript(() => {
+    window.__electrobunSendToHost = (payload) => {
+      void window.npcConfigHostForTest(payload);
+    };
+  });
+  await cfgPage.goto("https://bruma.test/views/desktop/index.html");
+  await cfgPage.getByRole("button", { name: /Configurar IA \(OpenRouter\)/ }).click();
+  const cfgDialog = cfgPage.getByRole("dialog", { name: "Configurações e OpenRouter" });
+  await cfgDialog.waitFor();
+  await cfgDialog.getByLabel("Chave de API OpenRouter").fill("sk-or-v1-demo-key-9876");
+  await cfgDialog.getByRole("button", { name: "Salvar chave" }).click();
+  await cfgDialog.getByText(/Salva: sk-or-••••9876/).waitFor();
+  assert.equal(cfgKey, "sk-or-v1-demo-key-9876");
+  await cfgDialog.getByRole("button", { name: /Claude 3\.5 Haiku/ }).click();
+  assert.equal(
+    await cfgDialog.getByLabel("Modelo OpenRouter personalizado").inputValue(),
+    "anthropic/claude-3.5-haiku",
+  );
+  await cfgDialog.getByRole("button", { name: "Testar conexão" }).click();
+  await cfgDialog.getByText(/Conexão confirmada com anthropic\/claude-3\.5-haiku/).waitFor();
+  if (shots) {
+    await cfgPage.screenshot({ path: join(shots, "08-config-openrouter.png") });
+  }
+  await cfgDialog.getByRole("button", { name: "Limpar chave" }).click();
+  assert.equal(cfgKey, null);
+  await cfgDialog.getByRole("button", { name: "Concluir" }).click();
+  await cfgDialog.waitFor({ state: "detached" });
 
   assert.deepEqual(errors, []);
   console.log("Desktop Dossiê (Operação Tabela Zero) E2E Chromium: TODOS OS FLUXOS VERIFICADOS.");

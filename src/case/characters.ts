@@ -107,15 +107,15 @@ export const charactersCatalog: readonly CharacterDef[] = [
         id: "joa-past-1",
         from: "lia_past",
         device: "lia_phone",
-        time: "Dia -2 · 19h15",
-        text: "[Histórico do Celular de Lia] Lia: Jo, se eu atrasar hoje guarda um café coado na Banca do Seu Ivo! Quase perdi a Linha 04 ontem.",
+        time: "2 dias atrás · 19h15",
+        text: "Jo, se eu atrasar hoje guarda um café coado na Banca do Seu Ivo! Quase perdi a Linha 04 ontem.",
       },
       {
         id: "joa-past-2",
         from: "npc",
         device: "lia_phone",
-        time: "Dia -2 · 19h18",
-        text: "[Histórico do Celular de Lia] Joana: Relaxa, Seu Ivo já deixa sua xícara separada. E traz aquele print da Baixada — o nome do meu tio Jonas sumiu do Janela de novo.",
+        time: "2 dias atrás · 19h18",
+        text: "Relaxa, Seu Ivo já deixa sua xícara separada. E traz aquele print da Baixada — o nome do meu tio Jonas sumiu do Janela de novo.",
       },
       {
         id: "joa-1",
@@ -469,7 +469,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "red",
     skill: "camaleao",
     target: 12,
-    label: "[VERMELHO · Camaleão] Responder como se fosse Lia usando o celular emprestado",
+    label: "Responder como se fosse Lia usando o celular emprestado",
     prompt: "Jo, sou eu! Lembra da Banca do Seu Ivo e da Linha 04? Preciso saber onde você me escondeu os backups e quem tava na mesa.",
     requiresDevice: "lia_phone",
     modifiers: [
@@ -510,7 +510,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "empatia",
     target: 10,
-    label: "[BRANCO · Empatia] Dizer a verdade: não sou Lia, estou tentando salvá-la",
+    label: "Dizer a verdade: não sou Lia, estou tentando salvá-la",
     prompt: "Joana, não sou a Lia — sou o investigador com o aparelho reserva dela. Sei que o nome do seu tio Jonas sumiu em 2021. Não vou te entregar, mas preciso da verdade antes que Dário a encontre.",
     modifiers: [
       { label: "Conhece o Censo 2021 (tio Jonas)", value: 2, clue: "censo_2021" },
@@ -547,7 +547,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "logica",
     target: 11,
-    label: "[BRANCO · Lógica] Desmontar a mentira com o horário de CH-07 e o Portão B",
+    label: "Desmontar a mentira com o horário de CH-07 e o Portão B",
     prompt: "Mauro, a cópia CH-07 já estava no ar às 22h53, e o Portão B tem +14 min de erro — você embarcou às 22h38. Por que voltou por VPN às 23h14 e derrubou a câmera do Cais 4 às 23h32?",
     modifiers: [
       { label: "Cópia CH-07 (22h53)", value: 2, clue: "copia_ch07" },
@@ -587,7 +587,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "camaleao",
     target: 12,
-    label: "[BRANCO · Camaleão] Engenharia Social: exigir código 2FA do cofre OPS",
+    label: "Engenharia Social: exigir código 2FA do cofre OPS",
     prompt: "Prezado Sérgio, Auditoria Interna Linha Clara. Precisamos validar imediatamente o token de contingência do cofre OPS referente ao protocolo #PROC-14B-902 (Maré Viva) antes da rotina noturna.",
     modifiers: [
       { label: "E-mail forjado (Correio Mascarado)", value: 3, tool: "correio", spoof: true },
@@ -624,7 +624,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "retorica",
     target: 11,
-    label: "[BRANCO · Retórica] Confrontar Dr. Otávio com os 14 óbitos apagados de 2021",
+    label: "Confrontar Dr. Otávio com os 14 óbitos apagados de 2021",
     prompt: "Doutor, eu vi o `sync-obito.sh` e tenho o recibo físico do Mateus Nascimento assinado pelo senhor às 03h10. Viana usou o mesmo sistema pra chantagear a filha do Mauro ontem. O senhor vai deixar morrer mais uma?",
     modifiers: [
       { label: "Script `sync-obito.sh` encontrado", value: 2, clue: "sync_obito_script" },
@@ -661,7 +661,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "red",
     skill: "paranoia",
     target: 12,
-    label: "[VERMELHO · Paranoia] Virar o jogo contra Helena (ou plantar isca falsa)",
+    label: "Virar o jogo contra Helena (ou plantar isca falsa)",
     prompt: "Helena, eu li seu e-mail das 21h58 para o Viana em `mail.jornaldavolta.sb`. Se quiser sair viva dessa edição, me confirma a rota do Dário — ou vou plantar seu nome na capa junto com ele.",
     requiresClue: "helena_betrayal",
     modifiers: [
@@ -700,7 +700,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "red",
     skill: "frieza",
     target: 12,
-    label: "[VERMELHO · Frieza] Emitir ordem falsa de desvio para a Doca Norte (Salvar Lia!)",
+    label: "Emitir ordem falsa de desvio para a Doca Norte (Salvar Lia!)",
     prompt: "ORDEM PRIORITÁRIA CV: Alvo saiu do Farol Velho às 22h10. Policiamento marítimo no canal. Aborte a varredura e desloque a Maré-IX imediatamente para a Doca Norte — espera novo sinal lá.",
     requiresClue: "lia_sos_decoded",
     modifiers: [
@@ -739,7 +739,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "red",
     skill: "vontade",
     target: 10,
-    label: "[VERMELHO · Vontade] Recusar o suborno de R$ 4.000 de Carlos Viana na cara dele",
+    label: "Recusar o suborno de R$ 4.000 de Carlos Viana na cara dele",
     prompt: "Enfia seus R$ 4.000 na comporta que você travou em 2021, Viana. Os 14 nomes da Baixada vão sair no dossiê antes da meia-noite.",
     requiresClue: "valvula_2021",
     modifiers: [
@@ -773,7 +773,7 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     kind: "white",
     skill: "empatia",
     target: 9,
-    label: "[BRANCO · Empatia] Provar para Lia que você não trabalha para Helena",
+    label: "Provar para Lia que você não trabalha para Helena",
     prompt: "Lia, Joana me mandou o rastro e eu sei da Banca do Seu Ivo e do e-mail das 21h58 da Helena. Não estou passando nada pra redação. Me confirma a chave do cofre que eu tiro o Dário da sua cola.",
     modifiers: [
       { label: "Confissão / aliança de Joana", value: 2, clue: "joana_confession" },

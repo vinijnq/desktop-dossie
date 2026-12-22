@@ -1,21 +1,25 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
 import { listKeys } from "./Menu";
 import type { CharacterId, DeviceId, Game, RollResult } from "../kernel";
 import { charactersCatalog, devicesCatalog, dialogueChecksCatalog } from "../case/characters";
 import { attributeMap, difficultyLabel, skillMap } from "../rpg/skills";
-import { getNativeNpcBridge } from "./npc-bridge";
+import { defaultOpenRouterModel, isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
+import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
+import { loadStoredOpenRouterKey } from "./openrouter-storage";
 
 export function CommsApp({
   game,
   showPin,
   update,
   onRoll,
+  openConfig,
 }: {
   game: Game;
   showPin: (id: string) => void;
   update: () => void;
   onRoll?: (roll: RollResult) => void;
+  openConfig?: () => void;
 }) {
   const [selectedId, setSelectedId] = useState<CharacterId>("helena");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -26,6 +30,7 @@ export function CommsApp({
   const input = useRef<HTMLInputElement>(null);
   const [spoofSender, setSpoofSender] = useState("");
   const [sending, setSending] = useState(false);
+  const bridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
 
   const unlockedChars = charactersCatalog.filter((c) => game.unlockedNpcs.has(c.id));
   const activeNpc = unlockedChars.find((c) => c.id === selectedId) ?? unlockedChars[0];
@@ -61,6 +66,12 @@ export function CommsApp({
       (!chk.requiresClue || game.discoveredClues.has(chk.requiresClue)) &&
       (!chk.requiresDevice || game.activeDevice === chk.requiresDevice),
   );
+
+  const activeModel = game.aiConfig.model.trim() || bridge?.model || defaultOpenRouterModel;
+  const hasKey = Boolean(
+    isOpenRouterApiKey(loadStoredOpenRouterKey()) || bridge?.hasApiKey || bridge?.hasEnvKey,
+  );
+  const aiLive = Boolean(game.aiConfig.enabled && bridge && hasKey && isNpcModel(activeModel));
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -108,6 +119,17 @@ export function CommsApp({
               </span>
             </button>
           ))}
+        {openConfig && (
+          <button
+            type="button"
+            className={"comms-ai-pill" + (aiLive ? " live" : "")}
+            title="Configurar OpenRouter API Key e Modelo"
+            onClick={openConfig}
+          >
+            <Icon app="config" />
+            <span>{aiLive ? activeModel.split("/").pop() : "IA: Offline"}</span>
+          </button>
+        )}
       </div>
 
       <div className="comms-split">
@@ -184,52 +206,100 @@ export function CommsApp({
           </div>
 
           <div className="thread-messages" ref={thread} tabIndex={0} aria-label="Histórico">
-            {runtime.messages.map((m) => {
+            {runtime.messages.map((m, idx) => {
               const pinId = `chat_${activeNpc.id}_${m.id}`;
               const pinned = game.pinCards.some((card) => card.id === pinId);
+              const isArchived =
+                m.from === "lia_past" || m.time.startsWith("Dia -") || m.time.includes("atrás");
+              const prev = idx > 0 ? runtime.messages[idx - 1] : null;
+              const prevArchived = Boolean(
+                prev &&
+                  (prev.from === "lia_past" ||
+                    prev.time.startsWith("Dia -") ||
+                    prev.time.includes("atrás")),
+              );
+              const showArchiveStart = isArchived && !prevArchived;
+              const showLiveStart = !isArchived && prevArchived;
+              const cleanText = m.text.replace(
+                /^\[Histórico do Celular de Lia\]\s*(?:[^:]{1,24}:\s*)?/i,
+                "",
+              );
               return (
-                <article key={m.id} className={"msg-bubble " + m.from}>
-                  <div className="msg-top">
-                    <strong>
-                      {m.from === "player"
-                        ? m.spoofedSender
-                          ? `Você [FORJADO: ${m.spoofedSender}]`
-                          : `Você (${devicesCatalog.find((d) => d.id === m.device)?.label})`
-                        : m.from === "lia_past"
-                          ? "Lia Vidal (Histórico)"
-                          : activeNpc.name}
-                    </strong>
-                    <small>{m.time}</small>
-                  </div>
-                  {m.roll && (
-                    <div className={"roll-tag " + (m.roll.success ? "ok" : "fail")}>
-                      2d6 [{m.roll.d1}+{m.roll.d2}] + {m.roll.total - m.roll.d1 - m.roll.d2} ={" "}
-                      <strong>{m.roll.total}</strong> / {m.roll.target} · {m.roll.outcome.toUpperCase()}
+                <React.Fragment key={m.id}>
+                  {showArchiveStart && (
+                    <div className="thread-divider archived" role="separator">
+                      <span>Histórico recuperado · Celular de Lia</span>
                     </div>
                   )}
-                  <p>{m.text}</p>
-                  {m.moodCue && <em className="mood-cue">Leitura: {m.moodCue}</em>}
-                  {m.from === "npc" && (
-                    <button
-                      type="button"
-                      className="pin-action"
-                      onClick={() => {
-                        if (pinned) return showPin(pinId);
-                        game.pinCard({
-                          id: pinId,
-                          title: `Fala: ${activeNpc.name}`,
-                          source: m.time,
-                          excerpt: m.text.slice(0, 170),
-                          category: "chat",
-                        });
-                        update();
-                      }}
-                    >
-                      <Icon app={pinned ? "marca" : "fixar"} />
-                      {pinned ? "Ver no Mural" : "Fixar fala no Mural"}
-                    </button>
+                  {showLiveStart && (
+                    <div className="thread-divider" role="separator">
+                      <span>Conversa atual</span>
+                    </div>
                   )}
-                </article>
+                  <article
+                    className={"msg-bubble " + m.from + (isArchived ? " archived" : "")}
+                  >
+                    <div className="msg-top">
+                      <span className="msg-sender">
+                        <strong>
+                          {m.from === "player"
+                            ? "Você"
+                            : m.from === "lia_past"
+                              ? "Lia Vidal"
+                              : activeNpc.name}
+                        </strong>
+                        {m.from === "player" && m.spoofedSender && (
+                          <span className="msg-tag spoof">como {m.spoofedSender}</span>
+                        )}
+                        {m.from === "player" && !m.spoofedSender && (
+                          <span className="msg-tag">
+                            {devicesCatalog.find((d) => d.id === m.device)?.label}
+                          </span>
+                        )}
+                      </span>
+                      <small>{m.time}</small>
+                    </div>
+                    {m.roll && (
+                      <div className={"roll-tag " + (m.roll.success ? "ok" : "fail")}>
+                        2d6 [{m.roll.d1}+{m.roll.d2}] + {m.roll.total - m.roll.d1 - m.roll.d2} ={" "}
+                        <strong>{m.roll.total}</strong> / {m.roll.target} ·{" "}
+                        {m.roll.outcome.toUpperCase()}
+                      </div>
+                    )}
+                    <p>
+                      {cleanText.split(/(`[^`]+`)/g).map((part, i) =>
+                        part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+                          <code key={i} className="msg-inline-code">
+                            {part.slice(1, -1)}
+                          </code>
+                        ) : (
+                          part
+                        ),
+                      )}
+                    </p>
+                    {m.moodCue && <em className="mood-cue">Leitura: {m.moodCue}</em>}
+                    {m.from === "npc" && (
+                      <button
+                        type="button"
+                        className="pin-action"
+                        onClick={() => {
+                          if (pinned) return showPin(pinId);
+                          game.pinCard({
+                            id: pinId,
+                            title: `Fala: ${activeNpc.name}`,
+                            source: m.time,
+                            excerpt: cleanText.slice(0, 170),
+                            category: "chat",
+                          });
+                          update();
+                        }}
+                      >
+                        <Icon app={pinned ? "marca" : "fixar"} />
+                        {pinned ? "Ver no Mural" : "Fixar fala no Mural"}
+                      </button>
+                    )}
+                  </article>
+                </React.Fragment>
               );
             })}
           </div>
@@ -249,6 +319,7 @@ export function CommsApp({
                   const info = game.getCheckModifiers(chk.id, !!spoofSender);
                   const sdef = skillMap[chk.skill];
                   const color = attributeMap[sdef.attribute].color;
+                  const cleanLabel = chk.label.replace(/^\[[^\]]+\]\s*/, "");
                   return (
                     <div key={chk.id} className={"check-card " + chk.kind}>
                       <button
@@ -261,19 +332,39 @@ export function CommsApp({
                           update();
                         }}
                       >
-                        <span className="check-skill" style={{ color }}>
-                          {sdef.name} · {difficultyLabel(chk.target)} ({chk.target})
+                        <span className="check-header">
+                          <span className="check-meta">
+                            <span className={"check-kind-pill " + chk.kind}>
+                              {chk.kind === "red" ? "Teste Único" : "Repetível"}
+                            </span>
+                            <span className="check-skill" style={{ color }}>
+                              {sdef.name}
+                            </span>
+                            <span className="check-diff">
+                              {difficultyLabel(chk.target)} · {chk.target}
+                            </span>
+                          </span>
+                          <span
+                            className={
+                              "check-chance" +
+                              (info.completed ? " won" : info.locked ? " locked" : "")
+                            }
+                          >
+                            {info.completed
+                              ? "Vencido"
+                              : info.locked
+                                ? chk.kind === "red"
+                                  ? "Perdido"
+                                  : "Travado"
+                                : `${info.chance}%`}
+                          </span>
                         </span>
-                        <span className="check-chance">
-                          {info.completed
-                            ? "VENCIDO"
-                            : info.locked
-                              ? chk.kind === "red"
-                                ? "PERDIDO"
-                                : "TRAVADO (suba skill ou ache pista)"
-                              : `${info.chance}%`}
-                        </span>
-                        <span className="check-label">{chk.label}</span>
+                        <span className="check-label">{cleanLabel}</span>
+                        {info.locked && chk.kind === "white" && (
+                          <span className="check-lock-hint">
+                            Suba {sdef.name} ou descubra uma nova pista para tentar novamente.
+                          </span>
+                        )}
                       </button>
                       {info.modifiers.length > 0 && !info.completed && (
                         <div className="mod-list">

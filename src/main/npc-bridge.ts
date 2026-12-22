@@ -2,7 +2,14 @@ import { characterMap, devicesCatalog } from "../case/characters.ts";
 import { phases } from "../case/types.ts";
 import type { NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
-  isNpcModel, isRecord, npcBridgeEvent, npcBridgeStatus, npcBridgeTurn,
+  isNpcModel,
+  isOpenRouterApiKey,
+  isRecord,
+  npcBridgeConfig,
+  npcBridgeEvent,
+  npcBridgeStatus,
+  npcBridgeTest,
+  npcBridgeTurn,
   type NativeNpcMessage,
 } from "../ai/npc-bridge-contract.ts";
 
@@ -12,17 +19,25 @@ const integer = (value: unknown, min: number, max: number): value is number =>
 
 // Only the free-text message shape crosses from the sandboxed view. Structured
 // dialogue checks run in the local game engine and never cross this bridge.
-function readTurn(raw: unknown): NpcTurnRequest | null {
-  if (!isRecord(raw) ||
-    typeof raw.characterId !== "string" || !Object.hasOwn(characterMap, raw.characterId) ||
+export function readNpcTurnRequest(raw: unknown): NpcTurnRequest | null {
+  if (
+    !isRecord(raw) ||
+    typeof raw.characterId !== "string" ||
+    !Object.hasOwn(characterMap, raw.characterId) ||
     !devices.has(raw.deviceId as NpcTurnRequest["deviceId"]) ||
     !phases.includes(raw.phase as NpcTurnRequest["phase"]) ||
     !integer(raw.day, 1, 7) ||
-    !integer(raw.trust, 0, 100) || !integer(raw.suspicion, 0, 100) || !integer(raw.fear, 0, 100) ||
-    typeof raw.playerMessage !== "string" || !raw.playerMessage.trim() ||
+    !integer(raw.trust, 0, 100) ||
+    !integer(raw.suspicion, 0, 100) ||
+    !integer(raw.fear, 0, 100) ||
+    typeof raw.playerMessage !== "string" ||
+    !raw.playerMessage.trim() ||
     (raw.spoofedSender !== undefined && typeof raw.spoofedSender !== "string") ||
-    !Array.isArray(raw.attachedClues) || !Array.isArray(raw.history)
-  ) return null;
+    !Array.isArray(raw.attachedClues) ||
+    !Array.isArray(raw.history)
+  ) {
+    return null;
+  }
 
   const attachedClues: string[] = [];
   for (const clue of raw.attachedClues.slice(-120)) {
@@ -31,8 +46,13 @@ function readTurn(raw: unknown): NpcTurnRequest | null {
   }
   const history: { from: string; text: string }[] = [];
   for (const entry of raw.history.slice(-6)) {
-    if (!isRecord(entry) || typeof entry.text !== "string" ||
-      (entry.from !== "player" && entry.from !== "npc" && entry.from !== "lia_past")) return null;
+    if (
+      !isRecord(entry) ||
+      typeof entry.text !== "string" ||
+      (entry.from !== "player" && entry.from !== "npc" && entry.from !== "lia_past")
+    ) {
+      return null;
+    }
     history.push({ from: entry.from, text: entry.text.slice(0, 600) });
   }
 
@@ -53,12 +73,28 @@ function readTurn(raw: unknown): NpcTurnRequest | null {
 
 type Respond = (request: NpcTurnRequest, model?: string) => Promise<NpcTurnResponse>;
 
+export type NpcHostOptions = {
+  getStatus: () => { model: string; hasApiKey: boolean; hasEnvKey: boolean };
+  setConfig?: (update: { apiKey?: string | null; model?: string }) => {
+    model: string;
+    hasApiKey: boolean;
+    hasEnvKey: boolean;
+  };
+  testConnection?: (opts: { apiKey?: string; model?: string }) => Promise<{
+    ok: boolean;
+    message: string;
+    model?: string;
+    latencyMs?: number;
+  }>;
+};
+
 // This is not a general RPC endpoint. It accepts a single validated turn at a
-// time from the bundled view; no credentials, file reads or other host actions.
+// time from the bundled view; no file reads or arbitrary host actions.
 export function createNpcHostListener(
   model: string,
   respond: Respond,
   deliver: (message: NativeNpcMessage) => void,
+  options?: NpcHostOptions,
 ) {
   let busy = false;
 
@@ -66,14 +102,86 @@ export function createNpcHostListener(
     if (!isRecord(event) || !isRecord(event.data) || !isRecord(event.data.detail)) return;
     const data = event.data.detail;
     if (data.type === npcBridgeStatus) {
-      deliver({ type: npcBridgeStatus, model });
+      if (options) {
+        const status = options.getStatus();
+        deliver({
+          type: npcBridgeStatus,
+          model: status.model,
+          hasApiKey: status.hasApiKey,
+          hasEnvKey: status.hasEnvKey,
+          configurable: Boolean(options.setConfig),
+        });
+      } else {
+        deliver({ type: npcBridgeStatus, model });
+      }
       return;
     }
-    if (data.type !== npcBridgeTurn || typeof data.id !== "string" ||
-      !/^[a-z0-9-]{1,64}$/i.test(data.id)) return;
+
+    if (data.type === npcBridgeConfig && options?.setConfig) {
+      const nextApiKey =
+        data.apiKey === null
+          ? null
+          : isOpenRouterApiKey(data.apiKey)
+            ? data.apiKey.trim()
+            : undefined;
+      const nextModel = isNpcModel(data.model) ? data.model.trim() : undefined;
+      const status = options.setConfig({
+        ...(nextApiKey !== undefined ? { apiKey: nextApiKey } : {}),
+        ...(nextModel !== undefined ? { model: nextModel } : {}),
+      });
+      deliver({
+        type: npcBridgeStatus,
+        model: status.model,
+        hasApiKey: status.hasApiKey,
+        hasEnvKey: status.hasEnvKey,
+        configurable: true,
+      });
+      return;
+    }
+
+    if (
+      data.type === npcBridgeTest &&
+      options?.testConnection &&
+      typeof data.id === "string" &&
+      /^[a-z0-9-]{1,64}$/i.test(data.id)
+    ) {
+      const id = data.id;
+      const keyOverride = isOpenRouterApiKey(data.apiKey) ? data.apiKey.trim() : undefined;
+      const modelOverride = isNpcModel(data.model) ? data.model.trim() : undefined;
+      try {
+        const result = await options.testConnection({
+          apiKey: keyOverride,
+          model: modelOverride,
+        });
+        deliver({
+          type: npcBridgeTest,
+          id,
+          ok: result.ok,
+          message: result.message,
+          model: result.model,
+          latencyMs: result.latencyMs,
+        });
+      } catch {
+        deliver({
+          type: npcBridgeTest,
+          id,
+          ok: false,
+          message: "Falha ao testar conexão com a OpenRouter.",
+        });
+      }
+      return;
+    }
+
+    if (
+      data.type !== npcBridgeTurn ||
+      typeof data.id !== "string" ||
+      !/^[a-z0-9-]{1,64}$/i.test(data.id)
+    ) {
+      return;
+    }
 
     const id = data.id;
-    const request = readTurn(data.request);
+    const request = readNpcTurnRequest(data.request);
     if (busy || !request || (data.model !== undefined && !isNpcModel(data.model))) {
       deliver({ type: npcBridgeTurn, id, response: null });
       return;
@@ -97,3 +205,4 @@ export function npcEventScript(message: NativeNpcMessage): string {
   const jsonString = JSON.stringify(JSON.stringify(message));
   return `window.dispatchEvent(new CustomEvent(${JSON.stringify(npcBridgeEvent)}, { detail: JSON.parse(${jsonString}) }));`;
 }
+

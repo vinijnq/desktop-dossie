@@ -200,6 +200,116 @@ export function createOpenRouterNpcEngine({
   };
 }
 
+/**
+ * Lightweight connectivity and credential check against OpenRouter.
+ * Never returns or logs the API key.
+ */
+export async function testOpenRouterConnection({
+  apiKey,
+  model,
+  fetcher,
+}: Options): Promise<{ ok: boolean; model: string; message: string; latencyMs?: number }> {
+  const cleanKey = apiKey.trim();
+  const cleanModel = model.trim();
+  if (!cleanKey) {
+    return {
+      ok: false,
+      model: cleanModel,
+      message: "Informe uma chave de API da OpenRouter antes de testar.",
+    };
+  }
+  if (!/^[a-z0-9_.-]+\/[a-z0-9_.:-]+$/iu.test(cleanModel)) {
+    return {
+      ok: false,
+      model: cleanModel,
+      message: "Modelo inválido. Use o formato provedor/modelo (ex.: mistralai/mistral-5-nano).",
+    };
+  }
+
+  const client = new OpenRouter({
+    apiKey: cleanKey,
+    appTitle: "Desktop Dossie - Operacao Tabela Zero",
+    timeoutMs: 10_000,
+    retryConfig: { strategy: "none" },
+    ...(fetcher ? { httpClient: new HTTPClient({ fetcher }) } : {}),
+  });
+
+  const startedAt = Date.now();
+  try {
+    const result = await client.chat.send({
+      chatRequest: {
+        model: cleanModel,
+        stream: false,
+        maxCompletionTokens: 16,
+        provider: {
+          dataCollection: "deny",
+        },
+        messages: [
+          {
+            role: "user",
+            content: "Responda apenas OK.",
+          },
+        ],
+      },
+    });
+    const latencyMs = Math.max(1, Date.now() - startedAt);
+    const hasChoice = Array.isArray(result.choices) && result.choices.length > 0;
+    if (!hasChoice) {
+      return {
+        ok: false,
+        model: cleanModel,
+        latencyMs,
+        message: "A OpenRouter respondeu sem mensagem válida para este modelo.",
+      };
+    }
+    return {
+      ok: true,
+      model: cleanModel,
+      latencyMs,
+      message: `Conexão confirmada com ${cleanModel} (${latencyMs} ms).`,
+    };
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const status =
+      typeof (err as { statusCode?: unknown })?.statusCode === "number"
+        ? (err as { statusCode: number }).statusCode
+        : undefined;
+    if (status === 401 || status === 403 || /\b401\b|\b403\b|unauthorized|invalid.*key/i.test(rawMsg)) {
+      return {
+        ok: false,
+        model: cleanModel,
+        message: "Chave OpenRouter recusada (401/403). Confira sua chave em openrouter.ai/keys.",
+      };
+    }
+    if (status === 402 || /\b402\b|credit|balance|quota/i.test(rawMsg)) {
+      return {
+        ok: false,
+        model: cleanModel,
+        message: "Sem créditos suficientes na conta OpenRouter (402).",
+      };
+    }
+    if (status === 404 || /\b404\b|not found|no endpoints/i.test(rawMsg)) {
+      return {
+        ok: false,
+        model: cleanModel,
+        message: `Modelo '${cleanModel}' não encontrado ou indisponível na OpenRouter.`,
+      };
+    }
+    if (status === 429 || /\b429\b|rate limit/i.test(rawMsg)) {
+      return {
+        ok: false,
+        model: cleanModel,
+        message: "Limite de requisições da OpenRouter atingido (429). Tente novamente em instantes.",
+      };
+    }
+    return {
+      ok: false,
+      model: cleanModel,
+      message: "Não foi possível conectar à OpenRouter. Verifique sua conexão ou tente outro modelo.",
+    };
+  }
+}
+
 /** Explicitly offline by default until a player configures an OpenRouter key. */
 export const desktopNpcEngine: NpcEngine = {
   async respond(request: NpcTurnRequest) {
