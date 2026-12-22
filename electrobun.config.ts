@@ -45,6 +45,8 @@ export default {
       "src/view/index.html": "views/desktop/index.html",
       "src/view/style.css": "views/desktop/style.css",
       "src/view/noir.css": "views/desktop/noir.css",
+      "src/view/browser.css": "views/desktop/browser.css",
+      "src/view/tools.css": "views/desktop/tools.css",
       ...Object.fromEntries(
         assets.map((name) => [
           `src/view/assets/${name}`,

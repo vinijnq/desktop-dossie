@@ -1,19 +1,25 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { folders, terminalCommands, type Game, type ServerId } from "../kernel";
-import { serversCatalog } from "../case/servers";
-import { Icon } from "./icons";
+import { hashTargets, serversCatalog, toolsCatalog } from "../case/servers";
+import { apps, Icon, toolApps, type App } from "./icons";
 import { below, contextAt, listKeys, Menu, type Anchor } from "./Menu";
 import { matchFile, searchStation, searchTerms } from "./file-search";
+import { RichText } from "./RichText";
 
 type FilesProps = {
   showPin: (id: string) => void;
+  openApp: (a: App) => void;
   game: Game;
   host: ServerId;
   setHost: (h: ServerId) => void;
   update: () => void;
 };
 
-function FileHostSelector({ game, host, setHost }: Omit<FilesProps, "update" | "showPin">) {
+function FileHostSelector({
+  game,
+  host,
+  setHost,
+}: Omit<FilesProps, "update" | "showPin" | "openApp">) {
   const canAccessHost = game.unlockedServers.has(host);
   return (
     <select
@@ -56,7 +62,7 @@ export function FilesApp(props: FilesProps) {
   return <AccessibleFilesApp key={host} {...props} />;
 }
 
-function AccessibleFilesApp({ game, host, setHost, update, showPin }: FilesProps) {
+function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: FilesProps) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<"pasta" | "disco">("pasta");
   const [selected, setSelected] = useState("");
@@ -348,10 +354,25 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin }: FilesProps
                 </button>
               </div>
               {current.locked ? (
-                <p className="locked-msg">
-                  Arquivo cifrado ({source?.lockedByHash}). Abra <strong>Ferramentas → Chaveiro</strong>{" "}
-                  para quebrar com o salt de Lia ou código 2FA.
-                </p>
+                <div className="locked-msg">
+                  <p>
+                    Arquivo cifrado (<code className="inline-code">{source?.lockedByHash}</code>).
+                    Quebre a chave pelo Terminal executando{" "}
+                    <code className="inline-code">
+                      chaveiro {source?.lockedByHash} &lt;palavra&gt;
+                    </code>
+                    .
+                  </p>
+                  <div className="inline-actions">
+                    <button
+                      type="button"
+                      className="btn-mini"
+                      onClick={() => openApp("Terminal")}
+                    >
+                      Abrir Terminal
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <pre className="doc-pre">{current.body || "(vazio)"}</pre>
               )}
@@ -367,7 +388,7 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin }: FilesProps
         </div>
       </div>
       <div className="file-status" role="status">
-        <span>{notice || (acrossDisk ? host : host + " / " + s.folder)}</span>
+        <span>{notice ? <RichText text={notice} /> : acrossDisk ? host : host + " / " + s.folder}</span>
         <span>
           {visible.length} {visible.length === 1 ? "item" : "itens"}
         </span>
@@ -430,7 +451,7 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin }: FilesProps
                 update();
               }}
             >
-              <Icon app="painel" />
+              <Icon app="Comparador" />
               Comparador
             </button>
           )}
@@ -443,7 +464,7 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin }: FilesProps
                 update();
               }}
             >
-              <Icon app="fluxo" />
+              <Icon app="Espectro" />
               Espectro Hex
             </button>
           )}
@@ -453,121 +474,366 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin }: FilesProps
   );
 }
 
+type TermEntry = {
+  host: ServerId;
+  folder: string;
+  cmd: string;
+  out: string;
+};
+
+function stripAccents(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function classifyTermLine(line: string): "ok" | "err" | "info" | "warn" | "head" | "norm" {
+  const t = line.trim();
+  if (!t) return "norm";
+  if (/^\[\+\]|\[ABERTO\]|\[CRACKED\]|\[OK\]|ATIVAD[OA]|desbloquead[oa]|quebrad[oa]/i.test(t)) {
+    return "ok";
+  }
+  if (/^\[-\]|\[TRANCADO\]|\[CIFRADO\]|\[ERRO\]|\[FALHA\]|ALERTA|EXPURGO|negad[oa]|inválid[oa]|não encontrad[oa]/i.test(t)) {
+    return "err";
+  }
+  if (/^\[\*\]|^===|^---|^Host:|^Uso:/i.test(t)) return "info";
+  if (/AVISO|Calor|SOBREPREÇO|bloquead[oa]|\[LOCKED\]|\[PENDENTE\]|DESLIGAD[OA]/i.test(t)) {
+    return "warn";
+  }
+  if (/^[A-ZÀ-Ú0-9 _./:-]{4,}:$/.test(t) || /^(COMANDOS|FERRAMENTAS|HOSTS|ARQUIVOS|HASHES)/i.test(t)) {
+    return "head";
+  }
+  return "norm";
+}
+
+const cliToolSpecs = [
+  { id: "chaveiro", cmd: "chaveiro" },
+  { id: "proxychain", cmd: "proxy" },
+  { id: "ghosttrace", cmd: "ghosttrace" },
+  { id: "exifscope", cmd: "exif" },
+] as const;
+
 export function TerminalApp({
   game,
   host,
   setHost,
   update,
+  openApp,
 }: {
   game: Game;
   host: ServerId;
   setHost: (h: ServerId) => void;
   update: () => void;
+  openApp: (a: App) => void;
 }) {
   const [input, setInput] = useState("");
-  const [lines, setLines] = useState<{ host: string; cmd: string; out: string }[]>([
+  const [lines, setLines] = useState<TermEntry[]>(() => [
     {
       host,
+      folder: game.machines[host].state.folder,
       cmd: "status",
       out: game.execute(host, "status"),
     },
   ]);
+  const [history, setHistory] = useState<string[]>(["status"]);
   const [histIdx, setHistIdx] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const activeFolder = game.machines[host].state.folder;
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lines.length]);
+
+  function completeInput(current: string): string {
+    const trailingSpace = /\s$/.test(current);
+    const tokens = current.trimStart().split(/\s+/);
+    const cmdNames = Array.from(
+      new Set([
+        ...terminalCommands.map(([c]) => c),
+        "ajuda",
+        "clear",
+        "limpar",
+        "open",
+        "abrir",
+        "hosts",
+        "tools",
+        "ferramentas",
+        "chaveiro",
+        "proxy",
+        "ghosttrace",
+        "wipe-log",
+        "exif",
+        "cd",
+        "pasta",
+      ]),
+    );
+
+    if (tokens.length <= 1 && !trailingSpace) {
+      const prefix = (tokens[0] ?? "").toLowerCase();
+      const match = cmdNames.find((c) => c.startsWith(prefix));
+      return match ? `${match} ` : current;
+    }
+
+    const head = tokens[0].toLowerCase();
+    const partial = trailingSpace ? "" : (tokens[tokens.length - 1] ?? "");
+    const prefixTokens = trailingSpace ? tokens : tokens.slice(0, -1);
+
+    let candidates: string[] = [];
+    if (["connect", "ssh", "correlate", "traco"].includes(head)) {
+      candidates = serversCatalog
+        .filter((s) => game.discoveredServers.has(s.id))
+        .map((s) => s.id);
+    } else if (["chaveiro", "crack", "john"].includes(head) && prefixTokens.length === 1) {
+      candidates = ["--list", ...hashTargets.map((h) => h.id)];
+    } else if (["proxy", "tormenta", "proxychain"].includes(head)) {
+      candidates = ["status", "on", "off"];
+    } else if (["exif", "exifscope"].includes(head)) {
+      const files = game.unlockedServers.has(host)
+        ? game.machines[host].state.disk.map((f) => f.name)
+        : [];
+      const domains = Array.from(game.discoveredWebsites);
+      candidates = ["--list", ...files, ...domains];
+    } else if (["cat", "ler", "hexdump", "diff"].includes(head)) {
+      candidates = game.unlockedServers.has(host)
+        ? game.machines[host].state.disk.map((f) => f.name)
+        : [];
+    } else if (["cd", "pasta"].includes(head)) {
+      candidates = ["..", ...folders.map((f) => f.toLowerCase())];
+    } else if (["open", "abrir"].includes(head)) {
+      candidates = [...apps];
+    }
+
+    const found = candidates.find((c) =>
+      stripAccents(c).startsWith(stripAccents(partial)),
+    );
+    if (!found) return current;
+    return `${prefixTokens.join(" ")} ${found}`;
+  }
 
   function run(commandText: string) {
     const clean = commandText.trim();
     if (!clean) return;
-    // Allow switching host seamlessly if connect succeeds
-    const out = game.execute(host, clean);
+    const entryFolder = game.machines[host].state.folder;
     const parts = clean.split(/\s+/);
-    if ((parts[0].toLowerCase() === "connect" || parts[0].toLowerCase() === "ssh") && parts[1]) {
+    const cmd = parts[0].toLowerCase();
+
+    setHistory((prev) => [...prev.slice(-60), clean]);
+    setInput("");
+    setHistIdx(-1);
+
+    if (cmd === "clear" || cmd === "limpar") {
+      setLines([]);
+      return;
+    }
+
+    if (cmd === "open" || cmd === "abrir") {
+      const query = stripAccents(parts.slice(1).join(" "));
+      if (!query) {
+        setLines((prev) => [
+          ...prev.slice(-60),
+          {
+            host,
+            folder: entryFolder,
+            cmd: clean,
+            out: "Uso: open <aplicativo> (ex.: open NetMap, open Espectro, open Mural)",
+          },
+        ]);
+        return;
+      }
+      const target = apps.find(
+        (name) => stripAccents(name) === query || stripAccents(name).startsWith(query),
+      );
+      if (!target) {
+        setLines((prev) => [
+          ...prev.slice(-60),
+          {
+            host,
+            folder: entryFolder,
+            cmd: clean,
+            out: `[-] Aplicativo não encontrado: '${parts.slice(1).join(" ")}'. Disponíveis: ${apps.join(", ")}`,
+          },
+        ]);
+        return;
+      }
+      if ((toolApps as readonly string[]).includes(target)) {
+        const toolDef = toolsCatalog.find((t) => t.appName === target);
+        if (toolDef && !game.ownedTools.has(toolDef.id)) {
+          setLines((prev) => [
+            ...prev.slice(-60),
+            {
+              host,
+              folder: entryFolder,
+              cmd: clean,
+              out: `[-] ${target} ainda não está instalado. Adquira em Loja do Cais Escuro (R$ ${game.getEffectivePrice(toolDef.cost)}).`,
+            },
+          ]);
+          return;
+        }
+      }
+      openApp(target);
+      setLines((prev) => [
+        ...prev.slice(-60),
+        {
+          host,
+          folder: entryFolder,
+          cmd: clean,
+          out: `[+] Abrindo ${target}...`,
+        },
+      ]);
+      return;
+    }
+
+    const out = game.execute(host, clean);
+    let nextHost: ServerId = host;
+    if ((cmd === "connect" || cmd === "ssh") && parts[1]) {
       const target = serversCatalog.find((s) => s.id.toLowerCase() === parts[1].toLowerCase());
       if (target && game.unlockedServers.has(target.id)) {
+        nextHost = target.id;
         setHost(target.id);
       }
     }
-    setLines((prev) => [...prev.slice(-40), { host, cmd: clean, out }]);
-    setInput("");
-    setHistIdx(-1);
+
+    setLines((prev) => [
+      ...prev.slice(-60),
+      { host, folder: entryFolder, cmd: clean, out },
+    ]);
+    if (nextHost !== host) {
+      inputRef.current?.focus();
+    }
     update();
   }
 
+  const installedCli = cliToolSpecs.filter((t) => game.ownedTools.has(t.id));
+
   return (
     <div className="noir-app terminal-app">
-      <div className="toolbar-row">
-        <select
-          aria-label="Host do terminal"
-          value={host}
-          onChange={(e) => {
-            setHost(e.target.value as ServerId);
-            update();
-          }}
-        >
-          {serversCatalog
-            .filter((s) => game.discoveredServers.has(s.id))
-            .map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.id} {game.unlockedServers.has(s.id) ? "●" : "🔒"}
-              </option>
-            ))}
-        </select>
-        <div className="quick-cmds">
-          {["ajuda", "scan", "listar", "logs", "proxy"].map((c) => (
-            <button key={c} type="button" className="btn-mini" onClick={() => run(c)}>
-              {c}
-            </button>
-          ))}
+      <div className="term-tabs">
+        <div className="term-tab-left">
+          <span className="term-tab-active">
+            investigador@{host}: ~/{activeFolder.toLowerCase()}
+          </span>
+          <select
+            aria-label="Host do terminal"
+            value={host}
+            onChange={(e) => {
+              setHost(e.target.value as ServerId);
+              update();
+            }}
+          >
+            {serversCatalog
+              .filter((s) => game.discoveredServers.has(s.id))
+              .map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.id} {game.unlockedServers.has(s.id) ? "●" : "🔒"}
+                </option>
+              ))}
+          </select>
+        </div>
+        <div className="term-tab-stats">
+          <span className={game.proxyEnabled ? "t-ok" : "t-muted"}>
+            TORMENTA: {game.proxyEnabled ? `ON (${game.proxyCharges})` : `OFF (${game.proxyCharges})`}
+          </span>
+          <span className={game.heat >= 60 ? "t-err" : game.heat >= 30 ? "t-warn" : "t-sea"}>
+            CALOR: {game.heat}%
+          </span>
         </div>
       </div>
 
-      <div className="term-output" onClick={() => inputRef.current?.focus()}>
-        {lines.map((entry, idx) => (
-          <div key={idx} className="term-block">
-            <div className="term-prompt-line">
-              <span className="term-host">{entry.host}$</span> {entry.cmd}
-            </div>
-            <pre className="term-res">{entry.out}</pre>
-          </div>
-        ))}
-      </div>
-
-      <form
-        className="term-input-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(input);
+      <div
+        ref={scrollRef}
+        className="term-scroll"
+        onClick={() => {
+          if (!window.getSelection()?.toString()) inputRef.current?.focus();
         }}
       >
-        <span className="term-host">{host}$</span>
-        <input
-          ref={inputRef}
-          type="text"
-          aria-label="Comando do terminal"
-          data-window-primary-focus
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.altKey) return;
-            if (e.key === "Tab") {
-              e.preventDefault();
-              const match = terminalCommands.find(([c]) => c.startsWith(input.toLowerCase()));
-              if (match) setInput(match[0] + " ");
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              const next = Math.min(lines.length - 1, histIdx + 1);
-              if (lines[lines.length - 1 - next]) {
-                setHistIdx(next);
-                setInput(lines[lines.length - 1 - next].cmd);
-              }
-            }
+        <div className="term-motd">
+          BrumaOS 4.18.2-lts · Estação Sala 304 — digite &apos;ajuda&apos; ou &apos;tools&apos;
+        </div>
+
+        {lines.map((entry, idx) => (
+          <div key={idx} className="term-entry">
+            <div className="term-cmd-echo">
+              <span className="term-ps1">
+                investigador@{entry.host}
+                <span className="ps-sep">:</span>
+                <span className="ps-path">~/{entry.folder.toLowerCase()}</span>
+                <span className="ps-sep">$ </span>
+              </span>
+              {entry.cmd}
+            </div>
+            <pre className="term-out">
+              {entry.out.split("\n").map((line, lidx) => (
+                <span key={lidx} className={"term-out-line " + classifyTermLine(line)}>
+                  {line}
+                  {"\n"}
+                </span>
+              ))}
+            </pre>
+          </div>
+        ))}
+
+        <form
+          className="term-inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(input);
           }}
-          placeholder="Digite comando (ex.: scan, connect srv-jan-stage.sb janela2021, hexdump farol-telemetria.bin)..."
-        />
-        <button type="submit" className="btn-accent">
-          Executar
-        </button>
-      </form>
+        >
+          <span className="term-ps1">
+            investigador@{host}
+            <span className="ps-sep">:</span>
+            <span className="ps-path">~/{activeFolder.toLowerCase()}</span>
+            <span className="ps-sep">$</span>
+          </span>
+          <input
+            ref={inputRef}
+            className="term-inline-input"
+            type="text"
+            aria-label="Comando do terminal"
+            data-window-primary-focus
+            spellCheck={false}
+            autoComplete="off"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.altKey) return;
+              if (e.key === "Tab") {
+                e.preventDefault();
+                setInput((cur) => completeInput(cur));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                if (!history.length) return;
+                const next = Math.min(history.length - 1, histIdx + 1);
+                setHistIdx(next);
+                setInput(history[history.length - 1 - next]);
+              } else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (histIdx <= 0) {
+                  setHistIdx(-1);
+                  setInput("");
+                } else {
+                  const next = histIdx - 1;
+                  setHistIdx(next);
+                  setInput(history[history.length - 1 - next]);
+                }
+              }
+            }}
+          />
+        </form>
+      </div>
+
+      <div className="term-statusbar">
+        <span>
+          {host} · ~/{activeFolder.toLowerCase()} · proxy{" "}
+          {game.proxyEnabled ? `on (${game.proxyCharges})` : `off (${game.proxyCharges})`} · calor{" "}
+          {game.heat}%
+        </span>
+        <span>
+          cli:{" "}
+          {installedCli.length ? installedCli.map((t) => t.cmd).join(" · ") : "nenhum instalado"}
+        </span>
+      </div>
     </div>
   );
 }

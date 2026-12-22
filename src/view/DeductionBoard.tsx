@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { listKeys } from "./Menu";
+import { RichText } from "./RichText";
 import type { DossierRecipient, Game, PinRelation } from "../kernel";
 import {
   deductionChaptersCatalog,
@@ -59,7 +60,7 @@ export function DeductionBoard({
     return (
       <div className="noir-app ending-screen">
         <div className={"case-stamp ending-tone " + end.tone}>
-          DESFECHO · {end.title.toUpperCase()}
+          Desfecho · {end.title}
         </div>
         <figure className="evidence-figure compact-banner">
           <img
@@ -79,21 +80,21 @@ export function DeductionBoard({
             </p>
           ))}
         </div>
-        <div className="stat-strip">
+        <div className="ledger-summary-strip">
           <div>
-            <small>Capítulos Resolvidos</small>
+            <span>Capítulos resolvidos</span>
             <strong>{game.solvedChapters.size} / 6</strong>
           </div>
           <div>
-            <small>Bicos Concluídos</small>
+            <span>Bicos concluídos</span>
             <strong>{game.completedGigs.size} / 8</strong>
           </div>
           <div>
-            <small>Saldo Final</small>
+            <span>Saldo final</span>
             <strong>R$ {game.cash}</strong>
           </div>
           <div>
-            <small>Nível RPG</small>
+            <span>Nível RPG</span>
             <strong>Nv {game.level}</strong>
           </div>
         </div>
@@ -146,94 +147,116 @@ export function DeductionBoard({
                   key={ch.id}
                   aria-pressed={chapter === ch.id}
                   className={unlocked ? "" : "locked-chapter"}
-                  title={unlocked ? ch.title : ch.lockedTeaser ?? "Continue investigando para abrir este capítulo."}
+                  title={
+                    unlocked
+                      ? ch.title
+                      : ch.lockedTeaser ?? "Continue investigando para abrir este capítulo."
+                  }
                   onClick={() => setChapter(ch.id)}
                 >
                   <span>
-                    <small>Capítulo {ch.number}<span className="chapter-dash"> — </span></small>
+                    <small>
+                      Capítulo {ch.number}
+                      <span className="chapter-dash"> — </span>
+                    </small>
                     {unlocked ? ch.title : "Fio narrativo ainda não descoberto"}
                   </span>
-                  {!unlocked ? <Icon app="cadeado" /> : game.solvedChapters.has(ch.id) && <Icon app="marca" />}
+                  {!unlocked ? (
+                    <Icon app="cadeado" />
+                  ) : (
+                    game.solvedChapters.has(ch.id) && <Icon app="marca" />
+                  )}
                 </button>
               );
             })}
           </nav>
-          {deductionChaptersCatalog.filter((ch) => ch.id === chapter).map((ch) => {
-            if (!game.isChapterUnlocked(ch.id)) {
+          {deductionChaptersCatalog
+            .filter((ch) => ch.id === chapter)
+            .map((ch) => {
+              if (!game.isChapterUnlocked(ch.id)) {
+                return (
+                  <article key={ch.id} className="chapter-card">
+                    <div className="chapter-head">
+                      <h3>Capítulo {ch.number} bloqueado</h3>
+                      <Icon app="cadeado" />
+                    </div>
+                    <p className="literary">
+                      <RichText
+                        text={ch.lockedTeaser ?? "Continue investigando para abrir este capítulo."}
+                      />
+                    </p>
+                  </article>
+                );
+              }
+              const solved = game.solvedChapters.has(ch.id);
+              const parts = ch.template.split(/(\{\{[^}]+\}\})/g);
               return (
-                <article key={ch.id} className="chapter-card">
-                  <div className="chapter-head"><h3>Capítulo {ch.number} bloqueado</h3><Icon app="cadeado" /></div>
-                  <p className="literary">{ch.lockedTeaser ?? "Continue investigando para abrir este capítulo."}</p>
-                </article>
-              );
-            }
-            const solved = game.solvedChapters.has(ch.id);
-            const parts = ch.template.split(/(\{\{[^}]+\}\})/g);
-            return (
-              <article key={ch.id} className={"chapter-card" + (solved ? " solved" : "")}>
-                <div className="chapter-head">
-                  <div>
-                    <h3>{ch.title}</h3>
-                    <small>{ch.summary}</small>
+                <article key={ch.id} className={"chapter-card" + (solved ? " solved" : "")}>
+                  <div className="chapter-head">
+                    <div>
+                      <h3>{ch.title}</h3>
+                      <small>
+                        <RichText text={ch.summary} />
+                      </small>
+                    </div>
+                    <span className={"status-rule " + (solved ? "ok" : "")}>
+                      {solved ? "Confirmado" : `+${ch.xpReward} XP`}
+                    </span>
                   </div>
-                  <span className={"pill " + (solved ? "ok" : "")}>
-                    {solved ? "Confirmado ✓" : `+${ch.xpReward} XP`}
-                  </span>
-                </div>
 
-                <p className="chapter-sentence literary">
-                  {parts.map((part, idx) => {
-                    const match = part.match(/^\{\{([^}]+)\}\}$/);
-                    if (!match) return <React.Fragment key={idx}>{part}</React.Fragment>;
-                    const slotId = match[1];
-                    const slot = ch.slots.find((s) => s.id === slotId)!;
-                    const options = game.getAvailableTokens(slot.category);
-                    return (
-                      <select
-                        key={slotId}
-                        title={game.deductionAnswers[slotId] || slot.prompt}
-                        aria-label={slot.prompt}
-                        className={"slot-select" + (game.deductionAnswers[slotId] ? " filled" : "")}
-                        disabled={solved}
-                        value={game.deductionAnswers[slotId] ?? ""}
-                        onChange={(e) => {
-                          game.setDeductionSlot(slotId, e.target.value);
+                  <p className="chapter-sentence literary">
+                    {parts.map((part, idx) => {
+                      const match = part.match(/^\{\{([^}]+)\}\}$/);
+                      if (!match) return <RichText key={idx} text={part} />;
+                      const slotId = match[1];
+                      const slot = ch.slots.find((s) => s.id === slotId)!;
+                      const options = game.getAvailableTokens(slot.category);
+                      return (
+                        <select
+                          key={slotId}
+                          title={game.deductionAnswers[slotId] || slot.prompt}
+                          aria-label={slot.prompt}
+                          className={"slot-select" + (game.deductionAnswers[slotId] ? " filled" : "")}
+                          disabled={solved}
+                          value={game.deductionAnswers[slotId] ?? ""}
+                          onChange={(e) => {
+                            game.setDeductionSlot(slotId, e.target.value);
+                            update();
+                          }}
+                        >
+                          <option value="">[{slot.prompt}]</option>
+                          {options.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      );
+                    })}
+                  </p>
+
+                  <div className="chapter-footer">
+                    {!solved && (
+                      <button
+                        type="button"
+                        className="btn-accent"
+                        onClick={() => {
+                          game.verifyChapter(ch.id);
                           update();
                         }}
                       >
-                        <option value="">[{slot.prompt}]</option>
-                        {options.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
-                    );
-                  })}
-                </p>
-
-                <div className="chapter-footer">
-                  {!solved && (
-                    <button
-                      type="button"
-                      className="btn-accent"
-                      onClick={() => {
-                        game.verifyChapter(ch.id);
-                        update();
-                      }}
-                    >
-                      Verificar Capítulo {ch.number}
-                    </button>
-                  )}
-                  {game.chapterFeedback[ch.id] && (
-                    <small className={solved ? "ok-text" : "warn-text"}>
-                      {game.chapterFeedback[ch.id]}
-                    </small>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+                        Verificar Capítulo {ch.number}
+                      </button>
+                    )}
+                    {game.chapterFeedback[ch.id] && (
+                      <small className={solved ? "ok-text" : "warn-text"}>
+                        <RichText text={game.chapterFeedback[ch.id]} />
+                      </small>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
         </div>
       )}
 
@@ -278,7 +301,11 @@ export function DeductionBoard({
 
             {game.pinCards.length >= 2 && (
               <div className="connect-row">
-                <select aria-label="Cartão de origem" value={linkFrom} onChange={(e) => setLinkFrom(e.target.value)}>
+                <select
+                  aria-label="Cartão de origem"
+                  value={linkFrom}
+                  onChange={(e) => setLinkFrom(e.target.value)}
+                >
                   <option value="">Ligar cartão A...</option>
                   {game.pinCards.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -287,7 +314,8 @@ export function DeductionBoard({
                   ))}
                 </select>
                 <select
-                  aria-label="Relação" value={linkRel}
+                  aria-label="Relação"
+                  value={linkRel}
                   onChange={(e) => setLinkRel(e.target.value as PinRelation)}
                 >
                   {relations.map((r) => (
@@ -296,7 +324,11 @@ export function DeductionBoard({
                     </option>
                   ))}
                 </select>
-                <select aria-label="Cartão de destino" value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
+                <select
+                  aria-label="Cartão de destino"
+                  value={linkTo}
+                  onChange={(e) => setLinkTo(e.target.value)}
+                >
                   <option value="">ao cartão B...</option>
                   {game.pinCards.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -333,27 +365,69 @@ export function DeductionBoard({
                 const my = (y1 + y2) / 2 + 22;
                 const color = lnk.relation === "Contradiz" ? "#cf5249" : "#d9a84e";
                 return (
-                  <g key={lnk.id}>
+                  <g key={lnk.id} className="pin-wire-group">
                     <path
                       d={`M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`}
                       fill="none"
                       stroke={color}
-                      strokeWidth="2.4"
+                      strokeWidth="2.2"
                       strokeDasharray={lnk.relation === "Contradiz" ? "6 4" : undefined}
                     />
                     <rect
-                      x={mx - 38}
+                      x={mx - 44}
                       y={my - 15}
-                      width="76"
+                      width="88"
                       height="18"
-                      rx="4"
-                      fill="#121519ee"
+                      rx="1"
+                      fill="#121519f2"
                       stroke={color}
                       strokeWidth="1"
                     />
-                    <text x={mx} y={my - 2} fill="#ece9e1" fontSize="10.5" fontWeight="700" textAnchor="middle">
+                    <text
+                      x={mx - 6}
+                      y={my - 2}
+                      fill="#ece9e1"
+                      fontSize="10"
+                      fontWeight="700"
+                      textAnchor="middle"
+                    >
                       {lnk.relation}
                     </text>
+                    <g
+                      className="pin-wire-del"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Remover fio ${lnk.relation}`}
+                      onClick={() => {
+                        game.removePinLink(lnk.id);
+                        update();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          game.removePinLink(lnk.id);
+                          update();
+                        }
+                      }}
+                    >
+                      <rect
+                        x={mx + 29}
+                        y={my - 14}
+                        width="14"
+                        height="16"
+                        fill="transparent"
+                      />
+                      <text
+                        x={mx + 36}
+                        y={my - 2}
+                        fill="#e89a93"
+                        fontSize="11"
+                        fontWeight="800"
+                        textAnchor="middle"
+                      >
+                        ×
+                      </text>
+                    </g>
                   </g>
                 );
               })}
@@ -375,7 +449,9 @@ export function DeductionBoard({
                   game.moveCard(c.id, c.x + dx * 10, c.y + dy * 10);
                   update();
                   const card = e.currentTarget;
-                  requestAnimationFrame(() => card.scrollIntoView({ block: "nearest", inline: "nearest" }));
+                  requestAnimationFrame(() =>
+                    card.scrollIntoView({ block: "nearest", inline: "nearest" }),
+                  );
                 }}
                 className={
                   "pin-card " +
@@ -392,7 +468,11 @@ export function DeductionBoard({
                   const target = e.currentTarget;
                   target.setPointerCapture(e.pointerId);
                   target.onpointermove = (ev) => {
-                    game.moveCard(c.id, origX + (ev.clientX - startX), origY + (ev.clientY - startY));
+                    game.moveCard(
+                      c.id,
+                      origX + (ev.clientX - startX),
+                      origY + (ev.clientY - startY),
+                    );
                     update();
                   };
                   target.onpointerup = target.onpointercancel = () => {
@@ -400,6 +480,7 @@ export function DeductionBoard({
                   };
                 }}
               >
+                <span className="pin-tack" aria-hidden="true" />
                 <div className="pin-head">
                   <div>
                     <strong>{c.title}</strong>
@@ -408,7 +489,13 @@ export function DeductionBoard({
                   <button
                     type="button"
                     className="pin-wire-btn"
-                    aria-label={wireStart === c.id ? "Cancelar fio" : wireStart ? "Conectar fio aqui" : "Iniciar fio"}
+                    aria-label={
+                      wireStart === c.id
+                        ? "Cancelar fio"
+                        : wireStart
+                          ? "Conectar fio aqui"
+                          : "Iniciar fio"
+                    }
                     title={
                       wireStart === c.id
                         ? "Cancelar fio"
@@ -429,7 +516,9 @@ export function DeductionBoard({
                     {wireStart === c.id ? "●" : wireStart ? "⊕" : "○"}
                   </button>
                 </div>
-                <p>{c.excerpt}</p>
+                <p>
+                  <RichText text={c.excerpt} />
+                </p>
               </div>
             ))}
           </div>
@@ -438,67 +527,79 @@ export function DeductionBoard({
 
       {tab === "entrega" && (
         <div className="delivery-panel">
-          <h3>Fechamento da Operação Tabela Zero</h3>
+          <header className="manifest-head">
+            <h3>Fechamento da Operação Tabela Zero</h3>
+            <small>
+              {game.solvedChapters.size} de 6 capítulos confirmados
+            </small>
+          </header>
           <p className="literary">
-            Capítulos confirmados: <strong>{game.solvedChapters.size} de 6</strong> · Situação de Lia Vidal:{" "}
+            Situação de Lia Vidal:{" "}
             <strong>
               {game.flags.has("lia_saved") || game.discoveredClues.has("lia_rescued")
                 ? "Resgatada / Draga desviada ✓"
-                : game.discoveredClues.has("lia_sos_decoded") || game.discoveredClues.has("farol_discovered")
+                : game.discoveredClues.has("lia_sos_decoded") ||
+                    game.discoveredClues.has("farol_discovered")
                   ? "Em perigo no Farol Velho!"
                   : "Desaparecida (paradeiro ainda em apuração)"}
             </strong>
           </p>
 
-          <fieldset className="delivery-group">
-            <legend>Para quem entregar o Dossiê Final?</legend>
-            <label className="radio-opt">
-              <input
-                type="radio"
-                name="recipient"
-                checked={recipient === "mp"}
-                onChange={() => setRecipient("mp")}
-              />
-              <span>
-                <strong>Ministério Público + Arquivo da Chuva</strong> — Fura o bloqueio editorial e força prisão imediata.
-              </span>
-            </label>
-            <label className="radio-opt">
-              <input
-                type="radio"
-                name="recipient"
-                checked={recipient === "chuva"}
-                onChange={() => setRecipient("chuva")}
-              />
-              <span>
-                <strong>Vazamento Público no Arquivo da Chuva</strong> — Entrega a verdade direto aos moradores de Santa Bruma.
-              </span>
-            </label>
-            <label className="radio-opt">
-              <input
-                type="radio"
-                name="recipient"
-                checked={recipient === "helena"}
-                onChange={() => setRecipient("helena")}
-              />
-              <span>
-                <strong>Helena Prado · Jornal da Volta</strong> — Cumpre o contrato original com sua cliente.
-              </span>
-            </label>
-            {game.flags.has("viana_bribe_available") && (
-              <label className="radio-opt danger-opt">
+          <div className="gig-stage" role="radiogroup" aria-label="Para quem entregar o Dossiê Final?">
+            <div className="dossier-section-label">Para quem entregar o Dossiê Final?</div>
+            <div className="ruled-options">
+              <label className={"ruled-opt" + (recipient === "mp" ? " chosen" : "")}>
                 <input
                   type="radio"
                   name="recipient"
-                  checked={recipient === "viana_bribe"}
-                  onChange={() => setRecipient("viana_bribe")}
+                  checked={recipient === "mp"}
+                  onChange={() => setRecipient("mp")}
                 />
                 <span>
-                  <strong>Aceitar Acordo de Carlos Viana (+R$ 4.000)</strong> — Enterrar o dossiê e garantir sua sobrevivência.
+                  <strong>Ministério Público + Arquivo da Chuva</strong> — Fura o bloqueio editorial e força prisão imediata.
                 </span>
               </label>
-            )}
-          </fieldset>
+              <label className={"ruled-opt" + (recipient === "chuva" ? " chosen" : "")}>
+                <input
+                  type="radio"
+                  name="recipient"
+                  checked={recipient === "chuva"}
+                  onChange={() => setRecipient("chuva")}
+                />
+                <span>
+                  <strong>Vazamento Público no Arquivo da Chuva</strong> — Entrega a verdade direto aos moradores de Santa Bruma.
+                </span>
+              </label>
+              <label className={"ruled-opt" + (recipient === "helena" ? " chosen" : "")}>
+                <input
+                  type="radio"
+                  name="recipient"
+                  checked={recipient === "helena"}
+                  onChange={() => setRecipient("helena")}
+                />
+                <span>
+                  <strong>Helena Prado · Jornal da Volta</strong> — Cumpre o contrato original com sua cliente.
+                </span>
+              </label>
+              {game.flags.has("viana_bribe_available") && (
+                <label
+                  className={
+                    "ruled-opt danger-opt" + (recipient === "viana_bribe" ? " chosen" : "")
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="recipient"
+                    checked={recipient === "viana_bribe"}
+                    onChange={() => setRecipient("viana_bribe")}
+                  />
+                  <span>
+                    <strong>Aceitar Acordo de Carlos Viana (+R$ 4.000)</strong> — Enterrar o dossiê e garantir sua sobrevivência.
+                  </span>
+                </label>
+              )}
+            </div>
+          </div>
 
           {recipient !== "viana_bribe" && (
             <div className="delivery-checks">
@@ -521,20 +622,22 @@ export function DeductionBoard({
             </div>
           )}
 
-          <button
-            type="button"
-            className="btn-accent"
-            onClick={() => {
-              game.deliverFinalDossier({
-                recipient,
-                protectJoana,
-                protectMauro,
-              });
-              update();
-            }}
-          >
-            Publicar e Encerrar Operação
-          </button>
+          <div>
+            <button
+              type="button"
+              className="btn-accent"
+              onClick={() => {
+                game.deliverFinalDossier({
+                  recipient,
+                  protectJoana,
+                  protectMauro,
+                });
+                update();
+              }}
+            >
+              Publicar e Encerrar Operação
+            </button>
+          </div>
         </div>
       )}
     </div>

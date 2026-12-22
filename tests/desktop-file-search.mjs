@@ -63,7 +63,8 @@ try {
 
   // A discovered but locked host is selectable in Terminal, not readable in Arquivos.
   await page.locator("nav.dock-bar").getByRole("button", { name: "Terminal" }).click();
-  await page.locator(".win.active").getByRole("button", { name: "scan", exact: true }).click();
+  await page.locator(".win.active").getByLabel("Comando do terminal").fill("scan");
+  await page.keyboard.press("Enter");
   await page.getByLabel("Host do terminal").selectOption("srv-jan-stage.sb");
   await page.locator("nav.dock-bar").getByRole("button", { name: "Arquivos" }).click();
   const activeFiles = page.locator(".win.active");

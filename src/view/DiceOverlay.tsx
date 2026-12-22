@@ -51,13 +51,23 @@ function DieFace({ value, rolling }: { value: number; rolling: boolean }) {
         y="2"
         width="32"
         height="32"
-        rx="6"
-        fill="#ece8df"
-        stroke="#d9a84e"
-        strokeWidth="1.6"
+        rx="2"
+        fill="#ebe5d8"
+        stroke="#2a241b"
+        strokeWidth="1.5"
+      />
+      <rect
+        x="4"
+        y="4"
+        width="28"
+        height="28"
+        rx="1"
+        fill="none"
+        stroke="#c99b5244"
+        strokeWidth="1"
       />
       {pips.map(([cx, cy], idx) => (
-        <circle key={idx} cx={cx} cy={cy} r="2.8" fill="#171a1e" />
+        <circle key={idx} cx={cx} cy={cy} r="2.7" fill="#181613" />
       ))}
     </svg>
   );
@@ -107,38 +117,46 @@ export function DiceOverlay({
   const modSum = roll.modifiers.reduce((s, m) => s + m.value, 0);
 
   return (
-    <div className="dice-toast" role="status" aria-live="polite">
-      <div className="dice-toast-head">
-        <strong style={{ color }}>{sdef.name} · Teste 2d6</strong>
-        <button type="button" className="btn-mini" onClick={onClose} aria-label="Fechar rolagem">
-          ×
-        </button>
-      </div>
-      <div className="dice-row">
-        <DieFace value={shown[0]} rolling={!done} />
-        <span className="dice-op">+</span>
-        <DieFace value={shown[1]} rolling={!done} />
-        <span className="dice-op">
-          + {roll.skillValue}
-          {modSum !== 0 ? (modSum > 0 ? ` + ${modSum}` : ` - ${Math.abs(modSum)}`) : ""}
-        </span>
-        <span className="dice-eq">=</span>
-        <strong className={"dice-total " + (done ? (roll.success ? "ok" : "fail") : "")}>
-          {done ? roll.total : "?"}
-        </strong>
-        <small>/ {roll.target}</small>
-      </div>
-      {done && (
-        <div className={"dice-verdict " + (roll.success ? "ok" : "fail")}>
-          {roll.outcome === "critico"
-            ? "ACERTO CRÍTICO (6 + 6)!"
-            : roll.outcome === "desastre"
-              ? "OLHOS DE COBRA (1 + 1) — DESASTRE!"
-              : roll.success
-                ? "TESTE VENCIDO"
-                : "FALHA NO TESTE"}
+    <div
+      className="dice-toast"
+      role="status"
+      aria-live="polite"
+      style={{ ["--roll-ink" as string]: color }}
+    >
+      <div className="dice-spine" aria-hidden="true" />
+      <div className="dice-body">
+        <div className="dice-toast-head">
+          <strong style={{ color }}>{sdef.name} · Teste 2d6</strong>
+          <button type="button" className="btn-mini" onClick={onClose} aria-label="Fechar rolagem">
+            ×
+          </button>
         </div>
-      )}
+        <div className="dice-row">
+          <DieFace value={shown[0]} rolling={!done} />
+          <span className="dice-op">+</span>
+          <DieFace value={shown[1]} rolling={!done} />
+          <span className="dice-math">
+            + {roll.skillValue}
+            {modSum !== 0 ? (modSum > 0 ? ` + ${modSum}` : ` − ${Math.abs(modSum)}`) : ""}
+          </span>
+          <span className="dice-eq">=</span>
+          <strong className={"dice-total " + (done ? (roll.success ? "ok" : "fail") : "")}>
+            {done ? roll.total : "?"}
+          </strong>
+          <small className="dice-target">/ {roll.target}</small>
+        </div>
+        {done && (
+          <div className={"dice-verdict " + (roll.success ? "ok" : "fail")}>
+            {roll.outcome === "critico"
+              ? "ACERTO CRÍTICO (6 + 6)"
+              : roll.outcome === "desastre"
+                ? "OLHOS DE COBRA (1 + 1) — DESASTRE"
+                : roll.success
+                  ? "TESTE VENCIDO"
+                  : "FALHA NO TESTE"}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

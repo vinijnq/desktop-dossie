@@ -352,4 +352,47 @@ test("Deep economy: Heat Surge pricing, Office & Mk.II upgrades, Retainers, Inte
   assert.equal(restored.viceUses, 3);
 });
 
+test("Terminal CLI-only tools: tools, hosts, chaveiro, proxy, ghosttrace, exif, and cd", () => {
+  const g = new Game("forense");
+  g.startCampaign("forense");
+  g.cash = 3000;
 
+  assert.match(g.execute("estacao-local", "tools"), /netmap/i);
+  assert.match(g.execute("estacao-local", "hosts"), /estacao-local/);
+
+  // Buy CLI tools
+  assert.equal(g.buyTool("chaveiro").ok, true);
+  assert.equal(g.buyTool("proxychain").ok, true);
+  assert.equal(g.buyTool("ghosttrace").ok, true);
+
+  // Chaveiro CLI (scan discovers srv-jan-stage.sb first, spoiler-free)
+  assert.match(g.execute("estacao-local", "chaveiro --list"), /Nenhum hash capturado/i);
+  g.execute("estacao-local", "scan");
+  const listOut = g.execute("estacao-local", "chaveiro --list");
+  assert.match(listOut, /hash_stage_svc/);
+  const crackOut = g.execute("estacao-local", "chaveiro stage janela2021");
+  assert.match(crackOut, /svc_janela|Acesso concedido/i);
+  assert.ok(g.unlockedServers.has("srv-jan-stage.sb"));
+
+  // ProxyChain CLI
+  assert.match(g.execute("estacao-local", "proxy status"), /Tormenta|Cargas/i);
+  assert.match(g.execute("estacao-local", "proxy on"), /ATIVO/i);
+  assert.equal(g.proxyEnabled, true);
+  assert.match(g.execute("estacao-local", "proxy off"), /DESLIGAD|DESATIV/i);
+  assert.equal(g.proxyEnabled, false);
+
+  // GhostTrace CLI
+  g.heat = 55;
+  assert.match(g.execute("estacao-local", "ghosttrace"), /GhostTrace|Calor|rastro/i);
+  assert.ok(g.heat < 55);
+
+  // ExifScope CLI (forense starts with ExifScope free)
+  assert.match(g.execute("estacao-local", "exif mareviva-log.sb"), /EXIF|coment|HTML|Metadados|Porto|Dantas|viana/i);
+  assert.match(g.execute("estacao-local", "exif post-despedida-2347.eml"), /IP|23:47|EXIF|Metadados|cabec|Header|remetente/i);
+
+  // cd / pasta navigation
+  g.execute("estacao-local", "cd Trabalho");
+  assert.equal(g.machines["estacao-local"].state.folder, "Trabalho");
+  g.execute("estacao-local", "cd ..");
+  assert.equal(g.machines["estacao-local"].state.folder, "Fontes");
+});

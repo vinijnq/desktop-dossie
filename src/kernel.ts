@@ -224,28 +224,32 @@ const folderByName = (name: string) =>
   folders.find((f) => fold(f) === fold(name));
 
 export const terminalCommands = [
-  ["ajuda", "Listar comandos do terminal"],
+  ["ajuda", "Listar comandos disponíveis no terminal"],
   ["status", "Ver Dia, Turno, Calor, Proxy e host atual"],
-  ["scan", "Varrer rede / VLAN com NetMap"],
-  ["connect", "HOST [SENHA] · Conectar ou desbloquear servidor"],
-  ["proxy", "Ligar/desligar Tormenta ProxyChain"],
-  ["listar", "Listar arquivos da pasta atual"],
-  ["pasta", "Ir para Fontes, Trabalho ou Arquivo"],
+  ["tools", "Inventário de utilitários CLI e apps instalados"],
+  ["hosts", "Listar hosts descobertos, IPs, portas e estado"],
+  ["scan", "Varrer rede / VLAN com NetMap (alias: nmap)"],
+  ["connect", "HOST [SENHA] · Conectar/desbloquear servidor (alias: ssh)"],
+  ["chaveiro", "[--list | ALVO PALAVRA] · Quebrar hash OSINT (CLI)"],
+  ["proxy", "[status|on|off] · Tormenta ProxyChain 3 saltos (CLI)"],
+  ["ghosttrace", "Apagar rastros e neutralizar Expurgo (alias: wipe-log)"],
+  ["exif", "ARQUIVO|DOMINIO · Metadados EXIF e HTML oculto (CLI)"],
+  ["listar", "Listar arquivos da pasta atual (alias: ls)"],
+  ["pasta", "PASTA · Ir para Fontes, Trabalho ou Arquivo (alias: cd)"],
   ["voltar", "Voltar à pasta anterior"],
-  ["ler", "ARQUIVO · Ler conteúdo"],
-  ["buscar", "TERMO · Buscar nesta pasta"],
-  ["exif", "ARQUIVO · Inspecionar metadados com ExifScope"],
+  ["ler", "ARQUIVO · Ler conteúdo (alias: cat)"],
+  ["buscar", "TERMO · Buscar nesta pasta (alias: grep)"],
   ["diff", "ARQUIVO · Comparar versão com Comparador"],
   ["hexdump", "ARQUIVO · Decodificar hex com Espectro"],
-  ["crack", "ALVO PALAVRA · Quebrar hash com Chaveiro"],
   ["correlate", "HOST_A HOST_B · Cruzar logs com Traço"],
   ["clone", "mauro|corvo · Clonar token com Clonador"],
-  ["wipe-log", "Apagar rastros do host com GhostTrace"],
-  ["spoof-ais", "Desviar Draga Maré-IX para Doca Norte (em srv-draga-09.sb)"],
+  ["spoof-ais", "Desviar Draga Maré-IX (em srv-draga-09.sb)"],
   ["expurgo-kill", "Neutralizar bloqueio civil (em srv-clara-ops.sb)"],
   ["criar", "NOME TEXTO · Criar nota em Trabalho/Arquivo"],
   ["editar", "NOME TEXTO · Editar nota local"],
   ["logs", "Listar eventos do servidor atual"],
+  ["open", "APP · Abrir aplicativo gráfico instalado"],
+  ["clear", "Limpar buffer do terminal (alias: limpar)"],
 ] as const;
 
 export class VirtualMachine {
@@ -2037,14 +2041,75 @@ export class Game {
         this.expurgoActive ? "ALERTA: EXPURGO ATIVO!" : "Cadastro civil: normal",
       ].join("\n");
     }
-    if (cmd === "scan") {
-      const found = this.scanNetwork(host);
-      return found.length
-        ? `NetMap encontrou:\n${found.join("\n")}`
-        : `Nenhum novo nó alcançável diretamente de ${host}. Portas locais: ${serverMap[host].ports.join(", ")}.`;
+    if (cmd === "tools" || cmd === "ferramentas") {
+      const cliTools = toolsCatalog.filter((t) => t.interfaceMode === "cli");
+      const appTools = toolsCatalog.filter((t) => t.interfaceMode === "app");
+      const intTools = toolsCatalog.filter((t) => t.interfaceMode === "integrated");
+      const fmt = (t: (typeof toolsCatalog)[number]) => {
+        const owned = this.ownedTools.has(t.id);
+        const state = owned ? "[INSTALADA]" : `[LOJA R$ ${this.getEffectivePrice(t.cost)}]`;
+        const hint = t.interfaceMode === "cli" ? `cmd: ${t.cliCommand}` : t.appName ? `app: ${t.appName}` : "em Mensagens";
+        return `  ${state.padEnd(14)} ${t.name.padEnd(42)} (${hint})`;
+      };
+      return [
+        "[CLI · SOMENTE TERMINAL]",
+        ...cliTools.map(fmt),
+        "",
+        "[GUI · APLICATIVOS INDEPENDENTES]",
+        ...appTools.map(fmt),
+        "",
+        "[MÓDULO INTEGRADO]",
+        ...intTools.map(fmt),
+      ].join("\n");
     }
-    if (cmd === "proxy") {
-      if (!this.ownedTools.has("proxychain")) return "Compre Tormenta ProxyChain na Loja primeiro.";
+    if (cmd === "hosts" || (cmd === "nmap" && (arg === "--hosts" || arg === "-l"))) {
+      const discovered = serversCatalog.filter((s) => this.discoveredServers.has(s.id));
+      const rows = discovered.map((s) => {
+        const unlocked = this.unlockedServers.has(s.id);
+        const tag = s.id === host ? "*" : " ";
+        const state = unlocked ? "[ABERTO]  " : "[TRANCADO]";
+        return `${tag} ${state} ${s.id.padEnd(23)} ${s.ip.padEnd(15)} ${s.zone.padEnd(12)} portas: ${s.ports.join(", ")}`;
+      });
+      return [`HOSTS DESCOBERTOS (${discovered.length}/${serversCatalog.length}):`, ...rows].join("\n");
+    }
+    if (cmd === "scan" || cmd === "nmap" || cmd === "netmap") {
+      const found = this.scanNetwork(host);
+      if (found.length) {
+        return [
+          `[*] NetMap scan em ${host} (${serverMap[host].ip})...`,
+          `[+] Novos nós descobertos (${found.length}):`,
+          ...found.map((line) => `    ${line}`),
+        ].join("\n");
+      }
+      return [
+        `[*] NetMap scan em ${host} (${serverMap[host].ip}) concluído.`,
+        `Nenhum novo nó alcançável diretamente de ${host}. Portas locais: ${serverMap[host].ports.join(", ")}.`,
+      ].join("\n");
+    }
+    if (cmd === "proxy" || cmd === "tormenta" || cmd === "proxychain") {
+      const sub = fold(arg);
+      if (!this.ownedTools.has("proxychain")) {
+        return "[-] Tormenta ProxyChain não instalado. Compre na Loja do Cais Escuro (R$ 300).";
+      }
+      if (sub === "status" || sub === "-s") {
+        const mk2 = this.toolUpgrades.has("tormenta_v2") ? "Mk.II (+1 carga/Noite)" : "v1.0";
+        return [
+          `[*] Tormenta ProxyChain ${mk2}`,
+          `    Estado:  ${this.proxyEnabled ? "ATIVO" : "DESLIGADO"}`,
+          `    Cargas:  ${this.proxyCharges}`,
+          `    Rota:    ${this.proxyEnabled ? "127.0.0.1 -> 185.220.101.4 -> 198.51.100.88 -> saída-sb" : "direta (sem máscara)"}`,
+          `    Calor:   ${this.proxyEnabled ? "-55% por invasão" : "100% exposto"}`,
+        ].join("\n");
+      }
+      if (sub === "on" || sub === "enable" || sub === "1") {
+        if (this.proxyCharges <= 0) return "[-] Sem cargas de proxy. Recarregue na Loja (R$ 100).";
+        this.proxyEnabled = true;
+        return `[+] Tormenta ProxyChain ATIVO (${this.proxyCharges} cargas · 3 saltos mascarados).`;
+      }
+      if (sub === "off" || sub === "disable" || sub === "0") {
+        this.proxyEnabled = false;
+        return "[*] Tormenta ProxyChain DESLIGADO. Conexões sairão pelo IP real.";
+      }
       if (this.proxyCharges <= 0) return "Sem cargas de proxy. Recarregue na Loja (R$ 100).";
       this.proxyEnabled = !this.proxyEnabled;
       return `Tormenta ProxyChain ${this.proxyEnabled ? "ATIVADO" : "DESLIGADO"} (${this.proxyCharges} cargas).`;
@@ -2053,13 +2118,110 @@ export class Game {
       const target = serversCatalog.find((s) => fold(s.id) === fold(arg) || s.ip === arg);
       if (!target) return `Host '${arg}' não encontrado. Hosts conhecidos: ${[...this.discoveredServers].join(", ")}`;
       const res = this.connectServer(target.id, rest.join(" "));
-      return res.message;
+      return res.ok ? `[+] ${res.message}` : `[-] ${res.message}`;
+    }
+    if (cmd === "chaveiro" || cmd === "crack" || cmd === "john") {
+      if (!this.ownedTools.has("chaveiro")) {
+        return "[-] Chaveiro não instalado. Compre `Chaveiro · Quebrador OSINT` na Loja do Cais Escuro (R$ 350).";
+      }
+      const visible = hashTargets.filter(
+        (t) => this.discoveredServers.has(t.server) || this.crackedHashes.has(t.id),
+      );
+      if (!arg || arg === "--list" || arg === "-l" || arg === "list") {
+        if (!visible.length) {
+          return "[*] Nenhum hash capturado ainda. Faça `scan` no NetMap ou explore sites/arquivos para descobrir alvos cifrados.";
+        }
+        const mk2 = this.toolUpgrades.has("chaveiro_v2") ? "Mk.II (0% Calor em erro)" : "v1.0";
+        return [
+          `[*] Chaveiro OSINT ${mk2} — Hashes capturados (${visible.length}):`,
+          ...visible.map((t) => {
+            const cracked = this.crackedHashes.has(t.id);
+            return [
+              `  ${cracked ? "[ABERTO] " : "[CIFRADO]"} ${t.id.padEnd(20)} ${t.server}`,
+              `            ${t.hashPreview}`,
+              `            ${cracked ? t.decryptedPreview : `Dica: ${t.hint}`}`,
+            ].join("\n");
+          }),
+          "",
+          "Uso: chaveiro <id|servidor> <palavra-chave>",
+        ].join("\n");
+      }
+      const needle = norm(arg);
+      const target =
+        hashTargets.find((h) => norm(h.id) === needle) ??
+        hashTargets.find((h) => norm(h.id).includes(needle) || norm(h.server).includes(needle));
+      if (!target) {
+        return `[-] Alvo de hash '${arg}' não encontrado. Execute 'chaveiro --list' para ver os alvos.`;
+      }
+      const word = rest.join(" ");
+      if (!word) {
+        return `[-] Informe uma palavra-chave OSINT.\nUso: chaveiro ${target.id} <palavra-chave>\nDica: ${target.hint}`;
+      }
+      const res = this.crackHash(target.id, word);
+      return res.ok
+        ? `[*] Testando '${word}' em ${target.id} (${target.server})...\n[+] CRACKED! ${res.message}`
+        : `[*] Testando '${word}' em ${target.id} (${target.server})...\n[-] ${res.message}`;
+    }
+    if (cmd === "exif" || cmd === "exifscope") {
+      if (!this.ownedTools.has("exifscope")) {
+        return "[-] ExifScope não instalado. Compre na Loja do Cais Escuro (R$ 250).";
+      }
+      if (!arg || arg === "--list" || arg === "-l") {
+        const exifFiles = this.unlockedServers.has(host)
+          ? m.state.disk.filter((f) => f.exif).map((f) => `  ${f.name}`)
+          : [];
+        const sites = [...this.discoveredWebsites].map((d) => `  ${d}`);
+        return [
+          `[*] ExifScope CLI — Uso: exif <arquivo|dominio.sb>`,
+          `Arquivos com metadados em ${host}:`,
+          ...(exifFiles.length ? exifFiles : ["  (nenhum neste host ou host bloqueado)"]),
+          `Sites descobertos:`,
+          ...sites,
+        ].join("\n");
+      }
+      const cleanDomain = arg.trim().replace(/^https?:\/\//i, "").replace(/^onion:\/\//i, "").replace(/\/.*$/, "");
+      if (websiteMap[cleanDomain]) {
+        const res = this.inspectWebsite(cleanDomain);
+        if (!res.ok) return `[-] ${res.message}`;
+        const out = [`[*] ExifScope · ${cleanDomain}`];
+        if (res.comment) out.push(`HTML comment:\n  ${res.comment}`);
+        if (res.exif) {
+          out.push("EXIF / Metadados:");
+          for (const [k, v] of Object.entries(res.exif)) out.push(`  ${k.padEnd(18)} ${v}`);
+        }
+        if (!res.comment && !res.exif) out.push(res.message);
+        return out.join("\n");
+      }
+      if (!this.unlockedServers.has(host)) {
+        return `Sem acesso autenticado em ${host}. Use: connect ${host} SENHA`;
+      }
+      const res = this.inspectFileExif(host, arg);
+      if (!res.ok) return `[-] ${res.message}`;
+      return [
+        `[*] ExifScope · ${host}/${arg}`,
+        ...Object.entries(res.exif!).map(([k, v]) => `  ${k.padEnd(18)} ${v}`),
+      ].join("\n");
+    }
+    if (cmd === "ghosttrace" || cmd === "wipe-log") {
+      const res = this.runGhostTrace(host);
+      if (!res.ok) return `[-] ${res.message}`;
+      return [
+        `[*] GhostTrace em ${host}...`,
+        `    scrub /var/log/auth.log   [OK]`,
+        `    scrub /var/log/syslog     [OK]`,
+        `    scrub /var/log/audit.log  [OK]`,
+        `[+] ${res.message}`,
+      ].join("\n");
     }
     if (!this.unlockedServers.has(host)) {
       return `Sem acesso autenticado em ${host}. Use: connect ${host} SENHA`;
     }
-    if (cmd === "pasta") {
+    if (cmd === "pasta" || cmd === "cd") {
       if (!arg) return m.state.folder;
+      if (arg === "..") {
+        m.history(false);
+        return m.state.folder;
+      }
       const dest = folderByName(arg);
       if (!dest) return "Pastas: " + folders.join(", ");
       m.navigate(dest);
@@ -2093,11 +2255,6 @@ export class Game {
       ];
       return hits.length ? hits.join("\n") : "Nenhum resultado.";
     }
-    if (cmd === "exif") {
-      const res = this.inspectFileExif(host, arg);
-      if (!res.ok) return res.message;
-      return Object.entries(res.exif!).map(([k, v]) => `${k}: ${v}`).join("\n");
-    }
     if (cmd === "diff") {
       const res = this.runDiff(host, arg);
       if (!res.ok) return res.message;
@@ -2106,10 +2263,6 @@ export class Game {
     if (cmd === "hexdump") {
       const res = this.decodeWithEspectro(host, arg);
       return res.ok ? `SINAL DECODIFICADO:\n${res.decoded}` : res.message;
-    }
-    if (cmd === "crack") {
-      const res = this.crackHash(arg, rest.join(" "));
-      return res.message;
     }
     if (cmd === "correlate") {
       const targetA = serversCatalog.find((s) => fold(s.id) === fold(arg))?.id ?? host;
@@ -2121,19 +2274,17 @@ export class Game {
       if (fold(arg).includes("corvo") || fold(arg).includes("dario")) return this.cloneDevice("corvo_burner").message;
       return "Use: clone mauro  ou  clone corvo";
     }
-    if (cmd === "wipe-log") {
-      return this.runGhostTrace(host).message;
-    }
     if (cmd === "spoof-ais") {
       if (host !== "srv-draga-09.sb") return "Este comando só funciona conectado em `srv-draga-09.sb`.";
-      return this.spoofAisDivert().message;
+      const res = this.spoofAisDivert();
+      return res.ok ? `[*] TX NMEA/AIS !AIVDM,1,1,,B,177KQJ5000G?tO\`K>RA1wUbN0TKH,0*5C\n[+] ${res.message}` : `[-] ${res.message}`;
     }
     if (cmd === "expurgo-kill") {
       if (host !== "srv-clara-ops.sb") return "Conecte-se em `srv-clara-ops.sb` para executar `expurgo-kill`.";
       this.expurgoActive = false;
       this.heat = Math.max(0, this.heat - 40);
       this.flags.add("expurgo_neutralized");
-      return "EXPURGO DESARMADO DIRETAMENTE NO COFRE OPS! Seu cadastro civil está salvo.";
+      return "[*] Enviando SIGTERM para daemon expurgo-script.sh...\n[+] EXPURGO DESARMADO DIRETAMENTE NO COFRE OPS! Seu cadastro civil está salvo.";
     }
     if (cmd === "logs") {
       return m.state.log.map((l) => `${l.time}  #${l.pid}  ${l.text}`).reverse().join("\n");
@@ -2148,7 +2299,7 @@ export class Game {
       });
       return res.error || `Salvo: ${res.file!.folder}/${res.file!.name}`;
     }
-    return "Comando desconhecido · digite ajuda";
+    return `Comando desconhecido: '${cmdRaw}' · digite 'ajuda'`;
   }
 
   // --- Characters, Borrowed Devices & 2d6 Checks ---

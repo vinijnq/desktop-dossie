@@ -388,7 +388,10 @@ export function CommsApp({
                             {info.modifiers.length > 0 && !info.completed && (
                               <span className="mod-list">
                                 {info.modifiers
-                                  .map((mod) => `${mod.value > 0 ? `+${mod.value}` : mod.value} ${mod.label}`)
+                                  .map(
+                                    (mod) =>
+                                      `${mod.value > 0 ? `+${mod.value}` : mod.value} ${mod.label.replace(/`/g, "")}`,
+                                  )
                                   .join("  /  ")}
                               </span>
                             )}

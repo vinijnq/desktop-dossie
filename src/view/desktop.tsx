@@ -1,14 +1,19 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Game, saveKey, saveSlotKey, type RollResult, type SaveSlotId, type ServerId } from "../kernel";
+import { toolsCatalog } from "../case/servers";
 import { attributeMap, skillMap } from "../rpg/skills";
 import { isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
 import { Menu, below, type Anchor } from "./Menu";
 import Frame, { narrowScreen, type Action, type Panel } from "./Frame";
-import { apps, Icon, Waves, type App } from "./icons";
+import { apps, baseApps, Icon, toolApps, Waves, type App } from "./icons";
 import { Harbor } from "./Harbor";
 import { BrowserApp } from "./BrowserApp";
-import { HackWorkbench } from "./HackWorkbench";
+import { NetMapApp } from "./tools/NetMapApp";
+import { ComparadorApp } from "./tools/ComparadorApp";
+import { EspectroApp } from "./tools/EspectroApp";
+import { TracoApp } from "./tools/TracoApp";
+import { ClonadorApp } from "./tools/ClonadorApp";
 import { FilesApp, TerminalApp } from "./StationTools";
 import { CommsApp } from "./CommsApp";
 import { GigsApp, ShopApp } from "./EconomyApp";
@@ -18,6 +23,7 @@ import { DiceOverlay } from "./DiceOverlay";
 import { ConfigModal } from "./ConfigModal";
 import { loadStoredOpenRouterKey, loadStoredOpenRouterPrefs } from "./openrouter-storage";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
+import { RichText } from "./RichText";
 import { sound } from "./sound";
 
 const ALL_SLOTS: readonly SaveSlotId[] = ["autosave", "slot1", "slot2", "slot3"];
@@ -249,14 +255,14 @@ function Desktop() {
         const visible = panels.filter((p) => !p.min);
         if (visible.length > 1) action(visible[0].name);
       } else if (/^[1-9]$/.test(k)) {
-        const target = apps[Number(k) - 1];
+        const target = baseApps[Number(k) - 1];
         if (target) {
           e.preventDefault();
           action(target);
         }
       } else if (k === "0") {
         e.preventDefault();
-        action(apps[9]);
+        action(baseApps[9]);
       }
     };
     addEventListener("keydown", onKey);
@@ -266,6 +272,10 @@ function Desktop() {
   const unreadCount = Object.entries(game.npcs).filter(
     ([id, st]) => game.unlockedNpcs.has(id as keyof typeof game.npcs) && st.unread,
   ).length;
+
+  const ownedToolApps = toolApps.filter((appName) =>
+    toolsCatalog.some((t) => t.appName === appName && game.ownedTools.has(t.id)),
+  );
 
   const aiModelOk = !game.aiConfig.model.trim() || isNpcModel(game.aiConfig.model.trim());
   const aiKeyReady = Boolean(
@@ -305,15 +315,48 @@ function Desktop() {
       case "Navegador":
         return <BrowserApp game={game} update={update} openApp={(a) => action(a)} />;
       case "Arquivos":
-        return <FilesApp showPin={showPin} game={game} host={host} setHost={setHost} update={update} />;
+        return (
+          <FilesApp
+            showPin={showPin}
+            openApp={(a) => action(a)}
+            game={game}
+            host={host}
+            setHost={setHost}
+            update={update}
+          />
+        );
       case "Terminal":
-        return <TerminalApp game={game} host={host} setHost={setHost} update={update} />;
-      case "Ferramentas":
-        return <HackWorkbench game={game} activeHost={host} setHost={setHost} update={update} />;
+        return (
+          <TerminalApp
+            game={game}
+            host={host}
+            setHost={setHost}
+            update={update}
+            openApp={(a) => action(a)}
+          />
+        );
+      case "NetMap":
+        return (
+          <NetMapApp
+            game={game}
+            activeHost={host}
+            setHost={setHost}
+            update={update}
+            openApp={(a) => action(a)}
+          />
+        );
+      case "Comparador":
+        return <ComparadorApp game={game} update={update} showPin={showPin} />;
+      case "Espectro":
+        return <EspectroApp game={game} update={update} showPin={showPin} />;
+      case "Traço":
+        return <TracoApp game={game} update={update} />;
+      case "Clonador":
+        return <ClonadorApp game={game} update={update} openApp={(a) => action(a)} />;
       case "Bicos":
         return <GigsApp game={game} update={update} />;
       case "Loja":
-        return <ShopApp game={game} update={update} />;
+        return <ShopApp game={game} update={update} openApp={(a) => action(a)} />;
       case "Ficha RPG":
         return <RpgSheetApp game={game} update={update} />;
       case "Mural":
@@ -327,6 +370,35 @@ function Desktop() {
           />
         );
     }
+  }
+
+  function renderDockButton(name: App, shortcut?: string) {
+    const open = panels.find((p) => p.name === name);
+    const isCurrent = active?.name === name;
+    const badge =
+      name === "Mensagens" && unreadCount > 0
+        ? String(unreadCount)
+        : name === "Ficha RPG" && game.skillPoints > 0
+          ? `+${game.skillPoints}`
+          : name === "Mural" && game.solvedChapters.size > 0
+            ? `${game.solvedChapters.size}/6`
+            : "";
+    return (
+      <button
+        key={name}
+        type="button"
+        data-app={name}
+        className={(isCurrent ? "current-app" : "") + (open ? " open-app" : "")}
+        title={shortcut ? `${name} (${shortcut})` : name}
+        aria-label={name}
+        aria-current={isCurrent || undefined}
+        onClick={() => action(name, isCurrent ? "min" : "focus")}
+      >
+        <Icon app={name} />
+        <span>{name}</span>
+        {badge && <em className="dock-badge">{badge}</em>}
+      </button>
+    );
   }
 
   return (
@@ -428,11 +500,18 @@ function Desktop() {
 
       {menu && (
         <Menu label="Santa Bruma" anchor={menu} dismiss={() => setMenu(null)}>
-          {apps.map((name, idx) => (
+          {baseApps.map((name, idx) => (
             <button key={name} type="button" role="menuitem" onClick={() => action(name)}>
               <Icon app={name} />
               <span>{name}</span>
               <small>Alt+{idx === 9 ? 0 : idx + 1}</small>
+            </button>
+          ))}
+          {ownedToolApps.length > 0 && <hr />}
+          {ownedToolApps.map((name) => (
+            <button key={name} type="button" role="menuitem" onClick={() => action(name)}>
+              <Icon app={name} />
+              <span>{name}</span>
             </button>
           ))}
           <hr />
@@ -581,7 +660,9 @@ function Desktop() {
 
       {eventResult && !game.activeEvent && (
         <div className="event-toast" role="status">
-          <span className="event-toast-copy">{eventResult}</span>
+          <span className="event-toast-copy">
+            <RichText text={eventResult} />
+          </span>
           <button type="button" className="reel-dismiss" onClick={() => setEventResult("")}>
             OK
           </button>
@@ -700,33 +781,11 @@ function Desktop() {
       )}
 
       <nav className="dock-bar" aria-label="Aplicativos">
-        {apps.map((name) => {
-          const open = panels.find((p) => p.name === name);
-          const isCurrent = active?.name === name;
-          const badge =
-            name === "Mensagens" && unreadCount > 0
-              ? String(unreadCount)
-              : name === "Ficha RPG" && game.skillPoints > 0
-                ? `+${game.skillPoints}`
-                : name === "Mural" && game.solvedChapters.size > 0
-                  ? `${game.solvedChapters.size}/6`
-                  : "";
-          return (
-            <button
-              key={name}
-              type="button"
-              className={(isCurrent ? "current-app" : "") + (open ? " open-app" : "")}
-              title={`${name} (Alt+${(apps.indexOf(name) + 1) % 10})`}
-              aria-label={name}
-              aria-current={isCurrent || undefined}
-              onClick={() => action(name, isCurrent ? "min" : "focus")}
-            >
-              <Icon app={name} />
-              <span>{name}</span>
-              {badge && <em className="dock-badge">{badge}</em>}
-            </button>
-          );
-        })}
+        {baseApps.map((name, idx) =>
+          renderDockButton(name, `Alt+${idx === 9 ? 0 : idx + 1}`),
+        )}
+        {ownedToolApps.length > 0 && <span className="dock-sep" aria-hidden="true" />}
+        {ownedToolApps.map((name) => renderDockButton(name))}
       </nav>
     </main>
   );

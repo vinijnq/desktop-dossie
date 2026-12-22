@@ -1,17 +1,26 @@
 import React from "react";
 
-export const apps = [
+export const baseApps = [
   "Contrato",
   "Mensagens",
   "Navegador",
   "Arquivos",
   "Terminal",
-  "Ferramentas",
+  "NetMap",
   "Bicos",
   "Loja",
   "Ficha RPG",
   "Mural",
 ] as const;
+
+export const toolApps = [
+  "Comparador",
+  "Espectro",
+  "Traço",
+  "Clonador",
+] as const;
+
+export const apps = [...baseApps, ...toolApps] as const;
 
 export type App = (typeof apps)[number];
 
@@ -27,12 +36,24 @@ const paths = {
   relogio: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM12 7v5l3 2",
   nota: "M4 5h16v10l-5 5H4zM15 20v-5h5M8 10h8",
   passo: "M5 6l6 6-6 6m8-12 6 6-6 6",
+  voltar: "M15 18l-6-6 6-6",
+  avancar: "M9 18l6-6-6-6",
+  recarregar: "M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4",
+  codigo: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+  fechar: "M6 6l12 12M18 6l-12 12",
+  maisJanela: "M12 5v14M5 12h14",
+  escudo: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z",
+  arquivoWeb: "M4 19h16M5 16l2-7m4 7V6m4 10V9m4 7l1-5M3 5h18",
   Contrato: "M5 2.5H14L19 7.5V21.5H5ZM14 3V8H19M9 12H15M9 16H13",
   Mensagens: "M2.5 5H21.5V19H2.5ZM3 6L12 13L21 6M3 18L9 11M21 18L15 11",
   Navegador: "M12 2.5A9.5 9.5 0 1 0 12 21.5A9.5 9.5 0 1 0 12 2.5ZM2.5 12H21.5M12 2.5C15 6 15 18 12 21.5M12 2.5C9 6 9 18 12 21.5",
   Arquivos: "M2 6Q2 4 4 4H9L11.5 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18ZM2 10H22",
   Terminal: "M2 4H22V20H2ZM6 9L9.5 12L6 15M12 15H17",
-  Ferramentas: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.1-2.1z",
+  NetMap: "M12 5a2.5 2.5 0 1 0 0 .01ZM5 17a2.5 2.5 0 1 0 0 .01ZM19 17a2.5 2.5 0 1 0 0 .01ZM10.7 7.1L6.3 14.9M13.3 7.1L17.7 14.9M7.5 17h9",
+  Comparador: "M3 4h8v16H3ZM13 4h8v16h-8ZM5.5 9h3M5.5 13h3M15.5 9h3M15.5 13h3",
+  Espectro: "M3 12h3l2-6 3 12 3-10 2 7 2-3h3",
+  "Traço": "M3 8h18M3 16h18M8 5v6M16 13v6M12 10v4",
+  Clonador: "M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 8h6M9 12h6M12 16h.01",
   Bicos: "M4 6H20V20H4ZM8 6V4H16V6M8 12H16M8 16H13",
   Loja: "M3 7H21L19 19H5ZM7 7V5A5 5 0 0 1 17 5V7",
   "Ficha RPG": "M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8ZM4 20c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5",
