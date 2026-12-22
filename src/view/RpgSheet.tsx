@@ -266,44 +266,48 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
             </button>
           </header>
 
-          <section className="lore-origin">
-            <h4>{profile.originTitle}</h4>
-            <p className="literary">{profile.whyThisProfession}</p>
-            <p className="lore-debt">
-              <strong>Situação financeira:</strong> {profile.debtSummary}
-            </p>
-          </section>
+          <div className="lore-spread">
+            <div className="lore-main-col">
+              <section className="lore-origin">
+                <h4>{profile.originTitle}</h4>
+                <p className="literary">{profile.whyThisProfession}</p>
+                <p className="lore-debt">
+                  <strong>Situação financeira:</strong> {profile.debtSummary}
+                </p>
+              </section>
 
-          <section className="lore-ledger" aria-label="Vantagem e defeito do perfil">
-            <div className="lore-ledger-col perk">
-              <div className="lore-ledger-label">Vantagem ativa</div>
-              <strong>{profile.perkTitle}</strong>
-              <p>{profile.perkDesc}</p>
+              <section className="lore-ledger" aria-label="Vantagem e defeito do perfil">
+                <div className="lore-ledger-col perk">
+                  <div className="lore-ledger-label">Vantagem ativa</div>
+                  <strong>{profile.perkTitle}</strong>
+                  <p>{profile.perkDesc}</p>
+                </div>
+                <div className="lore-ledger-col flaw">
+                  <div className="lore-ledger-label">Defeito crônico</div>
+                  <strong>{profile.flawTitle}</strong>
+                  <p>{profile.flawDesc}</p>
+                </div>
+              </section>
             </div>
-            <div className="lore-ledger-col flaw">
-              <div className="lore-ledger-label">Defeito crônico</div>
-              <strong>{profile.flawTitle}</strong>
-              <p>{profile.flawDesc}</p>
-            </div>
-          </section>
 
-          <section className="lore-memories">
-            <div className="lore-memories-head">
-              <h4>Memórias &amp; Decisões Internas</h4>
-              <span>{game.personalMemories.length} registradas</span>
-            </div>
-            {game.personalMemories.length > 0 ? (
-              <ol className="memory-list">
-                {game.personalMemories.map((mem, idx) => (
-                  <li key={idx}>{mem}</li>
-                ))}
-              </ol>
-            ) : (
-              <p className="muted-note">
-                Abra um Monólogo Interno (aqui ou no Fluxo Mental) para discutir com sua própria cabeça e registrar decisões nesta folha.
-              </p>
-            )}
-          </section>
+            <aside className="lore-memories">
+              <div className="lore-memories-head">
+                <h4>Memórias &amp; Decisões</h4>
+                <span>{game.personalMemories.length} registradas</span>
+              </div>
+              {game.personalMemories.length > 0 ? (
+                <ol className="memory-list">
+                  {game.personalMemories.map((mem, idx) => (
+                    <li key={idx}>{mem}</li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="muted-note">
+                  Abra um Monólogo Interno (aqui ou no Fluxo Mental) para discutir com sua própria cabeça e registrar decisões nesta folha.
+                </p>
+              )}
+            </aside>
+          </div>
         </article>
       )}
     </div>
