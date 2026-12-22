@@ -59,6 +59,9 @@ export type ToolDef = Readonly<{
   subtitle: string;
   cost: number;
   starter?: boolean;
+  interfaceMode: "app" | "cli" | "integrated";
+  appName?: string;
+  cliCommand?: string;
   description: string;
   usageHint: string;
 }>;

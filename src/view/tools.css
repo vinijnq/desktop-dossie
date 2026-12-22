@@ -1,0 +1,1065 @@
+/* 5 Distinct Real-Software Tool Identities + Real Unix Terminal Emulator */
+
+.netmap-app,
+.espectro-app,
+.comparador-app,
+.traco-app,
+.clonador-app,
+.terminal-app {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.tool-topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.tool-meta {
+  font-size: 11.5px;
+  color: #8f9ba6;
+}
+
+.tool-status-btn {
+  padding: 3px 8px;
+  border: 1px solid #2dd4bf33;
+  background: #040b0f;
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #a6cfd1;
+}
+
+.tool-status-btn:enabled:hover {
+  background: #0b242a;
+  color: #e6fffb;
+}
+
+.tool-flag {
+  font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 2px 7px;
+  border: 1px solid;
+}
+.tool-flag.ok { color: #6ee7b7; border-color: #2dd4bf66; background: #0f2c27; }
+.tool-flag.warn { color: #f3c46b; border-color: #d4a14a66; background: #261e10; }
+
+.seg-toggle {
+  display: inline-flex;
+  border: 1px solid #ffffff22;
+  background: #00000033;
+}
+.seg-toggle button {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  color: #a6b2bd;
+  border-radius: 0;
+}
+.seg-toggle button + button {
+  border-left: 1px solid #ffffff1a;
+}
+
+.tool-console-pane {
+  flex: none;
+  max-height: 92px;
+  overflow-y: auto;
+  padding: 7px 12px;
+  background: #05080b;
+  border-top: 1px solid #ffffff1c;
+  font: 400 11.5px/1.48 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.tool-console-pane pre { margin: 0; font: inherit; white-space: pre-wrap; }
+
+.mono-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.t-ok { color: #6ee7b7; }
+.t-warn { color: #f3c46b; }
+.t-err { color: #ef837a; }
+.t-sea { color: #5eead4; }
+.t-cmd { color: #7dd3fc; }
+.t-muted { color: #8c98a4; }
+
+.tool-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.tool-table th {
+  text-align: left;
+  padding: 7px 10px;
+  font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #8895a3;
+  border-bottom: 1px solid #ffffff1c;
+  background: #00000028;
+}
+.tool-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #ffffff0d;
+  color: #d6dde4;
+}
+.tool-table.compact th,
+.tool-table.compact td { padding: 5px 8px; font-size: 11.5px; }
+.tool-table tbody tr { cursor: pointer; }
+.tool-table tbody tr:hover { background: #ffffff0a; }
+.tool-table tbody tr.selected { background: #14363c; }
+
+/* ============================================================
+   1. NETMAP — Pelagic Maritime NOC / VLAN Cartographer
+   ============================================================ */
+.netmap-app {
+  background: #061117;
+  color: #d5ecee;
+}
+
+.nm-topbar {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: #0a1b24;
+  border-bottom: 1px solid #2dd4bf38;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nm-wordmark {
+  font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  color: #5eead4;
+}
+
+.nm-nic {
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #87c4cc;
+  padding: 2px 7px;
+  background: #040c10;
+  border: 1px solid #2dd4bf28;
+}
+
+.nm-seg button.active {
+  background: #0f3b40;
+  color: #ccfbf1;
+}
+
+.nm-scan-btn {
+  padding: 5px 11px;
+  background: #14b8a6;
+  color: #041316;
+  font: 700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  border: 1px solid #2dd4bf;
+  border-radius: 0;
+}
+.nm-scan-btn:enabled:hover {
+  background: #2dd4bf;
+  color: #041316;
+}
+
+.netmap-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 306px;
+}
+
+.netmap-canvas-pane {
+  min-width: 0;
+  overflow: auto;
+  background: #061117;
+  display: flex;
+  flex-direction: column;
+}
+
+.netmap-svg {
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  display: block;
+}
+
+.nm-node { cursor: pointer; outline: none; }
+.nm-node:focus-visible rect:first-of-type { stroke: #5eead4; stroke-width: 2; }
+.nm-table-wrap { overflow: auto; flex: 1; }
+
+.netmap-inspector {
+  border-left: 1px solid #2dd4bf2a;
+  background: #08161e;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.nm-insp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #2dd4bf22;
+}
+.nm-insp-head h3 {
+  margin: 0 0 2px;
+  font: 700 13.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #e6fffb;
+}
+.nm-insp-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #b5ced2;
+}
+.nm-section-label {
+  font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #5ea0a8;
+  margin-bottom: 5px;
+}
+.nm-heat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid #2dd4bf1c;
+  border-bottom: 1px solid #2dd4bf1c;
+  font-size: 12px;
+  color: #9ec0c4;
+}
+.nm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.nm-actions button {
+  white-space: normal;
+  font-size: 11.5px;
+  padding: 6px 8px;
+  border-radius: 0;
+}
+.nm-auth-form { display: flex; flex-direction: column; gap: 7px; }
+.nm-auth-form label { font-size: 11.5px; color: #9fc2c7; }
+.nm-auth-row { display: flex; gap: 6px; }
+.nm-auth-row input { flex: 1; min-width: 0; border-radius: 0; }
+.nm-hint { font-size: 11.5px; color: #8daeb3; line-height: 1.45; }
+.nm-cli-callout {
+  padding: 8px 10px;
+  background: #040b0f;
+  border-left: 2px solid #f5b951;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #d6e4e6;
+}
+.nm-cli-callout code {
+  color: #f5b951;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  word-break: break-all;
+}
+
+/* ============================================================
+   2. ESPECTRO — Rack-Mount Lab Oscilloscope & ImHex Workbench
+   ============================================================ */
+.espectro-app {
+  background: #141512;
+  color: #dde0d5;
+}
+
+.esp-chassis-bar {
+  flex: none;
+  min-height: 42px;
+  padding: 6px 14px;
+  background: linear-gradient(180deg, #21241f 0%, #191b17 100%);
+  border-bottom: 2px solid #0b0c09;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.esp-stencil {
+  font: 800 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.14em;
+  color: #e6e8dc;
+}
+
+.esp-led-badge {
+  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  background: #0a0c09;
+  border: 1px solid #3c4636;
+  color: #f5a623;
+}
+
+.esp-seg {
+  border-color: #394034;
+  background: #0d0e0b;
+}
+.esp-seg button.active {
+  background: #2b3326;
+  color: #b7f5c9;
+}
+
+.esp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.esp-meter-deck {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.esp-led-screen {
+  padding: 8px 11px;
+  background: #090b08;
+  border: 1px solid #2c3528;
+  box-shadow: inset 0 1px 6px #000000aa;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.esp-led-screen span {
+  font: 700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  color: #6b7d64;
+}
+.esp-led-screen strong {
+  font: 700 18px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #ecefe4;
+}
+.esp-led-screen strong.esp-small-strong {
+  font-size: 12px;
+  padding-top: 4px;
+}
+.esp-led-screen em {
+  font-style: normal;
+  font-size: 11px;
+  color: #7c8d75;
+}
+.crt-ok { color: #63e28b !important; }
+.crt-warn { color: #f5a623 !important; }
+.crt-hi { color: #a7f3d0 !important; }
+
+.esp-scope-box {
+  border: 2px solid #282e24;
+  background: #080b07;
+  box-shadow: inset 0 0 24px #000000cc;
+}
+.esp-svg { width: 100%; height: auto; display: block; }
+
+.esp-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #1a1c17;
+  border: 1px solid #30362b;
+}
+.esp-controls label { font-size: 12px; color: #c7cbbe; }
+.esp-slider-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.esp-slider-bar input[type="range"] { flex: 1 1 180px; accent-color: #f5a623; }
+
+.esp-step-btn {
+  padding: 5px 10px;
+  background: #22261e;
+  border: 1px solid #3f4739;
+  color: #e4e8db;
+  font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  border-radius: 0;
+}
+.esp-step-btn:enabled:hover { background: #31382c; color: #fff; }
+
+.esp-apply-btn {
+  padding: 6px 13px;
+  background: #f5a623;
+  border: 1px solid #ffbd4a;
+  color: #14120c;
+  font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  border-radius: 0;
+}
+.esp-apply-btn:enabled:hover { background: #ffbc47; color: #14120c; }
+
+.esp-result-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-left: 3px solid #63e28b;
+  background: #101d12;
+}
+.esp-result-box p { margin: 4px 0 0; font-size: 13px; color: #e2f5e6; }
+.esp-decoded {
+  display: block;
+  margin-top: 4px;
+  font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #a6f4bc;
+  word-break: break-all;
+}
+.esp-empty {
+  padding: 28px 18px;
+  border: 1px dashed #3e4738;
+  color: #a8ad9e;
+}
+.esp-empty h3 { margin: 0 0 6px; color: #eef1e6; }
+
+/* ImHex 16-Byte Grid */
+.hex-table-wrap {
+  border: 1px solid #30372b;
+  background: #080a07;
+  overflow: auto;
+  max-height: 270px;
+}
+.hex-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 11.5px/1.62 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.hex-table th {
+  position: sticky;
+  top: 0;
+  text-align: left;
+  padding: 5px 10px;
+  background: #1b1e18;
+  border-bottom: 1px solid #363e30;
+  color: #84917e;
+  font-size: 10px;
+}
+.hex-col-hdr span {
+  display: inline-block;
+  width: 19px;
+  text-align: center;
+}
+.hex-col-hdr span.hex-gap { margin-left: 8px; }
+.hex-table td { padding: 2px 10px; white-space: nowrap; }
+.hex-table tbody tr { cursor: pointer; }
+.hex-table tbody tr:hover { background: #ffffff0a; }
+.hex-table tbody tr.cursor-row { background: #f5a6231a; }
+.hex-addr { color: #7e9476; border-right: 1px solid #2b3227; }
+.hex-bytes span { display: inline-block; width: 19px; text-align: center; color: #9ea597; }
+.hex-bytes span.hex-gap { margin-left: 8px; }
+.hex-bytes span.hex-hi { color: #ffd47e; background: #f5a62324; }
+.hex-bytes span.hex-boundary { box-shadow: inset 2px 0 #63e28b; color: #9ff0b8; }
+.hex-ascii { border-left: 1px solid #2b3227; color: #b7c2b0; letter-spacing: 0.04em; }
+
+/* ============================================================
+   3. COMPARADOR — LIGHT-MODE Archival Forensic Redline Auditor
+   ============================================================ */
+.comparador-app {
+  background: #f4f1ea;
+  color: #1b1e21;
+}
+
+.cmp-topbar {
+  flex: none;
+  min-height: 42px;
+  padding: 6px 14px;
+  background: #e7e2d7;
+  border-bottom: 1px solid #cbc3b2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cmp-wordmark {
+  font: 700 15px/1 Lora, Georgia, serif;
+  color: #1c2024;
+}
+
+.cmp-meta {
+  font-size: 12px;
+  color: #545b63;
+}
+
+.cmp-stamp {
+  font: 800 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border: 1.5px solid;
+}
+.cmp-stamp.ok { color: #165e35; border-color: #1f7a47; background: #e1f2e7; }
+.cmp-stamp.warn { color: #8f4f12; border-color: #b46a1c; background: #f8ecd9; }
+
+.comparador-app .cmp-action-btn {
+  padding: 4px 10px;
+  background: #1c242b;
+  color: #f7f4ee;
+  border: 1px solid #1c242b;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 0;
+}
+.comparador-app .cmp-action-btn:enabled:hover {
+  background: #303c46;
+  color: #ffffff;
+}
+
+.comp-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+}
+
+.comparador-app .comp-rail {
+  border-right: 1px solid #cbc3b2;
+  background: #e2dcd0;
+  display: flex;
+  flex-direction: column;
+}
+
+.comparador-app .comp-target {
+  width: 100%;
+  justify-content: space-between;
+  padding: 12px 13px;
+  border-bottom: 1px solid #cfc7b8;
+  text-align: left;
+  white-space: normal;
+  border-radius: 0;
+  color: #1e2328;
+  background: transparent;
+}
+.comparador-app .comp-target strong { display: block; font-size: 12.5px; color: #1a1e22; }
+.comparador-app .comp-target small { display: block; font-size: 11px; color: #565d66; }
+.comparador-app .comp-target:enabled:hover {
+  background: #d9d1c2;
+  color: #14171a;
+}
+.comparador-app .comp-target.active {
+  background: #f4f1ea;
+  box-shadow: inset 3px 0 #1f5c3a;
+  color: #14171a;
+}
+.comparador-app .comp-target .t-ok { color: #165e35; font-weight: 800; }
+.comparador-app .comp-target .t-warn { color: #a82424; font-weight: 800; }
+
+.comp-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: #f9f7f2;
+}
+
+.comp-rev-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #ece7dc;
+  border-bottom: 1px solid #cbc3b2;
+}
+.comp-rev-col {
+  padding: 7px 11px;
+  font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #3f464e;
+}
+.comp-rev-col.right { border-left: 1px solid #cbc3b2; }
+
+.comp-lines { display: flex; flex-direction: column; }
+
+.comparador-app .comp-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  text-align: left;
+  white-space: normal;
+  border: 0;
+  border-bottom: 1px solid #e2ddd1;
+  border-radius: 0;
+  background: #f9f7f2;
+  color: #2c3238;
+}
+.comparador-app .comp-row:enabled:hover {
+  background: #efebe2;
+  color: #111417;
+}
+.comp-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 12px;
+  font: 400 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  min-width: 0;
+  word-break: break-word;
+}
+.comp-cell.right { border-left: 1px solid #ded8ca; }
+.comp-ln { font-style: normal; min-width: 22px; color: #8c8679; user-select: none; }
+.comp-mark { font-style: normal; width: 12px; font-weight: 800; user-select: none; }
+
+.comparador-app .comp-row.same .comp-txt { color: #545c65; }
+.comparador-app .comp-row.changed .comp-cell.left {
+  background: #eaf4ee;
+  color: #173d28;
+}
+.comparador-app .comp-row.changed .comp-cell.left .comp-mark { color: #1f6b41; }
+.comparador-app .comp-row.changed .comp-cell.right {
+  background: #fbeae9;
+  color: #6b1a1a;
+}
+.comparador-app .comp-row.changed .comp-cell.right .comp-mark { color: #b42626; }
+.comparador-app .comp-row.confirmed .comp-cell.left,
+.comparador-app .comp-row.confirmed .comp-cell.right {
+  background: #ddf1e4;
+  color: #124529;
+  box-shadow: inset 0 -1px #9ecfb0;
+}
+
+.comparador-app .tool-console-pane {
+  background: #e9e4da;
+  border-top: 1px solid #c6beac;
+  color: #272c31;
+}
+.comparador-app .tool-console-pane .t-ok { color: #165e35; font-weight: 700; }
+.comparador-app .tool-console-pane .t-muted { color: #4f565e; }
+.comparador-app .inline-code {
+  background: rgba(18, 69, 41, 0.1);
+  border-color: rgba(18, 69, 41, 0.25);
+  color: #103b23;
+}
+
+/* ============================================================
+   4. TRAÇO — Midnight-Indigo Precision SIEM Chronometer
+   ============================================================ */
+.traco-app {
+  background: #0e111b;
+  color: #dde3f0;
+}
+
+.trc-topbar {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: #151a28;
+  border-bottom: 1px solid #60a5fa30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.trc-wordmark {
+  font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  color: #93c5fd;
+}
+.trc-meta { font-size: 11.5px; color: #8c98b5; }
+.trc-seg { border-color: #33405c; background: #0c0f18; }
+.trc-seg button.active { background: #1f2f52; color: #dbeafe; }
+
+.traco-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trc-chrono-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid #2b354f;
+  background: #0a0d15;
+}
+.trc-clock-box {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.trc-clock-box + .trc-clock-box {
+  border-left: 1px solid #252e45;
+}
+.trc-clock-box span {
+  font: 700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  color: #7987a8;
+}
+.trc-clock-box strong {
+  font: 700 22px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.03em;
+}
+.trc-blue { color: #60a5fa; }
+.trc-amber { color: #f59e0b; }
+.trc-green { color: #34d399; }
+
+.traco-timeline-box {
+  padding: 12px 14px;
+  background: #0a0d15;
+  border: 1px solid #273047;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.traco-ruler {
+  position: relative;
+  height: 20px;
+  border-bottom: 1px solid #35415e;
+  font: 500 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #8493b5;
+}
+.traco-ruler span {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+.traco-ruler span.major {
+  padding-bottom: 6px;
+}
+.traco-ruler span.major::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  height: 5px;
+  background: #60a5fa;
+}
+.traco-ruler span.minor::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  height: 3px;
+  background: #33405e;
+}
+
+.traco-track { display: flex; flex-direction: column; gap: 6px; }
+.traco-track-label {
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #a9b6d4;
+}
+.traco-rail {
+  position: relative;
+  height: 22px;
+  background: #131826;
+  border: 1px solid #2a344d;
+}
+.traco-guide {
+  position: absolute;
+  top: -26px;
+  bottom: 0;
+  width: 1px;
+  background: #60a5fa38;
+  pointer-events: none;
+}
+.traco-guide.ok { background: #34d399; }
+.traco-pin {
+  position: absolute;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  transform: translateX(-50%) rotate(45deg);
+}
+.traco-pin.ref { background: #60a5fa; }
+.traco-pin.local { background: #f59e0b; transition: left 90ms linear; }
+.traco-pin.local.ok { background: #34d399; }
+
+.traco-siem-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.traco-siem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.traco-log-col {
+  border: 1px solid #273047;
+  background: #0a0d15;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.traco-log-row {
+  display: flex;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #cdd5e6;
+  border-bottom: 1px solid #ffffff0c;
+  padding-bottom: 5px;
+}
+
+/* ============================================================
+   5. CLONADOR — Gunmetal PCB / Copper-Gold SIM Key Flasher
+   ============================================================ */
+.clonador-app {
+  background: #131215;
+  color: #e6dfd5;
+}
+
+.cln-topbar {
+  flex: none;
+  min-height: 42px;
+  padding: 6px 14px;
+  background: #1b191d;
+  border-bottom: 1px solid #d49b4b44;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cln-wordmark {
+  font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  color: #e6b970;
+}
+.cln-leds {
+  display: flex;
+  gap: 6px;
+  font: 700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.cln-leds span {
+  padding: 2px 6px;
+  background: #0c0b0e;
+  border: 1px solid #2e2a31;
+  color: #5d5761;
+}
+.cln-leds span.lit-wait { color: #d8a75b; border-color: #d8a75b77; }
+.cln-leds span.lit-ready { color: #7dd3fc; border-color: #7dd3fc77; }
+.cln-leds span.lit-ok { color: #6ee7b7; border-color: #6ee7b777; }
+.cln-link-btn {
+  padding: 4px 10px;
+  border: 1px solid #3c363e;
+  background: #232026;
+  color: #e6dfd5;
+  font-size: 11.5px;
+  border-radius: 0;
+}
+.cln-link-btn:enabled:hover { background: #312c34; color: #fff; }
+
+.clonador-app .comp-rail {
+  border-right: 1px solid #2c282f;
+  background: #171519;
+  display: flex;
+  flex-direction: column;
+}
+.clonador-app .comp-target {
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 12px 13px;
+  border-bottom: 1px solid #262229;
+  text-align: left;
+  white-space: normal;
+  border-radius: 0;
+}
+.clonador-app .comp-target strong { display: block; font-size: 12.5px; color: #efe8de; }
+.clonador-app .comp-target small { display: block; font-size: 11px; color: #9c948b; }
+.cln-target-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.cln-target-foot span {
+  font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+.clonador-app .comp-target.active {
+  background: #262018;
+  box-shadow: inset 3px 0 #d49b4b;
+}
+
+.clone-bench {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  min-width: 0;
+  background:
+    repeating-linear-gradient(90deg, #ffffff03 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(0deg, #ffffff03 0 1px, transparent 1px 28px),
+    #131215;
+}
+
+.sim-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px;
+  background: linear-gradient(135deg, #211f24 0%, #171519 100%);
+  border: 1px solid #d49b4b55;
+  max-width: 490px;
+}
+.sim-card.active {
+  border-color: #6ee7b788;
+  background: linear-gradient(135deg, #16241f 0%, #111916 100%);
+}
+.sim-chip {
+  width: 48px;
+  height: 36px;
+  flex: none;
+  border: 1.5px solid #e0b261;
+  background:
+    linear-gradient(90deg, transparent 32%, #e0b26166 33%, #e0b26166 36%, transparent 37%, transparent 63%, #e0b26166 64%, #e0b26166 67%, transparent 68%),
+    linear-gradient(0deg, transparent 47%, #e0b26166 48%, #e0b26166 52%, transparent 53%),
+    linear-gradient(135deg, #d4a149 0%, #9b7029 100%);
+}
+.sim-meta h3 { margin: 2px 0; font-size: 15px; color: #f6efe6; }
+.sim-token {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 4px 8px;
+  background: #0b0a0d;
+  border: 1px solid #d49b4b44;
+  font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #f0c473;
+  letter-spacing: 0.05em;
+}
+.clone-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #9e968d;
+}
+.clone-checklist li { display: flex; align-items: center; gap: 8px; }
+.clone-checklist li.done { color: #a7f3d0; }
+
+/* ============================================================
+   6. REAL UNIX TERMINAL EMULATOR
+   ============================================================ */
+.terminal-app {
+  background: #090c10;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.term-tabs {
+  flex: none;
+  height: 34px;
+  padding: 0 10px;
+  background: #141920;
+  border-bottom: 1px solid #ffffff1a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.term-tab-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.term-tab-active {
+  font-size: 11.5px;
+  color: #d6dde4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.term-tabs select {
+  background: #090c10;
+  border: 1px solid #ffffff20;
+  border-radius: 0;
+  padding: 2px 6px;
+  font-size: 11.5px;
+  color: #c5ced6;
+  max-width: 195px;
+}
+.term-tab-stats { display: flex; align-items: center; gap: 10px; font-size: 11px; white-space: nowrap; }
+
+.term-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: text;
+}
+.term-motd {
+  color: #7c8b99;
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #ffffff0f;
+}
+.term-entry { display: flex; flex-direction: column; gap: 2px; }
+.term-cmd-echo { font-size: 12.5px; color: #eef2f5; word-break: break-word; }
+.term-out {
+  margin: 0;
+  font: 400 12px/1.52 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.term-out-line.ok { color: #7ee787; }
+.term-out-line.err { color: #ff7b72; }
+.term-out-line.info { color: #79c0ff; }
+.term-out-line.warn { color: #f2cc60; }
+.term-out-line.head { color: #e6edf3; font-weight: 700; }
+.term-out-line.norm { color: #c9d1d9; }
+
+.term-inline-form { display: flex; align-items: center; gap: 0; margin-top: 2px; }
+.term-ps1 { color: #7ee787; font-size: 12.5px; white-space: nowrap; flex: none; }
+.term-ps1 .ps-path { color: #79c0ff; }
+.term-ps1 .ps-sep { color: #e6edf3; }
+.term-inline-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent !important;
+  border: 0 !important;
+  outline: none !important;
+  padding: 0 0 0 6px !important;
+  font: 400 12.5px ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  color: #f0f6fc !important;
+  caret-color: #7ee787;
+}
+
+.term-statusbar {
+  flex: none;
+  padding: 4px 10px;
+  background: #132220;
+  border-top: 1px solid #2dd4bf28;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 10.5px;
+  color: #9ec4be;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Container responsiveness */
+@container (max-width: 720px) {
+  .netmap-split,
+  .comp-split { grid-template-columns: 1fr; }
+  .netmap-inspector { border-left: 0; border-top: 1px solid #2dd4bf2a; }
+  .comparador-app .comp-rail,
+  .clonador-app .comp-rail {
+    border-right: 0;
+    border-bottom: 1px solid #ffffff1a;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .comparador-app .comp-target,
+  .clonador-app .comp-target { width: auto; min-width: 170px; }
+  .comp-rev-head,
+  .comparador-app .comp-row { grid-template-columns: 1fr; }
+  .comp-rev-col.right,
+  .comp-cell.right { border-left: 0; border-top: 1px dashed #c8c0af; }
+  .esp-meter-deck,
+  .trc-chrono-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trc-clock-box:nth-child(3) { border-left: 0; border-top: 1px solid #252e45; }
+  .traco-siem-grid { grid-template-columns: 1fr; }
+}

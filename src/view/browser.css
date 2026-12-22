@@ -1,0 +1,1144 @@
+/* Authentic Desktop Browser Chrome + 10 Distinct In-World Websites */
+
+.browser-app {
+  padding: 0;
+  gap: 0;
+  background: #20242a;
+  overflow: hidden;
+}
+
+/* Tab Strip */
+.wb-tabstrip {
+  flex: none;
+  height: 33px;
+  padding: 4px 6px 0;
+  background: #171a1f;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.wb-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 112px;
+  max-width: 210px;
+  padding: 0 8px 0 9px;
+  background: #1e2228;
+  color: #a7b1bc;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid #ffffff10;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+}
+.wb-tab.active {
+  background: #292e36;
+  color: #f3f6f8;
+  border-color: #ffffff24;
+}
+.wb-tab-fav {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 3px;
+  display: grid;
+  place-items: center;
+  font: 800 8px/1 ui-monospace, monospace;
+  color: #fff;
+}
+.wb-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-tab-close {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: #8f9aa6;
+  font-size: 14px;
+  line-height: 1;
+}
+.wb-tab-close:enabled:hover {
+  background: #ffffff1f;
+  color: #fff;
+}
+.wb-newtab-btn {
+  width: 28px;
+  flex: none;
+  color: #a6b0bb;
+  border-radius: 5px 5px 0 0;
+}
+
+/* Nav Toolbar & Omnibox */
+.wb-toolbar {
+  flex: none;
+  padding: 5px 8px;
+  background: #292e36;
+  border-bottom: 1px solid #00000055;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wb-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.wb-nav-btns button {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  color: #ced6de;
+}
+.wb-nav-btns button svg { width: 15px; height: 15px; }
+
+.wb-omnibox {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px 0 10px;
+  display: flex;
+  align-items: center;
+  background: #171a1f;
+  border: 1px solid #ffffff1c;
+  border-radius: 999px;
+}
+.wb-omnibox:focus-within {
+  border-color: #79b8ff;
+}
+.wb-proto {
+  font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  user-select: none;
+  flex: none;
+}
+.wb-proto.https { color: #7ee787; }
+.wb-proto.onion { color: #c084fc; }
+.wb-proto.http { color: #f2cc60; }
+
+.wb-omnibox input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 0 6px 0 2px;
+  font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #f0f4f8;
+}
+.wb-go-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #a6b4c2;
+  flex: none;
+}
+.wb-go-btn svg { width: 14px; height: 14px; }
+
+.wb-ext-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.wb-ext-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ced6de;
+  border: 1px solid transparent;
+}
+.wb-ext-btn svg { width: 14px; height: 14px; }
+.wb-ext-btn.active {
+  background: #3a4a5e;
+  border-color: #79b8ff66;
+  color: #fff;
+}
+
+/* Bookmarks Bar */
+.wb-bookmarks {
+  flex: none;
+  padding: 4px 8px;
+  background: #23272e;
+  border-bottom: 1px solid #00000066;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wb-bm {
+  flex: none;
+  height: 23px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #cfd6de;
+  gap: 5px;
+}
+.wb-bm.active {
+  background: #ffffff18;
+  color: #fff;
+}
+.wb-bm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.wb-notice {
+  flex: none;
+  padding: 6px 12px;
+  background: #1a2430;
+  border-bottom: 1px solid #60a5fa55;
+  color: #dbeafe;
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.wb-notice button { color: #dbeafe; font-size: 16px; width: 22px; height: 22px; }
+
+/* Main Viewport */
+.wb-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Wayback Snapshot Bar */
+.wb-wayback {
+  flex: none;
+  padding: 12px 18px;
+  background: #ebe4d5;
+  color: #1f1b16;
+  border-bottom: 3px solid #9a3412;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wb-wayback-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.wb-wayback-head strong {
+  font: 800 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #9a3412;
+}
+.wb-wayback-head p { margin: 2px 0 0; font-size: 12.5px; font-weight: 600; }
+.wb-wayback pre {
+  margin: 0;
+  padding: 9px 11px;
+  background: #f8f5ed;
+  border: 1px solid #c9bfaa;
+  font: 400 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.wb-wayback-btn,
+.wb-wayback-close {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid #1f1b16;
+  border-radius: 0;
+}
+.wb-wayback-btn { background: #1f1b16; color: #f8f5ed; }
+.wb-wayback-btn:enabled:hover { background: #3b352e; color: #fff; }
+.wb-wayback-close { background: #f8f5ed; color: #1f1b16; }
+.wb-wayback-close:enabled:hover { background: #e2dac9; color: #1f1b16; }
+
+/* Fiber Outage Page */
+.wb-outage {
+  flex: 1;
+  background: #14171c;
+  padding: 48px 36px;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wb-outage-code {
+  font: 700 12px ui-monospace, monospace;
+  color: #f87171;
+}
+.wb-outage h3 { margin: 0; font-size: 22px; color: #f3f6f8; }
+.wb-outage p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #b4bec8; }
+
+/* New Tab Speed Dial */
+.wb-newtab {
+  flex: 1;
+  background: #191d23;
+  padding: 36px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wb-newtab h2 { margin: 0; font: 600 22px Lora, Georgia, serif; color: #eef2f5; }
+.wb-newtab p { margin: 0; color: #9ea8b3; font-size: 13px; }
+.wb-dial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  max-width: 780px;
+}
+.wb-dial {
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 10px;
+  gap: 6px;
+  background: #232830;
+  border: 1px solid #ffffff14;
+  border-radius: 6px;
+  white-space: normal;
+  text-align: center;
+}
+.wb-dial:enabled:hover { background: #2c333d; border-color: #ffffff30; }
+.wb-dial-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font: 800 13px ui-monospace, monospace;
+  color: #fff;
+}
+.wb-dial strong { font-size: 12.5px; color: #eef2f5; }
+.wb-dial small { font-size: 10.5px; color: #94a0ad; word-break: break-all; }
+
+/* Shared Light-Mode Reset — CRITICAL so dark-mode style.css never washes out light websites */
+.site-light {
+  flex: 1;
+  color: #1c2024;
+  background: #ffffff;
+  min-width: 0;
+}
+.site-light button:enabled:hover {
+  color: #0b192c;
+  background: #0000000d;
+}
+.site-light input[type="search"] {
+  background: #ffffff;
+  color: #181c20;
+  border: 1px solid #b8c2cc;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  border-radius: 3px;
+}
+.site-light input[type="search"]::placeholder {
+  color: #6c757d;
+}
+.site-light .inline-code {
+  background: rgba(15, 23, 42, 0.07);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #162436;
+}
+
+.site-dark {
+  flex: 1;
+  min-width: 0;
+}
+
+.wb-clip-btn {
+  flex: none;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 2px;
+  border: 1px solid #b8c0c8;
+  background: #f4f6f8;
+  color: #24303c;
+}
+.site-light .wb-clip-btn:enabled:hover {
+  background: #e2e8ee;
+  color: #0f172a;
+}
+.site-light .wb-clip-btn.pinned {
+  background: #e0f2e7;
+  border-color: #2e8555;
+  color: #165e35;
+}
+.site-dark .wb-clip-btn {
+  background: #1a242c;
+  border-color: #364a59;
+  color: #cfe0eb;
+}
+.site-dark .wb-clip-btn:enabled:hover {
+  background: #253440;
+  color: #fff;
+}
+.site-dark .wb-clip-btn.pinned {
+  background: #122a20;
+  border-color: #4ade8066;
+  color: #86efac;
+}
+
+.wb-clue-btn {
+  padding: 3px 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  color: #0c4a6e;
+  justify-content: flex-start;
+  background: transparent;
+}
+.site-light .wb-clue-btn:enabled:hover {
+  color: #072f49;
+  background: transparent;
+}
+.site-dark .wb-clue-btn {
+  color: #7dd3fc;
+}
+.wb-empty {
+  padding: 18px 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+/* ============================================================
+   1. janela.santabruma.sb — gov.br Municipal Portal
+   ============================================================ */
+.s-janela { background: #f5f7fa; }
+.jan-govbar {
+  padding: 4px 20px;
+  background: #071d41;
+  color: #dbeafe;
+  font: 700 10px/1.4 Manrope, sans-serif;
+  letter-spacing: 0.05em;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.jan-header {
+  padding: 12px 20px;
+  background: #0c326f;
+  color: #ffffff;
+  border-bottom: 4px solid #e6b800;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.jan-brand { display: flex; align-items: center; gap: 11px; }
+.jan-crest {
+  width: 34px;
+  height: 34px;
+  background: #e6b800;
+  color: #0c326f;
+  display: grid;
+  place-items: center;
+  font: 800 14px/1 Lora, serif;
+}
+.jan-brand strong { display: block; font-size: 15px; }
+.jan-brand small { display: block; font-size: 11.5px; color: #cbd5e1; }
+.jan-nav { display: flex; align-items: center; gap: 14px; font-size: 12px; color: #e2e8f0; flex-wrap: wrap; }
+.jan-arch-btn {
+  padding: 4px 10px;
+  background: #e6b800;
+  color: #071d41;
+  font-weight: 700;
+  font-size: 11.5px;
+  border-radius: 2px;
+}
+.s-janela .jan-arch-btn:enabled:hover { background: #f4c825; color: #071d41; }
+
+.jan-hero {
+  padding: 18px 20px;
+  background: #e8eef6;
+  border-bottom: 1px solid #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.jan-hero h2 { margin: 0; font: 700 20px/1.2 Manrope, sans-serif; color: #0c326f; }
+.jan-search-wrap { flex: 0 1 340px; min-width: 0; max-width: 100%; }
+.jan-search-wrap input { width: 100%; }
+
+.jan-alert {
+  margin: 14px 20px 0;
+  padding: 10px 14px;
+  background: #fff8e1;
+  border-left: 4px solid #b45309;
+  font-size: 12.5px;
+  color: #451a03;
+}
+.jan-grid {
+  padding: 14px 20px 26px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 18px;
+}
+.jan-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.jan-card {
+  padding: 13px 15px;
+  background: #ffffff;
+  border: 1px solid #d5dde5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jan-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.jan-card-head h3, .jan-card-head h2 { margin: 0; font-size: 14px; color: #0f294a; }
+.jan-card-head small { color: #5c6873; font-size: 11.5px; }
+.jan-card p { margin: 0; font-size: 12.5px; line-height: 1.55; color: #2b3440; }
+
+.jan-sidebar { display: flex; flex-direction: column; gap: 12px; }
+.jan-side-box {
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid #d5dde5;
+  border-top: 3px solid #0c326f;
+  font-size: 12px;
+}
+.jan-side-box h4 { margin: 0 0 6px; color: #0c326f; font-size: 12.5px; }
+.jan-side-box p { margin: 0 0 4px; }
+.jan-side-box small { color: #64748b; }
+.jan-side-box ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.jan-side-box ul button {
+  padding: 2px 0;
+  color: #0c326f;
+  text-decoration: underline;
+  font-size: 12px;
+  justify-content: flex-start;
+}
+
+/* ============================================================
+   2. jornaldavolta.sb — Warm Newsprint Broadsheet
+   ============================================================ */
+.s-jornal { background: #faf7f0; color: #161412; }
+.jrv-masthead {
+  padding: 14px 24px 10px;
+  border-bottom: 3px double #1a1815;
+  text-align: center;
+}
+.jrv-dateline {
+  display: flex;
+  justify-content: space-between;
+  font: 700 10px ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  color: #4f4a43;
+  border-bottom: 1px solid #cfc6b5;
+  padding-bottom: 5px;
+  margin-bottom: 8px;
+}
+.jrv-masthead h1 {
+  margin: 0;
+  font: 700 34px/1.05 Lora, Georgia, serif;
+  color: #141210;
+  letter-spacing: -0.02em;
+}
+.jrv-sub { margin: 4px 0 10px; font: italic 12.5px Lora, Georgia, serif; color: #544e45; }
+.jrv-sections {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid #1a1815;
+  font: 700 11.5px Manrope, sans-serif;
+  color: #2e2a25;
+}
+.jrv-sections input[type="search"] { width: 170px; padding: 3px 8px; border-color: #b8ae9c; }
+
+.jrv-layout {
+  padding: 18px 24px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 215px;
+  gap: 20px;
+}
+.jrv-main { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.jrv-lead {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #c9bfae;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.jrv-photo { margin: 0; }
+.jrv-photo img { width: 100%; max-height: 215px; object-fit: cover; display: block; border: 1px solid #b5ab98; }
+.jrv-photo figcaption { margin-top: 4px; font: italic 11.5px Lora, Georgia, serif; color: #524b41; }
+.jrv-lead-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.jrv-kicker { font: 700 11px ui-monospace, monospace; color: #8c2f1f; }
+.jrv-lead h2 { margin: 2px 0 0; font: 700 21px/1.2 Lora, Georgia, serif; color: #161412; }
+.jrv-copy { margin: 0; font: 400 13.5px/1.6 Lora, Georgia, serif; color: #24211e; }
+
+.jrv-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+.jrv-story {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ddd5c5;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.jrv-story-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.jrv-story-top small { font: 600 10.5px ui-monospace, monospace; color: #615a50; }
+.jrv-story h3 { margin: 0; font: 700 15px/1.25 Lora, Georgia, serif; color: #161412; }
+.jrv-story p { margin: 0; font: 400 12.5px/1.55 Lora, Georgia, serif; color: #2c2824; }
+
+.jrv-side {
+  border-left: 1px solid #cfc6b5;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.jrv-box h4 { margin: 0 0 6px; font: 700 12px Manrope, sans-serif; border-bottom: 1px solid #161412; padding-bottom: 3px; }
+.jrv-box p { margin: 0; font-size: 12px; line-height: 1.5; color: #36312c; white-space: pre-wrap; }
+.jrv-ad {
+  padding: 12px;
+  background: #efe9dc;
+  border: 1px solid #c9beaa;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.jrv-ad span { font-size: 10px; color: #6b6254; }
+.jrv-ad strong { font: 700 14px Lora, Georgia, serif; color: #1d2a3a; }
+.jrv-ad small { font-size: 11px; color: #4c453c; }
+
+/* ============================================================
+   3. chuva.arq.sb — Wayback Civic Digital Archive
+   ============================================================ */
+.s-chuva { background: #f1eee7; color: #1f242a; }
+.chv-header {
+  padding: 12px 22px;
+  background: #21272f;
+  color: #f4f1ea;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.chv-header strong { display: block; font: 700 17px Lora, Georgia, serif; }
+.chv-header small { color: #b7bfc7; font-size: 11.5px; }
+.chv-search-box { flex: 0 1 300px; min-width: 0; max-width: 100%; }
+.chv-search-box input { width: 100%; }
+
+.chv-timeline {
+  padding: 10px 22px 8px;
+  background: #e4dfd3;
+  border-bottom: 1px solid #c5beae;
+}
+.chv-tl-label { font: 700 10.5px ui-monospace, monospace; color: #4d463a; display: block; margin-bottom: 6px; }
+.chv-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  height: 46px;
+  align-items: end;
+}
+.chv-bar-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.chv-bar-col i { display: block; width: 100%; max-width: 56px; background: #8c8475; }
+.chv-bar-col i.hi { background: #21272f; }
+.chv-bar-col small { font: 600 10px ui-monospace, monospace; color: #4d463a; }
+
+.chv-body { padding: 16px 22px 28px; display: flex; flex-direction: column; gap: 14px; }
+.chv-manifesto {
+  padding: 10px 14px;
+  border-left: 3px solid #21272f;
+  background: #faf8f4;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.chv-plate { margin: 0; border: 1px solid #bfb8a8; background: #fff; padding: 8px; }
+.chv-plate img { width: 100%; max-height: 220px; object-fit: cover; display: block; }
+.chv-plate.compact img { max-height: 155px; }
+.chv-plate figcaption { margin-top: 6px; font-size: 11.5px; color: #3c4249; }
+
+.chv-list { display: flex; flex-direction: column; gap: 10px; }
+.chv-item {
+  padding: 12px 14px;
+  background: #faf8f4;
+  border: 1px solid #cfc8b8;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.chv-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.chv-item-head h3 { margin: 0; font: 700 14px Lora, Georgia, serif; color: #1b2026; }
+.chv-item-head small { font: 600 10.5px ui-monospace, monospace; color: #5b5448; }
+.chv-item p { margin: 0; font-size: 12.5px; line-height: 1.52; color: #2b3036; }
+
+/* ============================================================
+   4. ais.portobr.sb — Marine ECDIS Console
+   ============================================================ */
+.s-ais { background: #06131c; color: #d6eef2; display: flex; flex-direction: column; }
+.ais-bar {
+  padding: 10px 16px;
+  background: #0a202d;
+  border-bottom: 1px solid #22667a;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ais-title strong { font: 700 15px ui-monospace, monospace; color: #67e8f9; margin-right: 10px; }
+.ais-title span { font-size: 12px; color: #8ec3cf; }
+.ais-search { flex: 0 1 280px; min-width: 0; max-width: 100%; }
+.ais-search input[type="search"] {
+  background: #040d13;
+  border: 1px solid #22667a;
+  color: #e0f7fa;
+  padding: 5px 9px;
+  font-size: 12px;
+  width: 100%;
+}
+.ais-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 235px;
+  border-bottom: 1px solid #1d4f5e;
+}
+.ais-chart-wrap { background: #06131c; }
+.radar-svg { width: 100%; height: auto; display: block; }
+.ais-pt { cursor: pointer; }
+.ais-insp {
+  padding: 12px 14px;
+  background: #091a25;
+  border-left: 1px solid #1d4f5e;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ais-insp-lbl { font: 700 10px ui-monospace, monospace; color: #67b0bf; }
+.ais-insp h3 { margin: 0; font: 700 13.5px ui-monospace, monospace; color: #ecfeff; }
+.ais-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  font-size: 11px;
+  color: #9ec8d1;
+}
+.ais-kv code { color: #cffafe; font-family: ui-monospace, monospace; }
+.ais-insp p { margin: 0; font-size: 12px; line-height: 1.48; color: #b5d5dc; }
+.ais-table-wrap { overflow-x: auto; padding: 10px 16px 20px; }
+.ais-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ais-table th {
+  text-align: left;
+  padding: 6px 8px;
+  font: 700 10.5px ui-monospace, monospace;
+  color: #67b0bf;
+  border-bottom: 1px solid #1f5363;
+}
+.ais-table td { padding: 9px 8px; border-bottom: 1px solid #143642; vertical-align: top; }
+.ais-table strong { display: block; color: #e0f7fa; }
+.ais-table small { color: #7db4c0; font-size: 11px; }
+.ais-table p { margin: 0; line-height: 1.48; color: #c0dce3; }
+.ais-act { white-space: nowrap; }
+
+/* ============================================================
+   5. mareviva-log.sb — Corporate Marine Engineering
+   ============================================================ */
+.s-mareviva { background: #ffffff; color: #1b2833; }
+.mv-header {
+  padding: 12px 24px;
+  border-bottom: 1px solid #dce3ea;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mv-logo { display: flex; align-items: baseline; gap: 8px; color: #0d4a6b; }
+.mv-logo i { font-style: normal; font-size: 20px; font-weight: 800; }
+.mv-logo strong { font-size: 17px; }
+.mv-logo span { font-size: 12px; color: #546e7a; }
+.mv-nav { display: flex; gap: 16px; font-size: 12.5px; color: #37474f; font-weight: 600; }
+.mv-hero {
+  padding: 24px;
+  background: linear-gradient(135deg, #0d4a6b 0%, #16658c 100%);
+  color: #ffffff;
+}
+.mv-hero h2 { margin: 0 0 8px; font-size: 22px; }
+.mv-hero p { margin: 0 0 16px; font-size: 13px; line-height: 1.55; color: #e0f2fe; white-space: pre-wrap; max-width: 72ch; }
+.mv-stats { display: flex; gap: 28px; flex-wrap: wrap; }
+.mv-stats div { display: flex; flex-direction: column; }
+.mv-stats strong { font-size: 18px; }
+.mv-stats span { font-size: 11px; color: #bae6fd; }
+.mv-content { padding: 18px 24px; display: flex; flex-direction: column; gap: 14px; }
+.mv-photo-mock {
+  padding: 22px;
+  background: #edf3f7;
+  border: 1px dashed #7fa3b8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.mv-photo-mock span { font: 700 13px ui-monospace, monospace; color: #0d4a6b; }
+.mv-photo-mock small { color: #526875; font-size: 12px; }
+.mv-inspect-btn {
+  margin-top: 4px;
+  padding: 5px 11px;
+  background: #0d4a6b;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.s-mareviva .mv-inspect-btn:enabled:hover { background: #093750; color: #ffffff; }
+.mv-search input { width: min(320px, 100%); }
+.mv-card { padding: 14px; border: 1px solid #d5dfe7; background: #f9fbfc; display: flex; flex-direction: column; gap: 6px; }
+.mv-card p { margin: 0; font-size: 12.5px; line-height: 1.52; }
+.mv-footer {
+  margin-top: auto;
+  padding: 12px 24px;
+  background: #f0f4f7;
+  border-top: 1px solid #dce3ea;
+  font-size: 11.5px;
+  color: #546e7a;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ============================================================
+   6. cais-escuro.onion.sb — Authentic Darknet BBS Forum
+   ============================================================ */
+.s-cais {
+  background: #0b0c0e;
+  color: #d6cfc2;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 14px 18px 24px;
+}
+.bbs-ascii { margin: 0 0 10px; font-size: 11px; line-height: 1.28; color: #d8a75b; overflow-x: auto; }
+.bbs-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #302d28;
+  font-size: 12px;
+  color: #a89f8d;
+}
+.bbs-nav input[type="search"] {
+  margin-left: auto;
+  background: #141518;
+  border: 1px solid #3f3a31;
+  color: #f0e6d2;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  flex: 0 1 280px;
+  min-width: 0;
+  max-width: 100%;
+}
+.bbs-sticky {
+  margin: 12px 0;
+  padding: 11px 13px;
+  border: 1px solid #8a6932;
+  background: #17140e;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bbs-sticky strong { color: #f0c473; font-size: 12px; }
+.bbs-sticky p { margin: 3px 0 0; font-size: 11.5px; line-height: 1.48; white-space: pre-wrap; max-width: 68ch; }
+.bbs-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.bbs-btn-pri, .bbs-btn-sec {
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid;
+}
+.bbs-btn-pri { background: #d8a75b; color: #120f0a; border-color: #f0c473; }
+.bbs-btn-pri:enabled:hover { background: #f0c473; color: #120f0a; }
+.bbs-btn-sec { background: #1e1b16; color: #e5d8c0; border-color: #5b4d38; }
+
+.bbs-threads { display: flex; flex-direction: column; gap: 8px; }
+.bbs-post { padding: 10px 12px; background: #111316; border: 1px solid #26292e; display: flex; flex-direction: column; gap: 5px; }
+.bbs-post-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bbs-id { color: #8c8270; font-size: 11px; }
+.bbs-post-head strong { color: #efe7d8; font-size: 12.5px; flex: 1; min-width: 180px; }
+.bbs-post-head small { color: #8c96a4; font-size: 10.5px; }
+.bbs-body { margin: 0; font-size: 12px; line-height: 1.5; color: #c7c1b6; }
+
+/* ============================================================
+   7. nautica-dantas.sb — Coastal WordPress Blog
+   ============================================================ */
+.s-nautica { background: #fbf8f2; color: #22262b; }
+.nau-head {
+  padding: 18px 24px;
+  background: #1b3a57;
+  color: #f8f5ef;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.nau-head h1 { margin: 0; font: 700 26px Lora, Georgia, serif; }
+.nau-head p { margin: 0; font-size: 12.5px; color: #cbd5e1; }
+.nau-head input[type="search"] { margin-top: 6px; width: min(280px, 100%); }
+.nau-grid {
+  padding: 20px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 225px;
+  gap: 22px;
+}
+.nau-post { display: flex; flex-direction: column; gap: 10px; }
+.nau-post h2 { margin: 2px 0 0; font: 700 20px Lora, Georgia, serif; color: #1b3a57; }
+.nau-fig {
+  margin: 0;
+  border: 1px solid #d9d0c1;
+  background: #fff;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.nau-fig img {
+  width: 140px;
+  height: 140px;
+  flex: none;
+  object-fit: cover;
+  object-position: center 15%;
+  display: block;
+  border: 1px solid #c9bfae;
+}
+.nau-fig figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: #5a5247;
+}
+.nau-fig figcaption strong {
+  font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #1b3a57;
+}
+.nau-post p { margin: 0; font: 400 13.5px/1.62 Lora, Georgia, serif; }
+.nau-tags { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: #1b3a57; font-weight: 600; }
+.nau-side { display: flex; flex-direction: column; gap: 14px; }
+.nau-widget { padding: 12px; background: #f2ede3; border: 1px solid #d8cebe; font-size: 12px; line-height: 1.5; }
+.nau-widget img { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; margin-bottom: 6px; }
+.nau-widget h4 { margin: 0 0 5px; color: #1b3a57; font-family: Lora, Georgia, serif; }
+.nau-widget p { margin: 0; white-space: pre-wrap; }
+
+/* ============================================================
+   8. saude-baixada.sb — SUS Municipal Health Portal
+   ============================================================ */
+.s-saude { background: #f5faf8; color: #172724; }
+.sau-topbar {
+  padding: 4px 20px;
+  background: #0a4d41;
+  color: #ccfbf1;
+  font: 700 10px Manrope, sans-serif;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sau-head {
+  padding: 16px 20px;
+  background: #0d6e5d;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sau-head h2 { margin: 0; font-size: 20px; }
+.sau-head p { margin: 3px 0 0; font-size: 12px; color: #d1fae5; }
+.sau-arch-btn {
+  padding: 6px 11px;
+  background: #ffffff;
+  color: #0d6e5d;
+  font-weight: 700;
+  font-size: 11.5px;
+}
+.s-saude .sau-arch-btn:enabled:hover { background: #e6f7f3; color: #0a4d41; }
+.sau-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid #c7ddd8;
+  background: #ffffff;
+}
+.sau-kpis div { padding: 12px 18px; display: flex; flex-direction: column; }
+.sau-kpis div + div { border-left: 1px solid #d7e6e2; }
+.sau-kpis strong { font-size: 22px; color: #0d6e5d; }
+.sau-kpis span { font-size: 11.5px; color: #4c645f; }
+.sau-body { padding: 16px 20px 26px; display: flex; flex-direction: column; gap: 12px; }
+.sau-search { width: min(320px, 100%); }
+.sau-list { display: flex; flex-direction: column; gap: 10px; }
+.sau-row { padding: 13px 15px; background: #ffffff; border: 1px solid #cfe0dc; border-left: 3px solid #0d6e5d; display: flex; flex-direction: column; gap: 5px; }
+.sau-row p { margin: 0; font-size: 12.5px; line-height: 1.5; }
+
+/* ============================================================
+   9. clima-farol.sb — Live Coastal Buoy Telemetry Dashboard
+   ============================================================ */
+.s-clima { background: #0a141d; color: #dde7f0; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+.clm-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #1f3347; padding-bottom: 10px; }
+.clm-head strong { display: block; font: 700 14px ui-monospace, monospace; color: #7dd3fc; }
+.clm-head small { color: #879eb3; font-size: 11.5px; }
+.clm-cta { padding: 6px 12px; background: #f59e0b; color: #161006; font: 700 11.5px ui-monospace, monospace; }
+.clm-cta:enabled:hover { background: #fbbf24; color: #161006; }
+.clm-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid #1e3245; background: #0f1c29; }
+.clm-metrics div { padding: 10px 12px; display: flex; flex-direction: column; }
+.clm-metrics div + div { border-left: 1px solid #1e3245; }
+.clm-metrics span { font: 700 9.5px ui-monospace, monospace; color: #7b93ab; }
+.clm-metrics strong { font: 700 16px ui-monospace, monospace; color: #e2e8f0; }
+.clm-metrics div.alert strong { color: #fcd34d; }
+.clm-scope { border: 1px solid #1e3245; }
+.clm-note { margin: 0; font: 400 12px/1.55 ui-monospace, monospace; color: #b6c8d9; white-space: pre-wrap; }
+.clm-row { padding: 12px 14px; background: #0f1c29; border: 1px solid #1e3245; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.clm-row h3 { margin: 0; font-size: 13.5px; color: #f1f5f9; }
+.clm-row small { color: #8ea4ba; font-size: 11px; }
+.clm-row p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.48; color: #cbd5e1; }
+
+/* ============================================================
+   10. webmail.sb — 3-Pane Roundcube Corporate Webmail
+   ============================================================ */
+.s-webmail { background: #f3f5f8; color: #1f2937; display: flex; flex-direction: column; }
+.wm-bar {
+  padding: 9px 16px;
+  background: #222e3c;
+  color: #f8fafc;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.wm-bar strong { font-size: 14px; }
+.wm-bar input[type="search"] { width: min(260px, 100%); }
+.wm-grid {
+  flex: 1;
+  min-height: 360px;
+  display: grid;
+  grid-template-columns: 165px 250px minmax(0, 1fr);
+}
+.wm-folders { background: #2b3949; color: #dbe4ed; padding: 10px 0; font-size: 12.5px; }
+.wm-folder { padding: 8px 14px; cursor: default; }
+.wm-folder.active { background: #3b4f66; font-weight: 700; color: #fff; }
+.wm-list { background: #ffffff; border-right: 1px solid #d5dce4; overflow-y: auto; }
+.wm-msg-row {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  white-space: normal;
+  padding: 11px 13px;
+  border-bottom: 1px solid #e5eaf0;
+  color: #1f2937;
+  border-radius: 0;
+}
+.wm-msg-row strong { font-size: 12.5px; }
+.wm-msg-row small { font-size: 11px; color: #64748b; }
+.s-webmail .wm-msg-row.active { background: #e8f1fa; box-shadow: inset 3px 0 #1d4ed8; color: #0f172a; }
+.wm-reader { padding: 18px 22px; background: #fafbfd; display: flex; flex-direction: column; gap: 12px; }
+.wm-reader-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 1px solid #dce2e9; padding-bottom: 10px; }
+.wm-reader-head h3 { margin: 0 0 3px; font-size: 16px; color: #0f172a; }
+.wm-reader-head small { color: #64748b; font-size: 12px; }
+.wm-reader-body p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #27323f; }
+
+/* ============================================================
+   DEVTOOLS BOTTOM DRAWER
+   ============================================================ */
+.wb-devtools {
+  flex: none;
+  height: 185px;
+  display: flex;
+  flex-direction: column;
+  background: #14171c;
+  border-top: 2px solid #3c4654;
+  color: #dce3ec;
+}
+.wb-dt-bar {
+  flex: none;
+  height: 30px;
+  padding: 0 8px;
+  background: #1d2128;
+  border-bottom: 1px solid #ffffff16;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.wb-dt-tabs { display: flex; height: 100%; }
+.wb-dt-tabs button {
+  padding: 0 11px;
+  font-size: 11.5px;
+  color: #9ba7b4;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.wb-dt-tabs button.active { color: #79c0ff; border-bottom-color: #79c0ff; }
+.wb-dt-close { width: 24px; height: 24px; font-size: 16px; color: #9ba7b4; }
+.wb-dt-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px;
+  font: 400 11.5px/1.52 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.wb-dt-code { margin: 0; white-space: pre-wrap; color: #a5d6ff; }
+.wb-dt-lock {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  background: #2b2212;
+  border-left: 3px solid #f2cc60;
+  color: #f7dfa0;
+  font-family: Manrope, sans-serif;
+  font-size: 12px;
+}
+.wb-dt-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.wb-dt-kv dt { color: #7ee787; font-weight: 700; }
+.wb-dt-kv dd { margin: 0; color: #e6edf3; word-break: break-word; }
+.wb-dt-muted { color: #8c98a4; margin: 0; }
+
+/* Container Responsiveness */
+@container (max-width: 740px) {
+  .jan-grid,
+  .jrv-layout,
+  .jrv-cols,
+  .ais-grid,
+  .nau-grid,
+  .wm-grid { grid-template-columns: 1fr; }
+  .jrv-side { border-left: 0; border-top: 1px solid #cfc6b5; padding-left: 0; padding-top: 14px; }
+  .ais-insp { border-left: 0; border-top: 1px solid #1d4f5e; }
+  .sau-kpis,
+  .clm-metrics { grid-template-columns: 1fr 1fr; }
+  .wm-folders { display: flex; gap: 4px; padding: 6px; overflow-x: auto; }
+  .wb-ext-btn span { display: none; }
+}

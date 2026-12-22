@@ -194,11 +194,10 @@ export function ConfigModal({
       <div className="config-modal">
         <header className="config-head">
           <div>
-            <div className="case-stamp">ESTAÇÃO SANTA BRUMA · CONFIGURAÇÃO</div>
             <h2>Configurações &amp; IA OpenRouter</h2>
           </div>
           <div className="config-head-right">
-            <span className={"pill " + (isLive ? "ok" : hasKeyAvailable ? "warn" : "")}>
+            <span className={"status-rule " + (isLive ? "ok" : hasKeyAvailable ? "wait" : "")}>
               {isLive
                 ? `OpenRouter Ativo · ${activeModel}`
                 : hasKeyAvailable
@@ -217,11 +216,10 @@ export function ConfigModal({
         </header>
 
         <div className="config-body">
-          {/* Section 1: Mode Toggle */}
           <section className="config-section">
             <div className="record-top">
               <div>
-                <h3>1. Modo de Conversa com NPCs</h3>
+                <h3>Modo de Conversa com NPCs</h3>
                 <p className="muted-note">
                   Por padrão, todas as 12 personagens funcionam <strong>100% offline</strong> sem
                   custo. Ative a OpenRouter para respostas improvisadas em tempo real (validadas
@@ -253,20 +251,19 @@ export function ConfigModal({
             </div>
           </section>
 
-          {/* Section 2: API Key Setup */}
           <section className="config-section">
             <div className="record-top">
               <div>
                 <h3>
-                  <Icon app="chave" /> 2. Chave de API OpenRouter
+                  <Icon app="chave" /> Chave de API OpenRouter
                 </h3>
                 <p className="muted-note">
-                  Crie ou copie sua chave em <code>openrouter.ai/keys</code>. Ela fica salva apenas
-                  neste dispositivo (separada dos arquivos de save).
+                  Crie ou copie sua chave em <code className="inline-code">openrouter.ai/keys</code>.
+                  Ela fica salva apenas neste dispositivo (separada dos arquivos de save).
                 </p>
               </div>
               {hasLocalKey && (
-                <span className="pill ok" aria-label="Chave local configurada">
+                <span className="status-rule ok" aria-label="Chave local configurada">
                   Salva: {maskApiKey(savedKey)}
                 </span>
               )}
@@ -274,8 +271,8 @@ export function ConfigModal({
 
             {bridge?.hasEnvKey && !hasLocalKey && (
               <div className="inline-banner">
-                Chave detectada no ambiente (<code>OPENROUTER_API_KEY</code>). Você já pode ativar a
-                IA diretamente ou informar outra chave abaixo.
+                Chave detectada no ambiente (<code className="inline-code">OPENROUTER_API_KEY</code>).
+                Você já pode ativar a IA diretamente ou informar outra chave abaixo.
               </div>
             )}
 
@@ -310,22 +307,21 @@ export function ConfigModal({
             </form>
           </section>
 
-          {/* Section 3: Model Selection */}
           <section className="config-section">
             <div className="record-top">
               <div>
-                <h3>3. Seleção de Modelo</h3>
+                <h3>Seleção de Modelo</h3>
                 <p className="muted-note">
-                  Escolha um modelo recomendado ou digite qualquer identificador da OpenRouter (
-                  <code>provedor/modelo</code>).
+                  Escolha um modelo recomendado ou informe qualquer identificador da OpenRouter (
+                  <code className="inline-code">provedor/modelo</code>).
                 </p>
               </div>
-              <span className={"pill " + (modelValid ? "ok" : "warn")}>
+              <span className={"status-rule " + (modelValid ? "ok" : "wait")}>
                 {modelValid ? activeModel : "Formato inválido"}
               </span>
             </div>
 
-            <div className="model-preset-grid" role="group" aria-label="Modelos recomendados">
+            <div className="model-preset-list" role="group" aria-label="Modelos recomendados">
               {openRouterModelPresets.map((preset) => {
                 const selected = activeModel.toLowerCase() === preset.id.toLowerCase();
                 return (
@@ -333,20 +329,15 @@ export function ConfigModal({
                     key={preset.id}
                     type="button"
                     aria-pressed={selected}
-                    className={"model-preset-card" + (selected ? " selected" : "")}
+                    className={"model-preset-row" + (selected ? " selected" : "")}
                     onClick={() => handleSelectPreset(preset.id)}
                   >
-                    <div className="preset-top">
+                    <div className="preset-main">
                       <strong>{preset.label}</strong>
-                      <span className="preset-badges">
-                        <em className="preset-badge">{preset.badge}</em>
-                        <em className="preset-cost" title="Faixa de custo relativa">
-                          {preset.cost}
-                        </em>
-                      </span>
+                      <code className="preset-id">{preset.id}</code>
+                      <small>{preset.summary}</small>
                     </div>
-                    <code className="preset-id">{preset.id}</code>
-                    <small>{preset.summary}</small>
+                    <span className="preset-tag">{preset.badge}</span>
                   </button>
                 );
               })}
@@ -409,10 +400,9 @@ export function ConfigModal({
             )}
           </section>
 
-          {/* Section 4: Reading & Audio */}
           <section className="config-section">
             <div className="record-top">
-              <h3>4. Leitura &amp; Áudio</h3>
+              <h3>Leitura &amp; Áudio</h3>
               <button
                 type="button"
                 className="btn-mini"

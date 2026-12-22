@@ -149,39 +149,51 @@ try {
 
   // 5. Loja: buy Chaveiro (R$ 350), Espectro (R$ 400), Comparador (R$ 250)
   await dock("Loja");
-  await front.locator(".record-card", { hasText: "Chaveiro" }).getByRole("button", { name: /Comprar/ }).click();
-  await front.locator(".record-card", { hasText: "Espectro" }).getByRole("button", { name: /Comprar/ }).click();
-  await front.locator(".record-card", { hasText: "Comparador" }).getByRole("button", { name: /Comprar/ }).click();
+  await front.locator(".shop-row", { hasText: "Chaveiro" }).getByRole("button", { name: /Comprar/ }).click();
+  await front.locator(".shop-row", { hasText: "Espectro" }).getByRole("button", { name: /Comprar/ }).click();
+  await front.locator(".shop-row", { hasText: "Comparador" }).getByRole("button", { name: /Comprar/ }).click();
   const cashTextAfterShop = await page.locator(".cash-chip").textContent();
   assert.equal(Number(cashTextAfterShop.replace(/[^0-9]/g, "")), cashValAfterGig - 1000);
 
-  // 6. Ferramentas: Chaveiro OSINT crack + Tactile Espectro Notch Filter (140Hz) + Tactile Clickable Diff!
-  await dock("Ferramentas");
-  await front.getByRole("tab", { name: /Chaveiro/ }).click();
-  await front.getByLabel("Palavra-chave para hash_stage_svc").fill("janela2021");
-  await front.locator(".record-card", { hasText: "svc_janela" }).getByRole("button", { name: "Quebrar Hash" }).click();
-  await front.getByText("Acesso concedido: svc_janela@srv-jan-stage.sb").first().waitFor();
+  // Ensure the old monolithic Ferramentas window is completely removed
+  assert.equal(await page.locator("nav.dock-bar").getByRole("button", { name: "Ferramentas" }).count(), 0);
 
-  // Tactile Espectro notch filter at 140Hz
-  await front.getByRole("tab", { name: /Espectro/ }).click();
+  // 6a. Chaveiro is Terminal-only CLI
+  await dock("Terminal");
+  await front.getByLabel("Comando do terminal").fill("chaveiro --list");
+  await page.keyboard.press("Enter");
+  await front.getByText(/hash_stage_svc/).first().waitFor();
+  await front.getByLabel("Comando do terminal").fill("chaveiro hash_stage_svc janela2021");
+  await page.keyboard.press("Enter");
+  await front.getByText(/Acesso concedido: svc_janela@srv-jan-stage\.sb/).first().waitFor();
+  await snap("04-terminal-cli-chaveiro");
+
+  // 6b. Standalone NetMap app (SVG topology + scan)
+  await dock("NetMap");
+  await front.locator(".netmap-svg").waitFor();
+  await front.getByRole("button", { name: /Varrer|Scan/i }).first().click();
+  await snap("04a-netmap-topology");
+
+  // 6c. Standalone Espectro app (notch filter at 140Hz)
+  await dock("Espectro");
   await front.locator("#espectro-freq").fill("140");
   await front.getByRole("button", { name: /Aplicar Filtro Notch/ }).click();
   await front.getByText(/TABELA_ZERO/).first().waitFor();
   await snap("04-ferramentas-espectro-tactile");
 
-  // Tactile Comparador clickable diff (click Line 3 = index 2)
-  await front.getByRole("tab", { name: /Comparador/ }).click();
+  // 6d. Standalone Comparador app (light-mode paper diff, click Line 3 = index 2)
+  await dock("Comparador");
   await front.locator(".diff-line-btn").nth(2).click();
   await front.getByText(/ADULTERAÇÃO CONFIRMADA/).first().waitFor();
   await snap("04b-ferramentas-comparador-diff");
 
-  // 6b. Upgraded Loja: Corretora de Dados (broker intel), Escritório & Assinaturas, and Extrato Bancário!
+  // 6e. Upgraded Loja: Corretora de Dados (broker intel), Escritório & Assinaturas, and Extrato Bancário!
   await dock("Loja");
   await front.getByRole("button", { name: /Corretora/ }).click();
   await front.getByText(/Dossiê Orçamentário/).waitFor();
   await snap("04c-loja-corretora-dados");
   await front.locator(".intel-btn.tone-camila").first().click();
-  await front.getByText(/Negociado ✓/).first().waitFor();
+  await front.getByText(/Negociado/).first().waitFor();
 
   await front.getByRole("button", { name: /Escritório & Assin/ }).click();
   await front.getByText("Cafeteira Elétrica de Mesa").waitFor();
