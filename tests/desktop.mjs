@@ -94,7 +94,12 @@ try {
 
   await front.getByRole("button", { name: /Celular de Lia/ }).click();
   await front.getByRole("button", { name: /Joana Reis/ }).click();
+  await front.getByText("Histórico recuperado · Celular de Lia").waitFor();
   await front.getByText("Banca do Seu Ivo").first().waitFor();
+  const joanaThreadText = await front.locator(".thread-pane").textContent();
+  assert.equal(joanaThreadText.includes("[Histórico do Celular de Lia]"), false);
+  assert.equal(joanaThreadText.includes("[VERMELHO"), false);
+  assert.equal(joanaThreadText.includes("[BRANCO"), false);
   await front.getByRole("textbox").fill("Lembra da Banca do Seu Ivo e da Linha 04?");
   await front.getByRole("button", { name: "Enviar", exact: true }).click();
   await front.getByText(/Seu Ivo/).nth(1).waitFor();
@@ -280,7 +285,7 @@ try {
   cfgPage.on("pageerror", (e) => errors.push(e.message));
   await cfgPage.route("**/*", routeLocal);
   let cfgKey = null;
-  let cfgModel = "openai/gpt-4o-mini";
+  let cfgModel = "mistralai/mistral-5-nano";
   const cfgEmit = (message) => {
     void cfgPage.evaluate(npcEventScript(message));
   };

@@ -6,7 +6,7 @@ export const npcBridgeTurn = "dossie:npc-turn";
 export const npcBridgeConfig = "dossie:npc-config";
 export const npcBridgeTest = "dossie:npc-test";
 
-export const defaultOpenRouterModel = "openai/gpt-4o-mini";
+export const defaultOpenRouterModel = "mistralai/mistral-5-nano";
 
 export type OpenRouterModelPreset = Readonly<{
   id: string;
@@ -18,11 +18,18 @@ export type OpenRouterModelPreset = Readonly<{
 
 export const openRouterModelPresets: readonly OpenRouterModelPreset[] = [
   {
+    id: "mistralai/mistral-5-nano",
+    label: "Mistral 5 Nano",
+    badge: "Padrão",
+    cost: "$",
+    summary: "Ultrarrápido, super econômico e ótimo para diálogos ágeis em JSON.",
+  },
+  {
     id: "openai/gpt-4o-mini",
     label: "GPT-4o Mini",
-    badge: "Recomendado",
+    badge: "Versátil",
     cost: "$",
-    summary: "Rápido, econômico e muito confiável em JSON estruturado.",
+    summary: "Muito confiável em JSON estruturado e obediência às pistas.",
   },
   {
     id: "google/gemini-2.5-flash",
@@ -37,13 +44,6 @@ export const openRouterModelPresets: readonly OpenRouterModelPreset[] = [
     badge: "Noir",
     cost: "$$",
     summary: "Diálogos cortantes, subtexto denso e ritmo literário.",
-  },
-  {
-    id: "openai/gpt-4.1-mini",
-    label: "GPT-4.1 Mini",
-    badge: "Preciso",
-    cost: "$",
-    summary: "Alta fidelidade às provas anexadas e às regras do caso.",
   },
   {
     id: "anthropic/claude-sonnet-4",

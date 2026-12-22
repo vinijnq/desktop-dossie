@@ -224,6 +224,7 @@ test("scripts/play.mjs local server serves assets, patches CSP safely, guards or
     const statusJson = await statusRes.json();
     assert.equal(statusJson.mode, "local-server");
     assert.equal(statusJson.hasEnvKey, false);
+    assert.equal(statusJson.defaultModel, "mistralai/mistral-5-nano");
 
     // 4. Rejects cross-origin POST attempts
     const foreignRes = await fetch(baseUrl + "/api/openrouter/test", {

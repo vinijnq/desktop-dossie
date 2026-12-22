@@ -557,7 +557,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "listen",
-        label: "[Percepção 9] Ficar em silêncio e gravar o ruído de fundo",
+        label: "Ficar em silêncio e gravar o ruído de fundo",
         skillCheck: { skill: "percepcao", target: 9 },
         outcome: {
           text: "Você distingue o motor diesel compassado de uma draga pesada e o som da boia da barra. Quem ligou está no canal — vigiando sua janela acesa.",
@@ -572,7 +572,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
       },
       {
         id: "bluff",
-        label: "[Frieza 10] Falar calmo: 'Já enviei cópia pro Ministério Público.'",
+        label: "Falar calmo: 'Já enviei cópia pro Ministério Público.'",
         skillCheck: { skill: "frieza", target: 10 },
         outcome: {
           text: "Um clique seco do outro lado. Seu blefe fez quem estava na escuta recuar por esta noite (-8% Calor, +1 Moral).",
@@ -608,7 +608,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "counter",
-        label: "[Intrusão 10] Espelhar o pacote de volta e derrubar o rastreador",
+        label: "Espelhar o pacote de volta e derrubar o rastreador",
         skillCheck: { skill: "intrusao", target: 10 },
         outcome: {
           text: "Você redireciona o traceroute para um nó morto no Cais Escuro e ainda captura o IP de homologação `srv-jan-stage.sb` (-12% Calor, +35 XP).",
@@ -677,7 +677,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "law",
-        label: "[Enciclopédia 10] Citar o Artigo 19 do Código Municipal (prazo de 15 dias)",
+        label: "Citar o Artigo 19 do Código Municipal (prazo de 15 dias)",
         skillCheck: { skill: "enciclopedia", target: 10 },
         outcome: {
           text: "O fiscal recua constrangido, fecha o tablet e vai embora resmungando. Pressão neutralizada sem gastar um real (+30 XP).",
@@ -691,7 +691,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
       },
       {
         id: "bluff_press",
-        label: "[Camaleão 10] Fingir que a sala é filial de auditoria do Jornal da Volta",
+        label: "Fingir que a sala é filial de auditoria do Jornal da Volta",
         skillCheck: { skill: "camaleao", target: 10 },
         outcome: {
           text: "Ele engole em seco ao ouvir o nome do jornal e arquiva a notificação na hora (+25 XP).",
@@ -727,7 +727,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "breathe",
-        label: "[Vontade 9] Respirar fundo e transformar a angústia em foco",
+        label: "Respirar fundo e transformar a angústia em foco",
         skillCheck: { skill: "vontade", target: 9 },
         outcome: {
           text: "Você lava o rosto na pia fria. Ninguém vai dormir em paz até essa comporta ser exposta (+1 Moral, +25 XP).",
@@ -785,7 +785,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "watch",
-        label: "[Insônia 9] Ficar na janela cronometrando o rumo do casco escuro",
+        label: "Ficar na janela cronometrando o rumo do casco escuro",
         skillCheck: { skill: "insonia", target: 9 },
         outcome: {
           text: "É a Draga Maré-IX fazendo reconhecimento de aproximação no Farol Velho. O relógio está correndo para Lia (+30 XP).",
@@ -820,7 +820,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "probe",
-        label: "[Retórica 10] Arrancar dela como descobriu o repasse do Porto Sul",
+        label: "Arrancar dela como descobriu o repasse do Porto Sul",
         skillCheck: { skill: "retorica", target: 10 },
         outcome: {
           text: "Ela solta a pista: o servidor de e-mail da redação (`mail.jornaldavolta.sb`) nunca trocou a senha ligada à edição premiada de 2021! (+35 XP)",
@@ -900,7 +900,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
       },
       {
         id: "probe_estivador",
-        label: "[Empatia 9] Perguntar o que ele lembra da enchente de 2021 na Doca",
+        label: "Perguntar o que ele lembra da enchente de 2021 na Doca",
         skillCheck: { skill: "empatia", target: 9 },
         outcome: {
           text: "Os olhos dele marejam: 'Eu vi o Everaldo correndo pra subestação às duas e meia da manhã gritando que tinha luz normal na linha. No ano seguinte ele sumiu.' (+30 XP)",
@@ -926,7 +926,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "audit_header",
-        label: "[Forense 10] Rastrear o código de protocolo da notificação",
+        label: "Rastrear o código de protocolo da notificação",
         skillCheck: { skill: "forense", target: 10 },
         outcome: {
           text: "O lote de validação veio da sub-rede `10.14.99.x` — o próprio cofre da diretoria da Linha Clara já começou a sondar seu CPF (-6% Calor, +30 XP).",
@@ -965,7 +965,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "tune_radio",
-        label: "[Percepção 9] Ajustar o dial manualmente para gravar o pulso",
+        label: "Ajustar o dial manualmente para gravar o pulso",
         skillCheck: { skill: "percepcao", target: 9 },
         outcome: {
           text: "Você anota a frequência exata da estação meteorológica da barra (`clima-farol.sb` / `farol-tx.sb`). Alguém está modulando dados no rodapé do boletim de tempo! (+30 XP)",
@@ -1009,7 +1009,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
       },
       {
         id: "verify_handwriting",
-        label: "[Forense 9] Examinar a marca d'água do papel e a impressão",
+        label: "Examinar a marca d'água do papel e a impressão",
         skillCheck: { skill: "forense", target: 9 },
         outcome: {
           text: "Papel reciclado do Arquivo da Chuva — Nina Barros ou Fábio passaram aqui de madrugada para evitar e-mail monitorado (+35 XP, +1 Moral).",
@@ -1048,7 +1048,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
       },
       {
         id: "steel_nerves",
-        label: "[Vontade 10] Jurar entregar o dossiê completo antes do fechamento",
+        label: "Jurar entregar o dossiê completo antes do fechamento",
         skillCheck: { skill: "vontade", target: 10 },
         outcome: {
           text: "Sua mão para de tremer. Foco total para os dias finais (+1 Fôlego, +1 Moral, +30 XP).",
@@ -1075,7 +1075,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
     choices: [
       {
         id: "stay_silent",
-        label: "[Frieza 10] Apagar o monitor sem fazer barulho e memorizar a placa lá embaixo",
+        label: "Apagar o monitor sem fazer barulho e memorizar a placa lá embaixo",
         skillCheck: { skill: "frieza", target: 10 },
         outcome: {
           text: "Pela janela lateral você vê a van escura SBX-4091 arrancar devagar. Você não entrou em pânico — e agora tem certeza absoluta de quem está te seguindo (-6% Calor, +35 XP).",
@@ -1092,7 +1092,7 @@ export const randomEventsCatalog: readonly RandomEventDef[] = [
       },
       {
         id: "shout_corridor",
-        label: "[Retórica 11] Bater na porta por dentro: 'A câmera do corredor já gravou tua cara!'",
+        label: "Bater na porta por dentro: 'A câmera do corredor já gravou tua cara!'",
         skillCheck: { skill: "retorica", target: 11 },
         outcome: {
           text: "Mesmo sem câmera nenhuma no 3º andar, o blefe funciona: passos apressados descem os degraus de dois em dois (-10% Calor, +1 Moral, +30 XP).",

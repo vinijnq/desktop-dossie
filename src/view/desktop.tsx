@@ -526,12 +526,16 @@ function Desktop() {
                 color: attributeMap[skillMap[game.activeEvent.voice].attribute].color,
               }}
             >
-              [{skillMap[game.activeEvent.voice].name}]
+              {skillMap[game.activeEvent.voice].name}
             </small>
             <p className="literary">{game.activeEvent.body}</p>
             <div className="event-choices">
               {game.activeEvent.choices.map((ch) => {
                 const cantAfford = Boolean(ch.costCash && game.cash < ch.costCash);
+                const checkDef = ch.skillCheck ? skillMap[ch.skillCheck.skill] : undefined;
+                const checkColor = checkDef
+                  ? attributeMap[checkDef.attribute].color
+                  : undefined;
                 return (
                   <button
                     key={ch.id}
@@ -548,7 +552,17 @@ function Desktop() {
                       update();
                     }}
                   >
-                    <span>{ch.label}</span>
+                    {ch.skillCheck && checkDef && (
+                      <span
+                        className="event-choice-skill"
+                        style={{ color: checkColor, borderColor: `${checkColor}55` }}
+                      >
+                        {checkDef.name} · Dif. {ch.skillCheck.target}
+                      </span>
+                    )}
+                    <span className="event-choice-text">
+                      {ch.label.replace(/^\[[^\]]+\]\s*/, "")}
+                    </span>
                     {cantAfford && <small className="warn-text">Saldo insuficiente</small>}
                   </button>
                 );

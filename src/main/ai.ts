@@ -222,7 +222,7 @@ export async function testOpenRouterConnection({
     return {
       ok: false,
       model: cleanModel,
-      message: "Modelo inválido. Use o formato provedor/modelo (ex.: openai/gpt-4o-mini).",
+      message: "Modelo inválido. Use o formato provedor/modelo (ex.: mistralai/mistral-5-nano).",
     };
   }
 

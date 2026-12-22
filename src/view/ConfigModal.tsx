@@ -380,7 +380,7 @@ export function ConfigModal({
               </div>
               {!modelValid && (
                 <small className="warn-text">
-                  Use o formato provedor/modelo (ex.: openai/gpt-4o-mini).
+                  Use o formato provedor/modelo (ex.: mistralai/mistral-5-nano).
                 </small>
               )}
             </div>
