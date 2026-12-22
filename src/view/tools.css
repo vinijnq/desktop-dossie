@@ -1053,3 +1053,60 @@
   .trc-clock-box:nth-child(3) { border-left: 0; border-top: 1px solid #252e45; }
   .traco-siem-grid { grid-template-columns: 1fr; }
 }
+
+/* === ESPECTRO-4B LIVE AUDIO DECK & VOICED TAPE OUTPUT === */
+.esp-audio-deck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #141812;
+  border: 1px solid #2f3a2a;
+}
+
+.esp-listen-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  background: #1f271c;
+  border: 1px solid #485b40;
+  color: #a8f0b8;
+  font: 700 11.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.03em;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.esp-listen-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.esp-listen-btn:enabled:hover {
+  background: #2b3826;
+  border-color: #63e28b;
+  color: #e6ffec;
+}
+
+.esp-listen-btn.active {
+  background: #f5a62328;
+  border-color: #f5a623;
+  color: #ffd07a;
+}
+
+.esp-result-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.esp-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+

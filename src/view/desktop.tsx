@@ -26,6 +26,8 @@ import { loadStoredOpenRouterKey, loadStoredOpenRouterPrefs } from "./openrouter
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { RichText } from "./RichText";
 import { sound } from "./sound";
+import { NowPlayingChip, useVoiceSnapshot, VoicePlayButton } from "./VoiceControls";
+import { voiceEngine } from "./voice-engine";
 
 const ALL_SLOTS: readonly SaveSlotId[] = ["autosave", "slot1", "slot2", "slot3"];
 
@@ -121,6 +123,57 @@ function Desktop() {
   const [feedback, setFeedback] = useState("");
   const [, render] = useState(0);
   const lastAutosavedDay = useRef(1);
+  const voiceSnap = useVoiceSnapshot();
+  const lastMonoId = useRef<string | null>(null);
+  const lastEventId = useRef<string | null>(null);
+  const lastDailyDay = useRef<number | null>(null);
+
+  useEffect(() => {
+    voiceEngine.syncSettings(game.settings.voiceVol, game.settings.autoPlayVoice);
+  }, [game.settings.voiceVol, game.settings.autoPlayVoice]);
+
+  useEffect(() => {
+    if (game.dailyModal) {
+      if (lastDailyDay.current !== game.dailyModal.day) {
+        lastDailyDay.current = game.dailyModal.day;
+        void voiceEngine.playClip(
+          `day_beat_${game.dailyModal.day}`,
+          `Dia ${game.dailyModal.day} · Jornal da Volta`,
+          { auto: true },
+        );
+      }
+      return;
+    }
+    lastDailyDay.current = null;
+  }, [game.dailyModal]);
+
+  useEffect(() => {
+    const mono = game.activeMonologue;
+    if (!mono || game.dailyModal) {
+      if (!mono) lastMonoId.current = null;
+      return;
+    }
+    if (lastMonoId.current === mono.id) return;
+    lastMonoId.current = mono.id;
+    void voiceEngine.playSequence(
+      mono.lines.map((line, idx) => ({
+        id: `mono_${mono.id}_l${idx}`,
+        label: skillMap[line.skill].name,
+      })),
+      { auto: true },
+    );
+  }, [game.activeMonologue, game.dailyModal]);
+
+  useEffect(() => {
+    const ev = game.activeEvent;
+    if (!ev || game.dailyModal) {
+      if (!ev) lastEventId.current = null;
+      return;
+    }
+    if (lastEventId.current === ev.id) return;
+    lastEventId.current = ev.id;
+    void voiceEngine.playClip(`event_${ev.id}`, ev.title, { auto: true });
+  }, [game.activeEvent, game.dailyModal]);
 
   function refreshSlots() {
     setSlots(readSlotSummaries());
@@ -128,6 +181,7 @@ function Desktop() {
 
   function update() {
     sound.setVolumes(game.settings.sfxVol, game.settings.rainVol);
+    voiceEngine.syncSettings(game.settings.voiceVol, game.settings.autoPlayVoice);
     // Automatic checkpoint on day transition
     if (game.started && game.day !== lastAutosavedDay.current) {
       lastAutosavedDay.current = game.day;
@@ -495,6 +549,18 @@ function Desktop() {
           </button>
           <button
             type="button"
+            className={"hud-toggle" + (!voiceSnap.muted ? " voice-on" : "")}
+            aria-label="Vozes"
+            aria-pressed={!voiceSnap.muted}
+            title="Alternar narração e vozes"
+            onClick={() => voiceEngine.toggleMute()}
+          >
+            <Icon app="voz" />
+            <span>{voiceSnap.muted ? "Vozes: OFF" : "Vozes"}</span>
+          </button>
+          <NowPlayingChip />
+          <button
+            type="button"
             className="hud-toggle"
             aria-label="Fluxo Mental"
             aria-pressed={sidebarOpen}
@@ -606,6 +672,7 @@ function Desktop() {
                   className="reel-dismiss"
                   aria-label="Adiar monólogo"
                   onClick={() => {
+                    voiceEngine.stop();
                     const id = game.activeMonologue!.id;
                     game.activeMonologue = null;
                     if (!game.queuedMonologues.includes(id)) game.queuedMonologues.unshift(id);
@@ -616,15 +683,57 @@ function Desktop() {
                 </button>
               </header>
 
+              <div className="monologue-audio-bar">
+                <button
+                  type="button"
+                  className="voice-btn"
+                  onClick={() => {
+                    const mono = game.activeMonologue!;
+                    if (voiceSnap.queueLength > 0 && voiceSnap.playing) {
+                      voiceEngine.stop();
+                    } else {
+                      void voiceEngine.playSequence(
+                        mono.lines.map((line, idx) => ({
+                          id: `mono_${mono.id}_l${idx}`,
+                          label: skillMap[line.skill].name,
+                        })),
+                      );
+                    }
+                  }}
+                >
+                  <Icon app={voiceSnap.queueLength > 0 && voiceSnap.playing ? "parar" : "tocar"} />
+                  <span className="voice-btn-label">
+                    {voiceSnap.queueLength > 0 && voiceSnap.playing
+                      ? "Parar leitura"
+                      : "Ouvir debate completo"}
+                  </span>
+                </button>
+                <small className="muted-note">
+                  Mesma voz · tons distintos por habilidade
+                </small>
+              </div>
+
               <div className="reel-stream monologue-transcript">
                 {game.activeMonologue.lines.map((line, idx) => {
                   const sdef = skillMap[line.skill];
                   const color = attributeMap[sdef.attribute].color;
+                  const lineClipId = `mono_${game.activeMonologue!.id}_l${idx}`;
+                  const isSpeaking = voiceSnap.activeId === lineClipId && voiceSnap.playing;
                   return (
-                    <div key={idx} className="reel-entry monologue-line">
-                      <span className="reel-speaker" style={{ color }}>
-                        {sdef.name}
-                      </span>
+                    <div
+                      key={idx}
+                      className={"reel-entry monologue-line" + (isSpeaking ? " speaking" : "")}
+                    >
+                      <div className="monologue-line-head">
+                        <span className="reel-speaker" style={{ color }}>
+                          {sdef.name}
+                        </span>
+                        <VoicePlayButton
+                          clipId={lineClipId}
+                          compact
+                          label={sdef.name}
+                        />
+                      </div>
                       <p>{line.text}</p>
                     </div>
                   );
@@ -642,9 +751,20 @@ function Desktop() {
                       className="reel-choice event-choice-btn monologue-choice-btn"
                       style={{ ["--choice-ink" as string]: toneColor }}
                       onClick={() => {
+                        const mono = game.activeMonologue!;
+                        const replyClipId = `mono_reply_${mono.id}_${ch.id}`;
                         const res = game.resolveMonologue(ch.id);
                         setEventResult(res.text);
                         update();
+                        if (res.ok && game.settings.autoPlayVoice) {
+                          void voiceEngine.playClip(
+                            replyClipId,
+                            skillMap[ch.replySkill].name,
+                            { auto: true },
+                          );
+                        } else {
+                          voiceEngine.stop();
+                        }
                       }}
                     >
                       <span className="choice-num">{idx + 1}.</span>
@@ -690,6 +810,10 @@ function Desktop() {
                   <span className="reel-kicker">{game.activeEvent.kicker}</span>
                   <h2>{game.activeEvent.title}</h2>
                 </div>
+                <VoicePlayButton
+                  clipId={`event_${game.activeEvent.id}`}
+                  label={game.activeEvent.title}
+                />
               </header>
 
               <div className="reel-stream">
@@ -771,6 +895,10 @@ function Desktop() {
               </ul>
             )}
             <div className="broadsheet-foot">
+              <VoicePlayButton
+                clipId={`day_beat_${game.dailyModal.day}`}
+                label={`Edição do Dia ${game.dailyModal.day}`}
+              />
               <button
                 type="button"
                 className="btn-accent"

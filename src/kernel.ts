@@ -23,6 +23,7 @@ import {
   checkMap,
   devicesCatalog,
   dialogueChecksCatalog,
+  quickTopicsCatalog,
 } from "./case/characters.ts";
 import {
   dayBeats,
@@ -64,6 +65,7 @@ import {
   type DeviceId,
   type EndingId,
   type Phase,
+  type QuickTopicDef,
   type ServerFileDef,
   type ServerId,
   type ToolId,
@@ -103,6 +105,8 @@ export type GameSettings = {
   fontScale: "normal" | "large";
   sfxVol: number;
   rainVol: number;
+  voiceVol: number;
+  autoPlayVoice: boolean;
 };
 export type LedgerEntry = {
   id: number;
@@ -152,6 +156,7 @@ export type FluxEntry = {
   title: string;
   text: string;
   roll?: RollResult;
+  audioId?: string;
 };
 
 export type ChatMessage = {
@@ -164,6 +169,10 @@ export type ChatMessage = {
   text: string;
   moodCue?: string;
   roll?: RollResult;
+  audioId?: string;
+  isVoiceNote?: boolean;
+  audioLabel?: string;
+  audioDuration?: string;
 };
 
 export type NpcRuntime = {
@@ -503,7 +512,10 @@ export class Game {
     fontScale: "normal",
     sfxVol: 0.7,
     rainVol: 0.5,
+    voiceVol: 0.85,
+    autoPlayVoice: true,
   };
+  askedTopics = new Set<string>();
 
   // Deep Economy: Ledger, Office & Tool Mk.II Upgrades, Retainers, Brokerage, Outages, Loan Shark, Vice
   ledger: LedgerEntry[] = [];
@@ -548,6 +560,10 @@ export class Game {
             device: m.device,
             time: m.time,
             text: m.text,
+            ...(m.audioId ? { audioId: m.audioId } : {}),
+            ...(m.isVoiceNote ? { isVoiceNote: m.isVoiceNote } : {}),
+            ...(m.audioLabel ? { audioLabel: m.audioLabel } : {}),
+            ...(m.audioDuration ? { audioDuration: m.audioDuration } : {}),
           })),
         },
       ]),
@@ -655,6 +671,9 @@ export class Game {
       balanceAfter: this.cash,
     });
     if (this.ledger.length > 60) this.ledger.length = 60;
+    if (this.started && this.cash < 180) {
+      this.queueMonologue("mono_boleto_vermelho");
+    }
   }
 
   startCampaign(archetypeId?: ArchetypeId) {
@@ -668,6 +687,7 @@ export class Game {
       skill: "espirito",
       title: "Dia 1 · Manhã em Santa Bruma",
       text: dayBeats[0].shiversLine,
+      audioId: "day_beat_1",
     });
     this.pushFlux({
       kind: "passive",
@@ -763,6 +783,7 @@ export class Game {
       skill: choice.replySkill,
       title: `Monólogo · ${mono.title}`,
       text: choice.replyText,
+      audioId: `mono_reply_${mono.id}_${choice.id}`,
     });
     return { ok: true, text: choice.replyText };
   }
@@ -903,6 +924,7 @@ export class Game {
     if (this.heat >= 35) this.queueMonologue("mono_calor_alto");
     if (this.heat >= 70 && !this.expurgoActive) {
       this.expurgoActive = true;
+      this.queueMonologue("mono_expurgo_terror");
       this.unlockThought("ultimo_homem_pe");
       this.adjustVitals(0, -1);
       this.pushFlux({
@@ -954,6 +976,7 @@ export class Game {
           skill: pc.skill,
           title: `${skillMap[pc.skill].name} · Passivo`,
           text: pc.text,
+          audioId: `passive_${pc.id}`,
         });
         if (pc.unlocksThought) this.unlockThought(pc.unlocksThought);
         if (pc.unlocksClue) this.unlockClue(pc.unlocksClue, false);
@@ -967,6 +990,22 @@ export class Game {
     if (awardXp) this.gainXp(15);
     if (clueId === "censo_2021" || clueId === "valvula_2021" || clueId === "foto_2021_exif") {
       this.queueMonologue("mono_enchente_2021");
+    }
+    if (clueId === "helena_betrayal") {
+      this.queueMonologue("mono_helena_traicao");
+    }
+    if (clueId === "mauro_blackmail" || clueId === "mauro_confession") {
+      this.queueMonologue("mono_mauro_pai");
+    }
+    if (clueId === "lia_sos_decoded") {
+      this.queueMonologue("mono_farol_sos");
+    }
+    if (
+      clueId === "ais_blackout" ||
+      clueId === "ais_farol_threat" ||
+      clueId === "viana_watches_player"
+    ) {
+      this.queueMonologue("mono_draga_noite");
     }
 
     // Re-open white checks whose clue count increased!
@@ -1053,6 +1092,7 @@ export class Game {
       skill: picked.voice,
       title: `Evento · ${picked.title}`,
       text: picked.body,
+      audioId: `event_${picked.id}`,
     });
     return picked;
   }
@@ -1144,6 +1184,7 @@ export class Game {
           kind: "thought",
           title: `Pensamento Internalizado: ${tdef.name}`,
           text: `${tdef.solutionText} (${tdef.perkLabel})`,
+          audioId: `thought_${tid}`,
         });
       }
     }
@@ -1263,6 +1304,9 @@ export class Game {
     }
 
     // Scripted world escalations by day
+    if (this.day === 2) {
+      this.queueMonologue("mono_objetos_mesa");
+    }
     if (this.day === 3) {
       this.queueMonologue("mono_espelho_profissao");
       notes.push("Bico 'Endereço Inválido' (Tereza) e 'O Bode Expiatório de 2023' (Camila) disponíveis.");
@@ -1281,14 +1325,30 @@ export class Game {
       this.unlockedServers.add("farol-tx.sb");
       this.unlockedNpcs.add("viana");
       this.npcs.viana.unread = true;
+      if (!this.npcs.viana.messages.some((m) => m.id === "via-voice-bribe")) {
+        this.npcs.viana.messages.push({
+          id: "via-voice-bribe",
+          from: "npc",
+          device: "detetive",
+          time: "Dia 5 · 08h05",
+          text: "Investigador, vamos economizar energia nós dois. Quatro mil reais limpos na sua conta hoje antes das seis. Você fecha o relatório como incidente isolado, paga o aluguel da Sala 304 e nunca mais precisa olhar pro canal quando chove. O relógio está correndo.",
+          audioId: "via_voice_bribe",
+          isVoiceNote: true,
+          audioLabel: "Nota de Voz · Carlos Viana (Proposta)",
+          audioDuration: "0:17",
+        });
+      }
       this.flags.add("viana_bribe_available");
+      this.queueMonologue("mono_viana_suborno");
       this.triggerPassiveChecks("event:viana_bribe");
       notes.push("Carlos Viana entrou em contato oferecendo R$ 4.000 pelo seu silêncio.");
     }
     if (this.day === 6) {
+      this.queueMonologue("mono_dia6_vespera");
       notes.push("ALERTA: Draga Maré-IX agendou varredura do Farol Velho para esta Noite!");
       if (this.heat >= 60 && !this.expurgoActive) {
         this.expurgoActive = true;
+        this.queueMonologue("mono_expurgo_terror");
         notes.push("EXPURGO ATIVADO: Viana bloqueou seu cadastro civil! Neutralize com GhostTrace ou `expurgo-kill`.");
       }
     }
@@ -1313,6 +1373,7 @@ export class Game {
       skill: "espirito",
       title: `Dia ${this.day} · Manhã em Santa Bruma`,
       text: nextBeat.shiversLine,
+      audioId: `day_beat_${this.day}`,
     });
     return `Dia ${this.day} · Manhã`;
   }
@@ -1831,6 +1892,7 @@ export class Game {
     if (dist <= tol) {
       const res = this.decodeWithEspectro("estacao-local", "transcricao-audio-lia.txt");
       this.unlockClue("audio_lia_2122");
+      this.queueMonologue("mono_espectro_buzina");
       if (this.toolUpgrades.has("espectro_v2")) this.gainXp(10);
       return {
         ok: true,
@@ -2400,6 +2462,7 @@ export class Game {
         text: s.reply,
         clueId: s.unlocksClue,
         moodCue: s.moodCue,
+        audioId: `chk_${checkId}_win`,
       });
       if (s.trustDelta) npcState.trust = Math.max(0, Math.min(100, npcState.trust + s.trustDelta));
       if (s.suspicionDelta) npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + s.suspicionDelta));
@@ -2446,6 +2509,7 @@ export class Game {
       time: stamp,
       text: f.reply,
       moodCue: f.moodCue,
+      audioId: `chk_${checkId}_fail`,
     });
     if (f.trustDelta) npcState.trust = Math.max(0, Math.min(100, npcState.trust + f.trustDelta));
     if (f.suspicionDelta) npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + f.suspicionDelta));
@@ -2473,6 +2537,64 @@ export class Game {
       roll,
     });
     return { ok: false, roll, message: f.reply };
+  }
+
+  getQuickTopics(characterId: CharacterId): QuickTopicDef[] {
+    return quickTopicsCatalog.filter((t) => {
+      if (t.character !== characterId) return false;
+      if (this.askedTopics.has(t.id)) return false;
+      if (t.minDay && this.day < t.minDay) return false;
+      if (t.requiresClue && !this.discoveredClues.has(t.requiresClue)) return false;
+      if (t.deviceOnly && this.activeDevice !== t.deviceOnly) return false;
+      return true;
+    });
+  }
+
+  askQuickTopic(topicId: string): { ok: boolean; reply: string; audioId?: string } {
+    const topic = quickTopicsCatalog.find((t) => t.id === topicId);
+    if (!topic) return { ok: false, reply: "Tópico inválido." };
+    if (this.askedTopics.has(topicId)) return { ok: false, reply: "Tópico já perguntado." };
+    const npcState = this.npcs[topic.character];
+    if (npcState.blocked) return { ok: false, reply: "Este contato encerrou a conversa." };
+
+    this.askedTopics.add(topicId);
+    npcState.unread = false;
+    const stamp = `Dia ${this.day} · ${this.phase}`;
+    npcState.messages.push({
+      id: `qt-ask-${topicId}-${Date.now()}`,
+      from: "player",
+      device: this.activeDevice,
+      time: stamp,
+      text: topic.prompt,
+    });
+    npcState.messages.push({
+      id: `qt-ans-${topicId}-${Date.now()}`,
+      from: "npc",
+      device: this.activeDevice,
+      time: stamp,
+      text: topic.reply,
+      moodCue: topic.moodCue,
+      audioId: topic.audioId,
+    });
+
+    if (topic.trustDelta) npcState.trust = Math.max(0, Math.min(100, npcState.trust + topic.trustDelta));
+    if (topic.suspicionDelta) {
+      npcState.suspicion = Math.max(0, Math.min(100, npcState.suspicion + topic.suspicionDelta));
+    }
+    if (topic.fearDelta) npcState.fear = Math.max(0, Math.min(100, npcState.fear + topic.fearDelta));
+    if (topic.unlocksClue) this.unlockClue(topic.unlocksClue);
+    if (topic.unlocksThought) this.unlockThought(topic.unlocksThought);
+    if (topic.xp) this.gainXp(topic.xp);
+    if (topic.innerVoice) {
+      this.pushFlux({
+        kind: "passive",
+        skill: topic.innerVoice.skill,
+        title: `${skillMap[topic.innerVoice.skill].name} · ${characterMap[topic.character].name.split(" ")[0]}`,
+        text: topic.innerVoice.text,
+        ...(topic.innerVoice.audioId ? { audioId: topic.innerVoice.audioId } : {}),
+      });
+    }
+    return { ok: true, reply: topic.reply, audioId: topic.audioId };
   }
 
   async sendFreeMessage(
@@ -2793,6 +2915,9 @@ export class Game {
       if (ch.findings.every((f) => this.matchingWire(f))) {
         this.solvedChapters.add(ch.id);
         this.gainXp(ch.xpReward);
+        if (this.solvedChapters.size >= 3) {
+          this.queueMonologue("mono_mural_quase_la");
+        }
         this.pushFlux({
           kind: "system",
           skill: "logica",
@@ -2874,6 +2999,7 @@ export class Game {
       personalMemories: [...this.personalMemories],
       comparadorSolved: [...this.comparadorSolved],
       settings: this.settings,
+      askedTopics: [...this.askedTopics],
       ledger: this.ledger.slice(0, 40),
       officeUpgrades: [...this.officeUpgrades],
       toolUpgrades: [...this.toolUpgrades],
@@ -2955,7 +3081,16 @@ export class Game {
       g.seenMonologues = new Set(data.seenMonologues ?? []);
       g.personalMemories = Array.isArray(data.personalMemories) ? data.personalMemories : [];
       g.comparadorSolved = new Set(data.comparadorSolved ?? []);
-      if (data.settings) Object.assign(g.settings, data.settings);
+      if (data.settings) {
+        Object.assign(g.settings, data.settings);
+        if (typeof g.settings.voiceVol !== "number" || !Number.isFinite(g.settings.voiceVol)) {
+          g.settings.voiceVol = 0.85;
+        }
+        if (typeof g.settings.autoPlayVoice !== "boolean") {
+          g.settings.autoPlayVoice = true;
+        }
+      }
+      g.askedTopics = new Set(Array.isArray(data.askedTopics) ? data.askedTopics : []);
       g.ledger = Array.isArray(data.ledger) ? data.ledger : [];
       g.nextLedgerId = Math.max(0, ...g.ledger.map((e: LedgerEntry) => e.id)) + 1;
       g.officeUpgrades = new Set(data.officeUpgrades ?? []);

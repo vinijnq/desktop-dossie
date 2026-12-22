@@ -1,7 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type { Game } from "../../kernel";
 import { LIA_SOS_HEX } from "../../case/servers";
 import { RichText } from "../RichText";
+import { Icon } from "../icons";
+import { AudioMessageCard, useVoiceSnapshot } from "../VoiceControls";
+import { voiceEngine } from "../voice-engine";
 
 // Deterministic 64-byte weather-telemetry header (0x00..0x3F) preceding LIA_SOS_HEX (0x40..0x94)
 const WEATHER_HEADER_BYTES = [
@@ -33,6 +36,13 @@ export function EspectroApp({
   const [audioFreq, setAudioFreq] = useState(90);
   const [hexOffset, setHexOffset] = useState(0x10);
   const [consoleOut, setConsoleOut] = useState("");
+  const voiceSnap = useVoiceSnapshot();
+
+  useEffect(() => {
+    return () => {
+      voiceEngine.stopEspectro();
+    };
+  }, []);
 
   const hasMk2 = game.toolUpgrades.has("espectro_v2");
   const tol = hasMk2 ? 15 : 5;
@@ -43,6 +53,12 @@ export function EspectroApp({
   const dist = Math.abs(audioFreq - 140);
   const clarity = Math.max(0, Math.min(100, Math.round(100 - dist * 1.4)));
   const lockedOn = dist <= tol;
+
+  function setFreqAndAudio(next: number) {
+    const clamped = Math.max(60, Math.min(240, next));
+    setAudioFreq(clamped);
+    voiceEngine.updateEspectroFreq(clamped);
+  }
 
   const spectrumBars = useMemo(() => {
     const count = 48;
@@ -89,6 +105,14 @@ export function EspectroApp({
   function applyNotch() {
     const res = game.tuneEspectroAudio(audioFreq);
     setConsoleOut(res.message);
+    if (res.ok) {
+      voiceEngine.stopEspectro();
+      if (game.settings.autoPlayVoice) {
+        void voiceEngine.playClip("tape_lia_2122_clean", "Sussurro Limpo · Lia Vidal", {
+          auto: true,
+        });
+      }
+    }
     update();
   }
 
@@ -96,6 +120,11 @@ export function EspectroApp({
     if (farolDiscovered) game.unlockedServers.add("farol-tx.sb");
     const res = game.sliceEspectroHex(hexOffset);
     setConsoleOut(res.message);
+    if (res.ok && game.settings.autoPlayVoice) {
+      void voiceEngine.playClip("tape_farol_sos", "SOS Decodificado · Farol Velho", {
+        auto: true,
+      });
+    }
     update();
   }
 
@@ -238,13 +267,35 @@ export function EspectroApp({
             </svg>
           </div>
 
+          <div className="esp-audio-deck">
+            <button
+              type="button"
+              className={"esp-step-btn esp-listen-btn" + (voiceSnap.espectroPlaying ? " active" : "")}
+              onClick={() => {
+                if (voiceSnap.espectroPlaying) {
+                  voiceEngine.stopEspectro();
+                } else {
+                  void voiceEngine.playEspectroSample(audioFreq, false);
+                }
+              }}
+            >
+              <Icon app={voiceSnap.espectroPlaying ? "parar" : "tocar"} />
+              {voiceSnap.espectroPlaying
+                ? `Parar escuta (${audioFreq} Hz)`
+                : "Ouvir fita com filtro ao vivo"}
+            </button>
+            <small className="muted-note">
+              Arraste o controle até 140 Hz enquanto ouve para cancelar a buzina da barca.
+            </small>
+          </div>
+
           <div className="esp-controls">
             <label htmlFor="espectro-freq">Sintonia do filtro rejeita-faixa (60–240 Hz)</label>
             <div className="esp-slider-bar">
               <button
                 type="button"
                 className="esp-step-btn"
-                onClick={() => setAudioFreq((f) => Math.max(60, f - 5))}
+                onClick={() => setFreqAndAudio(audioFreq - 5)}
               >
                 -5 Hz
               </button>
@@ -255,12 +306,12 @@ export function EspectroApp({
                 max={240}
                 step={5}
                 value={audioFreq}
-                onChange={(e) => setAudioFreq(Number(e.target.value))}
+                onChange={(e) => setFreqAndAudio(Number(e.target.value))}
               />
               <button
                 type="button"
                 className="esp-step-btn"
-                onClick={() => setAudioFreq((f) => Math.min(240, f + 5))}
+                onClick={() => setFreqAndAudio(audioFreq + 5)}
               >
                 +5 Hz
               </button>
@@ -271,25 +322,33 @@ export function EspectroApp({
           </div>
 
           {audioSolved && (
-            <div className="esp-result-box">
-              <div>
-                <span className="crt-ok mono-cell">FAIXA LIMPA · 21h22</span>
-                <p>{decodedAudioText}</p>
+            <div className="esp-result-box esp-result-stack">
+              <AudioMessageCard
+                clipId="tape_lia_2122_clean"
+                title="Sussurro Isolado · Lia Vidal (21h22)"
+                speakerColor="#6cb4d8"
+                transcript="Tabela zero. Comporta três. Quatorze nomes. Não confia na Helena."
+              />
+              <div className="esp-result-row">
+                <div>
+                  <span className="crt-ok mono-cell">FAIXA LIMPA · 21h22</span>
+                  <p>{decodedAudioText}</p>
+                </div>
+                <button
+                  type="button"
+                  className="esp-step-btn"
+                  onClick={() =>
+                    pinFinding(
+                      "espectro_audio_lia",
+                      "Áudio de Lia (Filtro 140Hz)",
+                      "estacao-local / Espectro",
+                      decodedAudioText,
+                    )
+                  }
+                >
+                  Fixar no Mural
+                </button>
               </div>
-              <button
-                type="button"
-                className="esp-step-btn"
-                onClick={() =>
-                  pinFinding(
-                    "espectro_audio_lia",
-                    "Áudio de Lia (Filtro 140Hz)",
-                    "estacao-local / Espectro",
-                    decodedAudioText,
-                  )
-                }
-              >
-                Fixar no Mural
-              </button>
             </div>
           )}
         </div>
@@ -422,25 +481,33 @@ export function EspectroApp({
               </div>
 
               {hexSolved && (
-                <div className="esp-result-box">
-                  <div>
-                    <span className="t-ok mono-cell">QUADRO EXTRAÍDO · OFFSET 0x40 (85 BYTES)</span>
-                    <code className="esp-decoded">{decodedHexText}</code>
+                <div className="esp-result-box esp-result-stack">
+                  <AudioMessageCard
+                    clipId="tape_farol_sos"
+                    title="SOS Decodificado · Lia Vidal (Farol Velho)"
+                    speakerColor="#6cb4d8"
+                    transcript="Aqui é Lia Vidal no Farol Velho. Joana me tirou do Cais quatro. A draga Maré nove está varrendo o canal atrás do meu sinal. A chave do cofre é BAIXADA quatorze."
+                  />
+                  <div className="esp-result-row">
+                    <div>
+                      <span className="t-ok mono-cell">QUADRO EXTRAÍDO · OFFSET 0x40 (85 BYTES)</span>
+                      <code className="esp-decoded">{decodedHexText}</code>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() =>
+                        pinFinding(
+                          "card_lia_sos",
+                          "SOS DECODIFICADO · LIA VIVA!",
+                          "farol-tx.sb / Espectro",
+                          decodedHexText,
+                        )
+                      }
+                    >
+                      Ver no Mural
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() =>
-                      pinFinding(
-                        "card_lia_sos",
-                        "SOS DECODIFICADO · LIA VIVA!",
-                        "farol-tx.sb / Espectro",
-                        decodedHexText,
-                      )
-                    }
-                  >
-                    Ver no Mural
-                  </button>
                 </div>
               )}
             </>

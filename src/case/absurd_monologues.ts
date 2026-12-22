@@ -38,7 +38,15 @@ export type InnerMonologueDef = Readonly<{
     | "night_phase"
     | "clue_2021"
     | "lia_phone_used"
-    | "late_bribe";
+    | "late_bribe"
+    | "espectro_decoded"
+    | "helena_betrayal"
+    | "mauro_revealed"
+    | "farol_sos"
+    | "expurgo_alert"
+    | "draga_threat"
+    | "mural_progress"
+    | "day6_eve";
   lines: readonly MonologueLine[];
   choices: readonly MonologueChoice[];
 }>;
@@ -72,6 +80,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
       {
         skill: "retorica",
         text: "OBJEÇÃO! Os dados dela estavam desalinhados em 47 minutos! O amor passa, colega; a integridade referencial é eterna.",
+      },
+      {
+        skill: "percepcao",
+        text: "Além disso, o ímã de geladeira da imobiliária escorregou três milímetros desde ontem. Até a gravidade está cobrando atraso nesta sala.",
       },
     ],
     choices: [
@@ -138,6 +150,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
         skill: "frieza",
         text: "Foco. Nenhuma empresa de RH vai te dar crachá de novo. Ou você resolve esse contrato da redação na madrugada, ou a companhia elétrica vem cortar o único rack que ainda te ama.",
       },
+      {
+        skill: "paranoia",
+        text: "E se o roteador estiver mesmo enviando um beacon pro padre? Relaxa... ninguém no clero sabe ler pcap antes do meio-dia.",
+      },
     ],
     choices: [
       {
@@ -202,6 +218,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
         skill: "camaleao",
         text: "E agora colocaram o celular de uma mulher desaparecida na nossa mão! Quatro papéis possíveis, um porto corrupto e zero ensaio. Vamos fazer o maior espetáculo de Santa Bruma!",
       },
+      {
+        skill: "retorica",
+        text: "Atenção ao primeiro ato: ninguém aplaude um protagonista que erra o nome do bairro na segunda cena. Estude o roteiro antes de abrir a boca.",
+      },
     ],
     choices: [
       {
@@ -265,6 +285,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
       {
         skill: "vontade",
         text: "Não abre a gaveta. Em 2021 te chamaram de louco na coletiva porque você gritou sem papel na mão. Agora você tem sete dias pra colocar a prova na garganta de Carlos Viana.",
+      },
+      {
+        skill: "enciclopedia",
+        text: "Constatação útil: pombos urbanos não têm antenas VHF. Mas a diretoria do Porto Sul tem advogados com olhos muito parecidos.",
       },
     ],
     choices: [
@@ -331,6 +355,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
         skill: "vontade",
         text: "Chega! Você escolheu essa sala molhada porque foi o único lugar onde ninguém manda no que você publica — nem chefe, nem juiz comprado, nem diretor de porto.",
       },
+      {
+        skill: "percepcao",
+        text: "E por algum motivo o relógio de parede continua parado às 03h01 — a exata hora em que a Comporta 3 abriu tarde demais em 2021.",
+      },
     ],
     choices: [
       {
@@ -393,6 +421,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
       {
         skill: "paranoia",
         text: "E se Helena te deu esse aparelho justamente porque ele tem um rastreador IMEI colado na bateria? Pensa nisso enquanto vocês fazem filosofia.",
+      },
+      {
+        skill: "insinuacao",
+        text: "Além disso, ela escreve 'blz' sem vogal e ignora ponto final quando está nervosa. Se você colocar um ponto e vírgula, Joana vai saber na hora que é um impostor.",
       },
     ],
     choices: [
@@ -457,6 +489,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
         skill: "espirito",
         text: "Lá fora na barra, a buzina de um cargueiro atravessa a neblina como um animal antigo. Só os quebrados, os vigias e os culpados ficam acordados a esta hora.",
       },
+      {
+        skill: "intrusao",
+        text: "E os administradores sonolentos da Linha Clara. Metade dos logs deles roda em cronjob às 03h30 — a porta mais frouxa da semana está aberta agora.",
+      },
     ],
     choices: [
       {
@@ -483,6 +519,18 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
         healthDelta: 1,
         xp: 15,
       },
+      {
+        id: "listen_cargo_horn",
+        label: "Anotar o intervalo da buzina da barra como trilha do teu caderno noturno",
+        toneSkill: "percepcao",
+        replySkill: "percepcao",
+        replyText:
+          "Quatro segundos de nota grave a cada noventa segundos. Até o som da barra está te ensinando a filtrar o `Espectro` no escuro. (+1 Percepção neste turno, +20 XP)",
+        memoryEntry:
+          "Na calada das 03h14, você calibrou o ouvido no ritmo das buzinas do canal.",
+        skillBonus: { skill: "percepcao", amount: 1 },
+        xp: 20,
+      },
     ],
   },
   {
@@ -506,6 +554,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
       {
         skill: "submundo",
         text: "Capanga do Dário não lê Constituição, gênio. Ele lê quanto pesa uma âncora. Usa `Tormenta` à noite e limpa o rastro com `GhostTrace`.",
+      },
+      {
+        skill: "intrusao",
+        text: "Teu ARP cache está sujo e a porta 22 já piscou duas vezes hoje. Ou a gente some da grade agora, ou vira nota de rodapé no portal Janela.",
       },
     ],
     choices: [
@@ -534,6 +586,19 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
         moraleDelta: 1,
         xp: 20,
       },
+      {
+        id: "prepare_decoy_folder",
+        label: "Criar uma pasta falsa chamada 'Receitas_de_Bacalhau_Final' pra confundir invasores",
+        toneSkill: "camaleao",
+        replySkill: "insinuacao",
+        replyText:
+          "Imagina o estagiário de TI da Linha Clara abrindo três gigas de bolinho de bacalhau enquanto você esvazia o cofre deles! (-5% Calor, +1 Insinuação neste turno, +20 XP)",
+        memoryEntry:
+          "Você armou um honeypot culinário na área de trabalho para atrasar os rastreadores da Linha Clara.",
+        skillBonus: { skill: "insinuacao", amount: 1 },
+        heatDelta: -5,
+        xp: 20,
+      },
     ],
   },
   {
@@ -557,6 +622,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
       {
         skill: "vontade",
         text: "Isso aqui deixou de ser um bico de R$ 300. Mesmo que você termine a semana sem um centavo no bolso, você não vai deixar esse arquivo virar cinza.",
+      },
+      {
+        skill: "retorica",
+        text: "Lê em voz alta a frase oficial: 'realocados sem resistência'. A língua portuguesa chora quando alguém usa terno para escrever um obituário falso.",
       },
     ],
     choices: [
@@ -585,6 +654,18 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
         skillBonus: { skill: "forense", amount: 1 },
         xp: 35,
       },
+      {
+        id: "memorize_fourteen",
+        label: "Repetir em silêncio a data e o código do lote: 19/11/2021 · Lote 14-B · TZ-02",
+        toneSkill: "enciclopedia",
+        replySkill: "enciclopedia",
+        replyText:
+          "Números gravados no osso. Se eles apagarem os servidores, ainda vai sobrar a sua memória para recitar cada linha no Ministério Público. (+1 Enciclopédia neste turno, +30 XP)",
+        memoryEntry:
+          "Você decorou os códigos da limpeza de 2021 para que nenhum script pudesse apagá-los de novo.",
+        skillBonus: { skill: "enciclopedia", amount: 1 },
+        xp: 30,
+      },
     ],
   },
   {
@@ -609,6 +690,10 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
       {
         skill: "vontade",
         text: "Você está quebrado, mal dormido e falando sozinho num escritório com goteira — e mesmo assim é a única pessoa em Santa Bruma tentando tirar Lia Vidal viva do Farol.",
+      },
+      {
+        skill: "camaleao",
+        text: "E convenhamos: nenhum vendedor de coco tem um monólogo interior tão premiado às três da madrugada.",
       },
     ],
     choices: [
@@ -636,6 +721,763 @@ export const innerMonologuesCatalog: readonly InnerMonologueDef[] = [
           "Você prometeu a si mesmo férias de verdade depois do Dia 7 — se sobreviver até lá.",
         healthDelta: 1,
         xp: 25,
+      },
+      {
+        id: "toast_coffee",
+        label: "Erguer a caneca lascada para o reflexo cansado no vidro molhado",
+        toneSkill: "espirito",
+        replySkill: "espirito",
+        replyText:
+          "Um brinde silencioso aos teimosos de Santa Bruma. O café está frio, mas a sua mão está firme. (+1 Espírito neste turno, +20 XP)",
+        memoryEntry:
+          "Você brindou com café frio à própria teimosia na Sala 304.",
+        skillBonus: { skill: "espirito", amount: 1 },
+        xp: 20,
+      },
+    ],
+  },
+  // === 11 NEW MONOLOGUES (Total = 20!) ===
+  {
+    id: "mono_espectro_buzina",
+    title: "O Segredo Que a Buzina da Barca Tentou Engolir",
+    kicker: "Revelação Acústica · 140 Hertz",
+    trigger: "espectro_decoded",
+    lines: [
+      {
+        skill: "percepcao",
+        text: "Quando o filtro cortou os cento e quarenta hertz da buzina, a chuva parou de mentir. O sussurro dela saiu nítido igual faca em osso: TABELA_ZERO. COMPORTA 3. QUATORZE NOMES.",
+      },
+      {
+        skill: "forense",
+        text: "Isso não é coincidência de ruído nem artefato de compressão. Lia sabia que o celular ia ser ouvido — e gravou a chave do crime exatamente atrás da nota mais grave do porto.",
+      },
+      {
+        skill: "espirito",
+        text: "Você sentiu o arrepio na nuca? Pela primeira vez desde o Dia 1, a voz de Lia atravessou o silêncio da noite e sentou do teu lado na Sala 304.",
+      },
+      {
+        skill: "logica",
+        text: "Agora a investigação tem três eixos inseparáveis: o desvio da planilha, a comporta de 2021 e o banco da saúde. A nota oficial acabou de morrer.",
+      },
+      {
+        skill: "paranoia",
+        text: "E se Helena escutou essa mesma gravação antes de te entregar o aparelho? Relaxa... ela nunca soube usar um filtro notch.",
+      },
+    ],
+    choices: [
+      {
+        id: "replay_whisper",
+        label: "Ouvir o sussurro decodificado mais uma vez e gravar cada sílaba na cabeça",
+        toneSkill: "percepcao",
+        replySkill: "percepcao",
+        replyText:
+          "Você escuta até a respiração presa de Lia no final da frase. Nenhum detalhe vai passar batido nesta frequência. (+1 Percepção neste turno, +30 XP)",
+        memoryEntry:
+          "Você isolou a voz de Lia atrás da buzina das 21h20 e entendeu que ela deixou um mapa sonoro antes de sumir.",
+        skillBonus: { skill: "percepcao", amount: 1 },
+        xp: 30,
+      },
+      {
+        id: "cross_scada",
+        label: "Imprimir o espectro no caderno e cruzar direto com os logs de 2021",
+        toneSkill: "forense",
+        replySkill: "forense",
+        replyText:
+          "Disciplina pura. Som virou evidência; evidência vira algoritmo; algoritmo vira prisão. (+1 Forense neste turno, +30 XP)",
+        memoryEntry:
+          "Você catalogou o espectro de 140Hz como a primeira prova acústica do caso Tabela Zero.",
+        skillBonus: { skill: "forense", amount: 1 },
+        xp: 30,
+        unlocksThought: "cadastro_sincronizado",
+      },
+      {
+        id: "swear_silent",
+        label: "Fechar os olhos por cinco segundos e prometer tirar Lia do escuro",
+        toneSkill: "vontade",
+        replySkill: "empatia",
+        replyText:
+          "Ela confiou a última gravação a quem soubesse ouvir com calma. Esse alguém acabou de virar você. (+1 Moral, +25 XP)",
+        memoryEntry:
+          "Depois de ouvir o sussurro escondido sob a buzina, o caso virou uma promessa pessoal.",
+        moraleDelta: 1,
+        xp: 25,
+      },
+    ],
+  },
+  {
+    id: "mono_helena_traicao",
+    title: "O E-mail das 21h58 e o Cheiro de Tinta Vendida",
+    kicker: "Traição Editorial · Jornal da Volta",
+    trigger: "helena_betrayal",
+    lines: [
+      {
+        skill: "paranoia",
+        text: "EU AVISEI! EU AVISEI NO MINUTO UM! Dezoito minutos depois de Lia pedir socorro na redação, Helena Prado abriu o notebook e mandou um e-mail educado pro homem que alugou a van!",
+      },
+      {
+        skill: "empatia",
+        text: "Espera — olha o balanço da gráfica. Catorze mil de assinantes contra quarenta e nove mil de folha. Ela vendeu a própria fonte pra pagar o salário dos outros... e agora não consegue dormir.",
+      },
+      {
+        skill: "retorica",
+        text: "Não me vem com tragédia corporativa! Quem assina cláusula de aviso prévio de 24 horas deixa de ser editora e vira assessoria de imprensa com cheiro de papel jornal!",
+      },
+      {
+        skill: "insinuacao",
+        text: "Parem os dois de gritar. Vocês não enxergam o ouro na mesa? Helena AINDA acha que você trabalha pra ela. Uma isca bem plantada transforma a traidora na sua melhor pomba-correio!",
+      },
+      {
+        skill: "frieza",
+        text: "Exato. Não grita, não xinga, não bate a porta. Ou você dobra ela pela culpa, ou usa a boca dela pra mandar a Draga Maré-IX pro lado errado da baía.",
+      },
+    ],
+    choices: [
+      {
+        id: "play_chess",
+        label: "Manter o rosto de pedra e tratar Helena como canal de desinformação",
+        toneSkill: "insinuacao",
+        replySkill: "insinuacao",
+        replyText:
+          "Brilhante! Deixe-a pensar que ainda manda no jogo enquanto você escreve o próximo movimento dela. (+1 Insinuação neste turno, +35 XP)",
+        memoryEntry:
+          "Ao descobrir o e-mail das 21h58, você decidiu transformar a traição de Helena numa arma contra Carlos Viana.",
+        skillBonus: { skill: "insinuacao", amount: 1 },
+        xp: 35,
+        unlocksThought: "jornalismo_aluguel",
+      },
+      {
+        id: "burn_trust",
+        label: "Guardar o print em três cofres e riscar o nome de Helena da lista de aliados",
+        toneSkill: "paranoia",
+        replySkill: "paranoia",
+        replyText:
+          "A partir de agora, nem o horário do teu café sai da Sala 304 em direção à redação. Higiene absoluta. (-5% Calor, +1 Paranoia neste turno, +30 XP)",
+        memoryEntry:
+          "Você blindou suas fontes depois de confirmar que o Jornal da Volta repassa informações ao Porto Sul.",
+        skillBonus: { skill: "paranoia", amount: 1 },
+        heatDelta: -5,
+        xp: 30,
+      },
+      {
+        id: "pity_editor",
+        label: "Suspirar fundo: 'Santa Bruma mastiga todo mundo que tenta ficar de pé sozinho.'",
+        toneSkill: "empatia",
+        replySkill: "empatia",
+        replyText:
+          "Entender o medo de alguém não é perdoar a facada — é saber exatamente onde apertar sem sujar suas mãos. (+1 Moral, +25 XP)",
+        memoryEntry:
+          "Mesmo traído, você enxergou a engrenagem financeira que quebrou a espinha de Helena Prado.",
+        moraleDelta: 1,
+        xp: 25,
+      },
+    ],
+  },
+  {
+    id: "mono_mauro_pai",
+    title: "Quando o Supervisor Vira Apenas um Pai de Joelhos",
+    kicker: "Dilema Moral · Clara Costa (8 anos)",
+    trigger: "mauro_revealed",
+    lines: [
+      {
+        skill: "empatia",
+        text: "Para tudo que você estava digitando. Olha o horário: 22h18. O cadastro de cirurgia de uma menina de oito anos foi apagado por uma máquina — só pro pai dela deixar uma câmera cair por doze minutos.",
+      },
+      {
+        skill: "logica",
+        text: "Frio e técnico: Mauro renovou o link às 23h14 e derrubou CAM-CAIS-04 às 23h32. Juridicamente ele participou da obstrução. Mas sem ele, nunca teríamos o relógio do Portão B nem o staging.",
+      },
+      {
+        skill: "vontade",
+        text: "O que você faria no lugar dele às 22h18, olhando a tela do posto dizer que a sua filha deixou de existir? Pensa bem antes de posar de herói limpo.",
+      },
+      {
+        skill: "submundo",
+        text: "No Cais Escuro a gente tem nome pra quem vende um pai encurralado pra fingir rigor: covarde de planilha. Protege o Mauro no dossiê e mira a bala em quem apertou o botão!",
+      },
+      {
+        skill: "frieza",
+        text: "E ainda assim, mantém cópia do depoimento dele fora do alcance. Sentimento protege pessoas; redundância protege o processo.",
+      },
+    ],
+    choices: [
+      {
+        id: "protect_mauro",
+        label: "Anotar em vermelho no Mural: 'Proteger Mauro e Clara no fechamento do dossiê.'",
+        toneSkill: "empatia",
+        replySkill: "vontade",
+        replyText:
+          "É pra isso que serve uma investigação de verdade: separar quem empunhou o chicote de quem estava sangrando embaixo dele. (+1 Moral, +30 XP)",
+        memoryEntry:
+          "Você jurou que o nome de Mauro Costa — e o leito de sua filha Clara — sairão protegidos da Operação Tabela Zero.",
+        moraleDelta: 1,
+        xp: 30,
+      },
+      {
+        id: "audit_bridge",
+        label: "Estudar a ponte `srv-saude-sync.sb`: o mesmo bisturi sujo que apagou 2021",
+        toneSkill: "forense",
+        replySkill: "forense",
+        replyText:
+          "Uma única integração liga óbitos de 2021 à fila cirúrgica de ontem. Derrubar essa ponte liberta a cidade inteira. (+1 Forense neste turno, +35 XP)",
+        memoryEntry:
+          "Você conectou a chantagem contra Mauro ao mesmo script que apagou os 14 nomes de 2021.",
+        skillBonus: { skill: "forense", amount: 1 },
+        xp: 35,
+        unlocksThought: "cadastro_sincronizado",
+      },
+      {
+        id: "cold_pragmatism",
+        label: "Usar o medo dele com cuidado — sem crueldade, mas sem largar a vantagem",
+        toneSkill: "frieza",
+        replySkill: "frieza",
+        replyText:
+          "Mão firme no volante. Você não vai torturar um pai desesperado, mas também não vai deixar a emoção cegar a coleta de provas. (+1 Frieza neste turno, +25 XP)",
+        memoryEntry:
+          "Você decidiu equilibrar compaixão por Clara com precisão fria contra o esquema de Viana.",
+        skillBonus: { skill: "frieza", amount: 1 },
+        xp: 25,
+      },
+    ],
+  },
+  {
+    id: "mono_viana_suborno",
+    title: "O Som de Quatro Mil Reais Sobre uma Mesa Bamba",
+    kicker: "Tentação · Oferta de Carlos Viana",
+    trigger: "late_bribe",
+    lines: [
+      {
+        skill: "eletroquimica",
+        text: "QUATRO. MIL. REAIS. Você ouviu o silêncio da sala quando esse número apareceu? Dá pra quitar o aluguel, pagar o caderninho do Seu Ivo, consertar a goteira, comprar um casaco seco e ainda sobrar pra sumir no ônibus da serra!",
+      },
+      {
+        skill: "submundo",
+        text: "Vamos fazer a conta de adulto: os ricos sempre vencem no longo prazo. Pega o dinheiro, fecha a aba e deixa Santa Bruma escolher outro mártir pra semana que vem.",
+      },
+      {
+        skill: "vontade",
+        text: "E aí toda vez que chover você vai ouvir a voz da Dona Tereza dizendo que o filho dela tinha vinte e dois anos e deixou a bota na porta. Vai dormir bem com isso no colchão novo?",
+      },
+      {
+        skill: "espirito",
+        text: "O preço exato de catorze nomes e de uma mulher escondida no frio de um farol dividido por quatro mil reais dá duzentos e sessenta e seis reais por alma. Que desconto vergonhoso.",
+      },
+      {
+        skill: "logica",
+        text: "Nota de risco: aceitar suborno de quem controla o `expurgo` também significa confessar que você tem preço — e gente comprada vira passivo no próximo semestre.",
+      },
+    ],
+    choices: [
+      {
+        id: "reject_with_disgust",
+        label: "Cuspir na oferta mentalmente: 'Eu já sou falido, não preciso virar cúmplice.'",
+        toneSkill: "vontade",
+        replySkill: "vontade",
+        replyText:
+          "A Sala 304 continua fria e quebrada — mas é sua. Ninguém em Santa Bruma pode comprar seu silêncio. (+1 Moral, +35 XP)",
+        memoryEntry:
+          "Diante dos R$ 4.000 de Carlos Viana, você fechou o punho e recusou vender a Baixada por prestação.",
+        moraleDelta: 1,
+        xp: 35,
+      },
+      {
+        id: "stall_viana",
+        label: "Fingir hesitação para ganhar tempo enquanto termina o dossiê",
+        toneSkill: "insinuacao",
+        replySkill: "camaleao",
+        replyText:
+          "Ganhar 24 horas fingindo tentação é teatro de alta categoria. Deixa o diretor achar que todo homem tem o seu boleto! (+1 Camaleão neste turno, -4% Calor, +30 XP)",
+        memoryEntry:
+          "Você deixou Viana acreditar que a oferta poderia colar apenas para comprar tempo precioso no Dia 5.",
+        skillBonus: { skill: "camaleao", amount: 1 },
+        heatDelta: -4,
+        xp: 30,
+      },
+      {
+        id: "count_debt",
+        label: "Encarar a verdade do próprio bolso: 'Vou sobreviver — mas não sem me olhar no espelho.'",
+        toneSkill: "eletroquimica",
+        replySkill: "frieza",
+        replyText:
+          "Até a parte faminta da sua cabeça ficou quieta por cinco segundos. Você ainda é um detetive, não um leiloeiro. (+1 Frieza neste turno, +25 XP)",
+        memoryEntry:
+          "Você sentiu o peso real da oferta de Viana na carne — e mesmo assim manteve o dedo fora do botão de arquivar.",
+        skillBonus: { skill: "frieza", amount: 1 },
+        xp: 25,
+      },
+    ],
+  },
+  {
+    id: "mono_farol_sos",
+    title: "Oitenta e Cinco Bytes de Respiração no Escuro",
+    kicker: "Sinal Vivo · Farol Velho",
+    trigger: "farol_sos",
+    lines: [
+      {
+        skill: "espirito",
+        text: "Ela não é uma legenda no jornal. Não é um ícone no seu desktop. Lia Vidal está encolhida atrás de uma parede salgada de pedra, com o tornozelo inchado, escutando o mar bater embaixo e uma draga rondar lá fora.",
+      },
+      {
+        skill: "insonia",
+        text: "Bateria caindo hora após hora. Se o repetidor morrer antes de a gente desviar a Maré-IX, ninguém nunca mais vai saber se ela tentou mandar mais um pacote na madrugada.",
+      },
+      {
+        skill: "frieza",
+        text: "Emocional não salva ninguém. Temos três alavancas práticas: o burner clonado `@corvo_mar`, o `spoof-ais` em `srv-draga-09.sb` e a isca falsa pra Helena. Escolha uma e execute sem tremer.",
+      },
+      {
+        skill: "empatia",
+        text: "Quando ela pediu pra citar a Banca do Seu Ivo, ela só queria saber se ainda existia um ser humano real do outro lado da tela. Não deixa ela esperando sozinha no escuro.",
+      },
+      {
+        skill: "retorica",
+        text: "E prepara o texto do desvio. Tem que soar seco, operacional e com cara de ordem do Carlos Viana — zero adjetivo, cem por cento veneno corporativo.",
+      },
+    ],
+    choices: [
+      {
+        id: "focus_rescue",
+        label: "Traçar o plano de resgate na hora: desviar a Draga Maré-IX antes do Dia 6",
+        toneSkill: "frieza",
+        replySkill: "frieza",
+        replyText:
+          "Prioridade zero atualizada: primeiro tirar Lia viva do concreto molhado, depois mandar Viana pro banco dos réus. (+1 Frieza neste turno, +35 XP)",
+        memoryEntry:
+          "Ao decodificar o sinal do Farol Velho, salvar Lia Vidal tornou-se o centro absoluto da sua operação.",
+        skillBonus: { skill: "frieza", amount: 1 },
+        xp: 35,
+      },
+      {
+        id: "embrace_hope",
+        label: "Respirar aliviado: 'Ela está viva. A gente ainda dá tempo.'",
+        toneSkill: "empatia",
+        replySkill: "espirito",
+        replyText:
+          "Um fio de luz quente acende dentro da Sala 304 pela primeira vez desde que a chuva começou. (+1 Moral, +1 Fôlego, +30 XP)",
+        memoryEntry:
+          "Saber que Lia sobreviveu ao Cais 4 devolveu fôlego a um corpo que já funcionava só na base da teimosia.",
+        moraleDelta: 1,
+        healthDelta: 1,
+        xp: 30,
+      },
+      {
+        id: "study_salt",
+        label: "Anotar `BAIXADA14` no punho da camisa pra não depender de memória cansada",
+        toneSkill: "intrusao",
+        replySkill: "intrusao",
+        replyText:
+          "A chave está no seu braço. Agora é invadir `srv-clara-ops.sb` e arrombar a tabela que mantém essa cidade refém. (+1 Intrusão neste turno, +30 XP)",
+        memoryEntry:
+          "Você escreveu o salt do cofre diretamente no pulso para que nenhum erro de cansaço atrasasse o ataque final.",
+        skillBonus: { skill: "intrusao", amount: 1 },
+        xp: 30,
+      },
+    ],
+  },
+  {
+    id: "mono_expurgo_terror",
+    title: "Tela Azul da Morte Civil: Você Virou Endereço Inválido",
+    kicker: "Protocolo Expurgo Ativo · Emergência",
+    trigger: "expurgo_alert",
+    lines: [
+      {
+        skill: "paranoia",
+        text: "ELE APERTOU O BOTÃO! O `expurgo-script.sh` está mastigando o teu CPF agora mesmo! Primeiro some o débito, depois cai a fibra, depois o síndico te chama de 'ex-morador'!",
+      },
+      {
+        skill: "insonia",
+        text: "Meu coração está tentando quebrar a costela. A tela vermelha acende a parede inteira da Sala 304 igual sirene de ambulância — e ninguém vai vir ajudar se a gente congelar!",
+      },
+      {
+        skill: "intrusao",
+        text: "CALEM A BOCA! Isso é só um shell script rodando em `srv-clara-ops.sb`! Entra lá, digita `expurgo-kill` e arranca a língua elétrica do Carlos Viana antes do ciclo fechar!",
+      },
+      {
+        skill: "submundo",
+        text: "E se não der tempo pelo terminal? O Cais Escuro sabe esconder gente sem CPF — mas viver sem rastro é pior que morrer no canal. Mate o script agora.",
+      },
+      {
+        skill: "vontade",
+        text: "Lembra dos quatorze nomes? Eles não tiveram chance de digitar um comando de volta. Você tem. Usa essa raiva como gasolina e derruba o processo!",
+      },
+    ],
+    choices: [
+      {
+        id: "kill_counter",
+        label: "Alinhar a respiração e focar tudo em derrubar o `expurgo-kill` em `srv-clara-ops.sb`",
+        toneSkill: "intrusao",
+        replySkill: "intrusao",
+        replyText:
+          "Dedos firmes no teclado mecânico. Nenhum script municipal vai te transformar em linha apagada. (+1 Intrusão neste turno, -6% Calor, +35 XP)",
+        memoryEntry:
+          "Com o protocolo Expurgo mirando seu próprio CPF, você decidiu contra-atacar direto na sala de máquinas de Viana.",
+        skillBonus: { skill: "intrusao", amount: 1 },
+        heatDelta: -6,
+        xp: 35,
+        unlocksThought: "ultimo_homem_pe",
+      },
+      {
+        id: "hold_nerve",
+        label: "Trancar a porta, apagar a luminária e seguir trabalhando como fantasma",
+        toneSkill: "frieza",
+        replySkill: "frieza",
+        replyText:
+          "Pânico gera erro de digitação. Você acabou de derrubar metade do barulho dentro da própria cabeça. (+1 Frieza neste turno, -5% Calor, +25 XP)",
+        memoryEntry:
+          "Sob ameaça de apagamento civil, você escolheu disciplina gélida no lugar de desespero.",
+        skillBonus: { skill: "frieza", amount: 1 },
+        heatDelta: -5,
+        xp: 25,
+      },
+      {
+        id: "backup_everything",
+        label: "Copiar o essencial em papel rascunho: 'Se apagarem o disco, sobra a tinta.'",
+        toneSkill: "forense",
+        replySkill: "enciclopedia",
+        replyText:
+          "Nomes, hashes, horários e IPs. Papel não sofre `DELETE FROM` nem corte de fibra. (+1 Enciclopédia neste turno, +1 Moral, +25 XP)",
+        memoryEntry:
+          "Você transcreveu suas provas-chave para papel físico caso o Expurgo derrubasse a rede da Sala 304.",
+        skillBonus: { skill: "enciclopedia", amount: 1 },
+        moraleDelta: 1,
+        xp: 25,
+      },
+    ],
+  },
+  {
+    id: "mono_boleto_vermelho",
+    title: "Auditoria de Moedas no Fundo da Gaveta da Sala 304",
+    kicker: "Pobreza Operacional · Caixa Baixo",
+    trigger: "low_cash",
+    lines: [
+      {
+        skill: "eletroquimica",
+        text: "Último alerta de emergência financeira: teu saldo está quase tão raso quanto a empatia de Carlos Viana. Nem pra um café coado sem chorar pro Seu Ivo está dando direito!",
+      },
+      {
+        skill: "submundo",
+        text: "Olha o mural de Bicos! Tem cliente honesto pagando dinheiro vivo por serviço técnico e tem @ponte_zero pagando à vista por metadado cinzento. Cê só fica sem caixa se quiser.",
+      },
+      {
+        skill: "logica",
+        text: "Regra aritmética básica: boleto vencido corta fibra; fibra cortada encerra investigação; investigação encerrada entrega a cidade pro Porto Sul. Priorize liquidez antes de comprar brinquedo caro.",
+      },
+      {
+        skill: "percepcao",
+        text: "Olha entre o teclado e a gaveta de clipes: duas moedas de cinquenta centavos e um tíquete de barca vencido. É oficialmente uma crise.",
+      },
+      {
+        skill: "camaleao",
+        text: "Pelo menos a miséria combina perfeitamente com a iluminação dramática de detetive arruinado! Só falta uma chuva de piano no corredor.",
+      },
+    ],
+    choices: [
+      {
+        id: "hunt_gigs",
+        label: "Abrir o quadro de Bicos imediatamente e levantar dinheiro honesto",
+        toneSkill: "logica",
+        replySkill: "submundo",
+        replyText:
+          "Cabeça no lugar. Dois contratos resolvidos pagam a luz e ainda garantem ferramenta pra quebrar o cofre do porto. (+1 Submundo neste turno, +20 XP)",
+        memoryEntry:
+          "Com a conta no limite, você decidiu transformar bicos portuários no oxigênio da investigação.",
+        skillBonus: { skill: "submundo", amount: 1 },
+        xp: 20,
+      },
+      {
+        id: "embrace_broke_noir",
+        label: "Aceitar o charme da miséria e manter o café preto no fiado do Seu Ivo",
+        toneSkill: "espirito",
+        replySkill: "espirito",
+        replyText:
+          "A fome afia os sentidos — e Seu Ivo nunca deixou ninguém de pé sem um copo quente antes da tempestade. (+1 Moral, +20 XP)",
+        memoryEntry:
+          "Mesmo com o saldo raspando o chão, você escolheu manter a calma e o bom humor ácido.",
+        moraleDelta: 1,
+        xp: 20,
+      },
+      {
+        id: "trim_expenses",
+        label: "Cortar qualquer gasto supérfluo e focar em `Tormenta` + provas gratuitas",
+        toneSkill: "forense",
+        replySkill: "forense",
+        replyText:
+          "Eficiência franciscana! Um investigador quebrado com bons logs vence um executivo com quatro milhões em suborno. (+1 Forense neste turno, +25 XP)",
+        memoryEntry:
+          "Você adotou austeridade total na Sala 304 até a votação do Dia 7.",
+        skillBonus: { skill: "forense", amount: 1 },
+        xp: 25,
+      },
+    ],
+  },
+  {
+    id: "mono_draga_noite",
+    title: "Trezentas Toneladas de Aço Contra um Farol Apagado",
+    kicker: "Ameaça Náutica · Draga Maré-IX",
+    trigger: "draga_threat",
+    lines: [
+      {
+        skill: "espirito",
+        text: "Fecha a boca e escuta pelo vidro da janela. Mesmo de longe, dá pra sentir a vibração grave do diesel da Draga Maré-IX empurrando água preta no canal sem uma única luz acesa.",
+      },
+      {
+        skill: "frieza",
+        text: "É um barco de carga com transponder desligado fazendo varredura direcional em RF. Dário Braga não está indo até o Farol Velho pra bater papo.",
+      },
+      {
+        skill: "insinuacao",
+        text: "Mas o idiota tem um ponto cego do tamanho de um container: ele obedece ordem curta com assinatura certa. Dá pra mandar essa baleia de ferro caçar vento na Doca Norte.",
+      },
+      {
+        skill: "paranoia",
+        text: "Só lembra: se a gente errar a mão na isca ou demorar até a Noite do Dia 6, acabou. Não vai sobrar nem antena pra contar a história.",
+      },
+      {
+        skill: "enciclopedia",
+        text: "A Doca Norte tem posto de patrulha fixa da Capitania dos Portos. Um barco sem transponder lá dentro vira apreensão na hora.",
+      },
+    ],
+    choices: [
+      {
+        id: "plan_north_dock",
+        label: "Anotar Doca Norte como destino da ordem falsa contra @corvo_mar",
+        toneSkill: "insinuacao",
+        replySkill: "submundo",
+        replyText:
+          "Jogar o cachorro direto na coleira da Capitania! Que poema marítimo maravilhoso. (+1 Submundo neste turno, +30 XP)",
+        memoryEntry:
+          "Ao identificar o padrão de apagão AIS da Maré-IX, você decidiu redirecionar Dário para a patrulha da Doca Norte.",
+        skillBonus: { skill: "submundo", amount: 1 },
+        xp: 30,
+      },
+      {
+        id: "memorize_blind_spot",
+        label: "Estudar o horário de troca de turno do radar (23h20–01h00)",
+        toneSkill: "logica",
+        replySkill: "logica",
+        replyText:
+          "Exatamente a janela que Dário usa pra sumir — e exatamente a janela em que podemos usar o `spoof-ais` contra ele. (+1 Lógica neste turno, +30 XP)",
+        memoryEntry:
+          "Você mapeou os apagões do transponder AIS da Draga Maré-IX para virar o jogo na madrugada.",
+        skillBonus: { skill: "logica", amount: 1 },
+        xp: 30,
+      },
+      {
+        id: "check_window_lights",
+        label: "Apagar o abajur e conferir a neblina na entrada da barra",
+        toneSkill: "percepcao",
+        replySkill: "percepcao",
+        replyText:
+          "Nenhuma luz de navegação na água. Só a silhueta escura passando ao longe. Ainda há tempo de mudar o rumo daquele aço. (+1 Moral, +20 XP)",
+        memoryEntry:
+          "Olhando a barra escura da janela da Sala 304, você compreendeu o tamanho real do perigo que cercava Lia.",
+        moraleDelta: 1,
+        xp: 20,
+      },
+    ],
+  },
+  {
+    id: "mono_objetos_mesa",
+    title: "O Inventário Emocional da Sua Escrivaninha",
+    kicker: "Introspecção Absurda · Sala 304",
+    minDay: 2,
+    trigger: "manual_introspection",
+    lines: [
+      {
+        skill: "percepcao",
+        text: "Olha com carinho pro cemitério arqueológico na tua mesa: uma caneca lascada do porto de 2019, três clipes entortados, um adesivo meio descolado escrito 'BACKUP É AMOR' e o rastro circular de café de ontem.",
+      },
+      {
+        skill: "enciclopedia",
+        text: "Estudos apontam que mesas caóticas aumentam a criatividade em quatorze por cento — embora este caso específico esteja perigosamente próximo de criar um ecossistema fúngico autônomo.",
+      },
+      {
+        skill: "camaleao",
+        text: "Cenário impecável de cine-noir! Só falta um ventilador de teto girando devagar e um cliente misterioso usando chapéu de feltro no corredor!",
+      },
+      {
+        skill: "empatia",
+        text: "Você está segurando um pedaço inteiro da memória de Santa Bruma dentro de quatro paredes descascadas. Não subestima essa mesa bamba.",
+      },
+      {
+        skill: "eletroquimica",
+        text: "E por favor, quando for comprar pão, traz pelo menos um bolo de fubá. Um herói precisa de carboidrato!",
+      },
+    ],
+    choices: [
+      {
+        id: "organize_desk",
+        label: "Alinhar os três clipes em ordem paralela e limpar o círculo de café",
+        toneSkill: "forense",
+        replySkill: "logica",
+        replyText:
+          "Que paz quase erótica! Um centímetro quadrado de ordem num estuário de mentiras. (+1 Lógica neste turno, +1 Moral, +20 XP)",
+        memoryEntry:
+          "No meio da tempestade de Santa Bruma, você alinhou três clipes de papel e recuperou o controle do próprio cérebro.",
+        skillBonus: { skill: "logica", amount: 1 },
+        moraleDelta: 1,
+        xp: 20,
+      },
+      {
+        id: "salute_mug",
+        label: "Bater continência pra caneca lascada de 2019",
+        toneSkill: "espirito",
+        replySkill: "espirito",
+        replyText:
+          "Ela sobreviveu a uma enchente, duas mudanças e três chefes covardes. Igual a você. (+1 Espírito neste turno, +1 Fôlego, +20 XP)",
+        memoryEntry:
+          "Você prestou uma pequena homenagem à velha caneca que aguentou toda a sua ruína sem quebrar de vez.",
+        skillBonus: { skill: "espirito", amount: 1 },
+        healthDelta: 1,
+        xp: 20,
+      },
+      {
+        id: "vow_bakery",
+        label: "Anotar 'bolo de fubá' no topo da lista de tarefas acima de 'prender Carlos Viana'",
+        toneSkill: "eletroquimica",
+        replySkill: "eletroquimica",
+        replyText:
+          "Prioridades humanas restauradas! O império portuário pode esperar cinco minutos enquanto você sonha com açúcar e manteiga. (+1 Fôlego, +15 XP)",
+        memoryEntry:
+          "Você adicionou um lembrete urgente de bolo de fubá no meio da investigação criminal mais pesada da cidade.",
+        healthDelta: 1,
+        xp: 15,
+      },
+    ],
+  },
+  {
+    id: "mono_mural_quase_la",
+    title: "Os Fios Vermelhos Estão Começando a Respirar",
+    kicker: "Avanço no Mural · Caso Tabela Zero",
+    minDay: 2,
+    trigger: "mural_progress",
+    lines: [
+      {
+        skill: "logica",
+        text: "Três capítulos fechados. O que parecia uma coleção de boatos de cais acabou de virar uma equação com provas cruzadas, carimbos UTC e culpados com nome e sobrenome.",
+      },
+      {
+        skill: "forense",
+        text: "A arquitetura inteira está exposta: `r4` contra `r5`, desvio do Portão B, script `sync-obito.sh`, lancha da Maré Viva. Agora faltam os fechos finais do cofre e da comporta.",
+      },
+      {
+        skill: "paranoia",
+        text: "Quanto mais bonito fica o teu Mural, mais perigosa fica a tua cadeira. Se Carlos Viana souber o quanto você já ligou os pontos, não vai mais mandar e-mail educado.",
+      },
+      {
+        skill: "retorica",
+        text: "Quando os seis capítulos encaixarem, você não vai bater na porta da imprensa pedindo favor — você vai derrubar a narrativa oficial de cinco anos em um clique.",
+      },
+      {
+        skill: "vontade",
+        text: "Respira fundo. Falta pouco. Não morre na praia agora.",
+      },
+    ],
+    choices: [
+      {
+        id: "double_check_links",
+        label: "Revisar os links já selados com calma pra não deixar nenhuma brecha",
+        toneSkill: "forense",
+        replySkill: "forense",
+        replyText:
+          "Nenhuma ponta solta. Quando o Ministério Público abrir esse dossiê, vai ler como sentença pronta. (+1 Forense neste turno, +35 XP)",
+        memoryEntry:
+          "Com metade do Mural fechada, você checou cada amarração lógica como se já estivesse no tribunal.",
+        skillBonus: { skill: "forense", amount: 1 },
+        xp: 35,
+      },
+      {
+        id: "remember_allies",
+        label: "Conferir quem precisa de proteção antes da entrega final: Joana e Mauro",
+        toneSkill: "empatia",
+        replySkill: "empatia",
+        replyText:
+          "Um bom dossiê prende culpados sem triturar quem teve coragem de falar. Não esquece de marcar as caixas de sigilo. (+1 Moral, +30 XP)",
+        memoryEntry:
+          "Você decidiu que fechar a história só vale se as fontes inocentes saírem inteiras.",
+        moraleDelta: 1,
+        xp: 30,
+      },
+      {
+        id: "steel_for_push",
+        label: "Bater a palma no peito: 'Hora de invadir o resto e terminar isso!'",
+        toneSkill: "vontade",
+        replySkill: "retorica",
+        replyText:
+          "Os fios vermelhos já apontam pro pescoço da diretoria. Agora é empurrar a porta até o fim. (+1 Retórica neste turno, +30 XP)",
+        memoryEntry:
+          "Vendo o quebra-cabeça se fechar no Mural, você recuperou a confiança para encarar a reta final.",
+        skillBonus: { skill: "retorica", amount: 1 },
+        xp: 30,
+      },
+    ],
+  },
+  {
+    id: "mono_dia6_vespera",
+    title: "Véspera do Juízo: Última Chuva Antes da Votação",
+    kicker: "Dia 6 · Contagem Regressiva em Santa Bruma",
+    minDay: 6,
+    trigger: "day6_eve",
+    lines: [
+      {
+        skill: "espirito",
+        text: "Dia seis. O céu de Santa Bruma ficou da cor de ferro molhado. Amanhã à meia-noite o Conselho vota o Lote 14-B — e o crime inteiro pode virar escritura definitiva assinada em cartório.",
+      },
+      {
+        skill: "insonia",
+        text: "Seu olho arde, suas costas rangem, a bateria do Farol Velho está nos últimos suspiros e a Draga Maré-IX já ligou os motores lá fora. Hoje não existe descanso.",
+      },
+      {
+        skill: "vontade",
+        text: "Chegou a hora de conferir três coisas: Lia fora do alcance da draga, `tabela_zero.db` aberto e o dossiê inteiro pronto pro Ministério Público e Arquivo da Chuva.",
+      },
+      {
+        skill: "paranoia",
+        text: "E por tudo que é sagrado, confere se não deixou `expurgo-script.sh` armado — e NÃO entrega nada na mão da Helena se não quiser um final controlado pela Linha Clara!",
+      },
+      {
+        skill: "empatia",
+        text: "Seja lá o que acontecer amanhã à noite... você ouviu quando todo mundo virou a cara. Mesmo sozinho numa sala com goteira, você ficou até o fim.",
+      },
+    ],
+    choices: [
+      {
+        id: "final_sprint",
+        label: "Engolir o cansaço e entrar em modo de guerra total pro último dia",
+        toneSkill: "vontade",
+        replySkill: "vontade",
+        replyText:
+          "Vinte e quatro horas para virar cinco anos de mentira. Vamos fazer essa cidade lembrar de quem é. (+1 Moral, +1 Fôlego, +40 XP)",
+        memoryEntry:
+          "Na manhã do Dia 6, você aceitou a batalha final por Lia Vidal e pelos catorze nomes da enchente.",
+        moraleDelta: 1,
+        healthDelta: 1,
+        xp: 40,
+      },
+      {
+        id: "check_escape",
+        label: "Revisar todos os rastros, desligar o ruído e operar com precisão cirúrgica",
+        toneSkill: "frieza",
+        replySkill: "frieza",
+        replyText:
+          "Zero improviso barato na véspera. Cada comando conta agora. (-8% Calor, +1 Frieza neste turno, +35 XP)",
+        memoryEntry:
+          "No Dia 6 você escolheu sangue-frio absoluto em vez de adrenalina descontrolada.",
+        skillBonus: { skill: "frieza", amount: 1 },
+        heatDelta: -8,
+        xp: 35,
+      },
+      {
+        id: "listen_city",
+        label: "Ouvir as barcas lá fora por um minuto inteiro — em homenagem aos 14",
+        toneSkill: "espirito",
+        replySkill: "espirito",
+        replyText:
+          "Santa Bruma inteira prendeu o fôlego com você. Nenhum deles se mudou de cidade. (+1 Espírito neste turno, +1 Moral, +35 XP)",
+        memoryEntry:
+          "Na véspera da votação, você ouviu o canal inteiro em silêncio pelos catorze nomes que voltarão ao cadastro.",
+        skillBonus: { skill: "espirito", amount: 1 },
+        moraleDelta: 1,
+        xp: 35,
       },
     ],
   },
@@ -801,6 +1643,167 @@ export const archetypeDialogueChecks: readonly DialogueCheckDef[] = [
         text: "Ele viu o que fizeram com você e congelou de medo. Traga o Censo de 2021 ou internalize Os Quatorze da Enchente pra mostrar que agora há saída.",
       },
       fearDelta: 10,
+    },
+  },
+  {
+    id: "chk_arch_forense_sergio",
+    character: "sergio",
+    kind: "white",
+    skill: "forense",
+    target: 10,
+    archetypeOnly: "forense",
+    label: "[Exclusivo · Forense] Notificar Sérgio sobre 11 erros de arredondamento no ticket #PROC-14B-902",
+    prompt:
+      "Prezado Sérgio, sou auditor independente revisando o lote #PROC-14B-902. Identifiquei onze divergências de dezoito centavos entre a nota fiscal e o empenho municipal. Informe imediatamente o código 2FA do cofre OPS para retificação antes da abertura de sindicância.",
+    modifiers: [
+      { label: "Obsessão de Carimbo UTC", value: 2, clue: "sergio_ticket" },
+      { label: "Lote 14-B em mãos", value: 2, clue: "lote_14b_mareviva" },
+    ],
+    onSuccess: {
+      reply:
+        "DEZOITO CENTAVOS?! Meu Deus, você parece aquele auditor maníaco que demitiram em 2024! Pelo amor de Deus não abre sindicância no meu ramal — pega logo o código `MV14-8820` e conserta essa planilha!",
+      moodCue: "Pânico burocrático absoluto diante da sua obsessão centavo a centavo.",
+      toneCue: "[panicked, frantic bureaucrat stammering quickly]",
+      innerVoice: {
+        skill: "forense",
+        text: "A Secretaria de Obras achou que dezoito centavos era irrelevante. Agora dezoito centavos acabou de arrombar o cofre da Linha Clara.",
+      },
+      unlocksClue: "clara_ops_access",
+      unlocksServer: "srv-clara-ops.sb",
+      trustDelta: 15,
+      fearDelta: 30,
+      xp: 60,
+    },
+    onFailure: {
+      reply:
+        "Olha, eu nem sei que arquivo você está olhando. Manda o protocolo oficial do Compliance que eu confiro semana que vem.",
+      moodCue: "Imune à pedanteria sem o número do ticket.",
+      innerVoice: {
+        skill: "logica",
+        text: "Traga o protocolo #PROC-14B-902 antes de acionar a artilharia contábil.",
+      },
+      suspicionDelta: 8,
+    },
+  },
+  {
+    id: "chk_arch_fantasma_dario",
+    character: "dario",
+    kind: "white",
+    skill: "intrusao",
+    target: 11,
+    archetypeOnly: "fantasma",
+    label: "[Exclusivo · Fantasma] Despejar telemetria falsa no rádio da draga pra assustar Dário",
+    prompt:
+      "Dário, se você der mais meia milha rumo ao Farol Velho, eu injeto um pacote morto no transponder da Maré-IX e transmito sua coordenada crua direto no canal dezesseis da Capitania. Já fiz quatorze semáforos pararem — um barco velho é brinquedo.",
+    modifiers: [
+      { label: "Executado durante a Noite", value: 2, phase: "Noite" },
+      { label: "Tormenta ProxyChain instalado", value: 2, tool: "proxychain" },
+      { label: "Clonou burner @corvo_mar", value: 2, device: "corvo_burner" },
+    ],
+    onSuccess: {
+      reply:
+        "Que porra é essa — meu painel AIS acabou de piscar vermelho?! Caralho, é o maluco dos semáforos! Tira o dedo do meu rádio, estou virando pra Doca Norte e desligando a varredura agora!",
+      moodCue: "Choque técnico — fugiu do Farol Velho com medo da Capitania.",
+      toneCue: "[shocked, angry gruff man shouting over VHF radio static]",
+      innerVoice: {
+        skill: "intrusao",
+        text: "Quem precisa de revólver quando você tem um roteador surrado e má fama no porto? A draga virou de bordo!",
+      },
+      unlocksClue: "lia_rescued",
+      flag: "lia_saved",
+      fearDelta: 35,
+      xp: 75,
+    },
+    onFailure: {
+      reply:
+        "Blefe de nerd. Meu rádio é analógico no leme, garoto — vem tentar travar minha draga pessoalmente no cais.",
+      moodCue: "Não caiu na ameaça de rede.",
+      toneCue: "[cold, menacing scoff]",
+      innerVoice: {
+        skill: "frieza",
+        text: "Ele precisa sentir o susto de verdade. Use o burner clonado ou opere à Noite com `Tormenta`.",
+      },
+      heatDelta: 12,
+    },
+  },
+  {
+    id: "chk_arch_camaleao_viana",
+    character: "viana",
+    kind: "white",
+    skill: "camaleao",
+    target: 11,
+    archetypeOnly: "camaleao",
+    label: "[Exclusivo · Camaleão] Fingir ser promotor substituto lendo despacho em voz baixa",
+    prompt:
+      "Dr. Carlos Viana, falo da assessoria provisória do Ministério Público Portuário. Antes da diligência da manhã, precisamos confirmar se o senhor reconhece a assinatura do comando `VALVULA_03_HOLD` e a conta da Maré Viva — ou se prefere se explicar na coletiva.",
+    modifiers: [
+      { label: "Correio Mascarado ativo", value: 2, tool: "correio" },
+      { label: "Pensamento: Pele Emprestada", value: 2, thought: "mascara_alheia" },
+      { label: "Contrato MV14 em mãos", value: 2, clue: "contrato_mv14" },
+    ],
+    onSuccess: {
+      reply:
+        "...Silêncio na linha. Se esse despacho já caiu na mesa do promotor, quero deixar registrado que a operação de 2021 seguiu recomendação técnica da diretoria anterior — e o servidor de custódia é `srv-clara-ops.sb`. Falaram com meu advogado amanhã.",
+      moodCue: "Primeira rachadura na máscara gélida de Carlos Viana!",
+      toneCue: "[cold corporate executive momentarily unsettled, tight controlled voice]",
+      innerVoice: {
+        skill: "camaleao",
+        text: "OH, MEU DEUS! Você acabou de fazer o homem mais frio de Santa Bruma piscar! O teatro experimental finalmente pagou as contas!",
+      },
+      unlocksClue: "clara_ops_access",
+      unlocksServer: "srv-clara-ops.sb",
+      fearDelta: 25,
+      xp: 65,
+    },
+    onFailure: {
+      reply:
+        "Bela dicção teatral, investigador. Reconheci seu jeito dramático na segunda frase. Não desperdice o tempo de quem controla seu cadastro.",
+      moodCue: "Frio e divertido — desmontou sua atuação.",
+      toneCue: "[amused, glacial executive sneer]",
+      innerVoice: {
+        skill: "camaleao",
+        text: "Ai... essa doeu na alma do ator. Mas o espetáculo ainda não acabou.",
+      },
+      heatDelta: 10,
+      moraleDelta: -1,
+    },
+  },
+  {
+    id: "chk_arch_quebrado_tereza",
+    character: "tereza",
+    kind: "white",
+    skill: "espirito",
+    target: 8,
+    archetypeOnly: "quebrado",
+    label: "[Exclusivo · Quebrado] Lembrar o nome dos outros moradores da rua: 'A água também me expulsou em 2021'",
+    prompt:
+      "Dona Tereza, eu não li essa história num site. Eu vi a marca do óleo na parede do Beco da Maré na manhã de vinte de novembro. Perdi meu carro, meu crachá e meu sossego gritando sobre a Comporta 3 quando ninguém queria ouvir. Me deixa carregar o recibo do Mateus até o fim.",
+    modifiers: [
+      { label: "Antena da Maré (2021)", value: 2, thought: "quatorze_enchente" },
+      { label: "Foto da enchente 2021", value: 2, clue: "foto_2021_exif" },
+    ],
+    onSuccess: {
+      reply:
+        "Ah, é você... o repórter molhado que empurraram pra fora da prefeitura! Meu Deus, eu acendi vela pra você naquela semana. Pega a cópia original do recibo do Mateus e vai com Deus — você nunca foi louco.",
+      moodCue: "Abraço em forma de voz — cinco anos de solidão dissolvidos.",
+      toneCue: "[warm older woman tearful with relief and blessing]",
+      innerVoice: {
+        skill: "espirito",
+        text: "Alguém em Santa Bruma acendeu uma vela por você. Guarda isso no peito pro resto da semana.",
+      },
+      unlocksClue: "mateus_receipt",
+      moraleDelta: 2,
+      trustDelta: 45,
+      xp: 60,
+    },
+    onFailure: {
+      reply:
+        "Eu lembro de você gritando lá fora, rapaz. Mas preciso de alguém de cabeça fria que chegue até o fim dessa vez.",
+      moodCue: "Carinhosa, mas preocupada com a sua exaustão.",
+      innerVoice: {
+        skill: "vontade",
+        text: "Mostra a foto de 2021 ou internaliza Os Quatorze da Enchente pra provar que desta vez temos papel na mão.",
+      },
     },
   },
 ];
