@@ -47,6 +47,7 @@ class VoiceEngine {
   private espectroMaster: GainNode | null = null;
   private espectroPlaying = false;
   private espectroFreq = 80;
+  private espectroPlayToken = 0;
 
   private snapshotCache: VoiceSnapshot | null = null;
 
@@ -342,10 +343,11 @@ class VoiceEngine {
     this.emit();
   }
 
-  /** Plays Lia's 21h22 raw tape through a Web Audio 140Hz ferry-horn + notch filter using media-src only. */
+  /** Plays Lia's 21h22 raw tape through a Web Audio 140Hz ferry-horn + notch filter. */
   async playEspectroSample(freqHz: number, solved: boolean) {
     if (this.muted) return;
     this.stop();
+    const espectroToken = ++this.espectroPlayToken;
     this.espectroFreq = freqHz;
 
     if (solved) {
@@ -367,9 +369,13 @@ class VoiceEngine {
     try {
       const ctx = this.espectroCtx ?? new AudioCtx();
       this.espectroCtx = ctx;
-      if (ctx.state === "suspended") await ctx.resume();
+      if (ctx.state === "suspended") {
+        await ctx.resume();
+        if (espectroToken !== this.espectroPlayToken) return;
+      }
 
       const playbackUrl = (await this.playbackObjectUrl(entry.file)) ?? entry.file;
+      if (espectroToken !== this.espectroPlayToken) return;
       const el = new Audio(playbackUrl);
       el.preload = "auto";
 
@@ -411,6 +417,7 @@ class VoiceEngine {
       this.emit();
 
       el.addEventListener("ended", () => {
+        if (espectroToken !== this.espectroPlayToken) return;
         this.stopEspectro();
         this.emit();
       });
@@ -418,11 +425,13 @@ class VoiceEngine {
       const playPromise = el.play();
       if (playPromise && typeof playPromise.catch === "function") {
         await playPromise.catch(() => {
+          if (espectroToken !== this.espectroPlayToken) return;
           this.stopEspectro();
           this.emit();
         });
       }
     } catch {
+      if (espectroToken !== this.espectroPlayToken) return;
       this.stopEspectro();
       await this.playClip("tape_lia_2122_raw", "Memo de Voz · Lia (21h22)");
     }
@@ -448,6 +457,7 @@ class VoiceEngine {
   }
 
   stopEspectro() {
+    this.espectroPlayToken += 1;
     if (this.espectroAudioEl) {
       try {
         this.espectroAudioEl.pause();
