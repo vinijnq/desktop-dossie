@@ -189,6 +189,42 @@ class Soundscape {
     this.playTone(165, 0.22, "sawtooth", 0.045);
     setTimeout(() => this.playTone(145, 0.3, "sawtooth", 0.045), 210);
   }
+
+  playMessageChime() {
+    if (!this.sfxOn) return;
+    this.playTone(587, 0.085, "triangle", 0.032);
+    setTimeout(() => this.playTone(880, 0.15, "sine", 0.03), 75);
+  }
+
+  playEmailChime() {
+    if (!this.sfxOn) return;
+    this.playTone(523, 0.07, "triangle", 0.028);
+    setTimeout(() => this.playTone(659, 0.075, "triangle", 0.028), 70);
+    setTimeout(() => this.playTone(784, 0.16, "triangle", 0.028), 145);
+  }
+
+  playRadioPing() {
+    if (!this.sfxOn) return;
+    this.playTone(1046, 0.055, "sine", 0.025);
+    setTimeout(() => this.playTone(784, 0.095, "triangle", 0.022), 65);
+  }
+
+  playSubtleReceive() {
+    if (!this.sfxOn) return;
+    this.playTone(660, 0.055, "sine", 0.02);
+  }
+
+  playNotification(notif: { kind: string; channel?: string; urgent?: boolean }) {
+    if (notif.urgent || notif.kind === "alert") {
+      this.playAlert();
+    } else if (notif.channel === "farol" || notif.channel === "cais") {
+      this.playRadioPing();
+    } else if (notif.kind === "email" || notif.channel === "email") {
+      this.playEmailChime();
+    } else {
+      this.playMessageChime();
+    }
+  }
 }
 
 export const sound = new Soundscape();

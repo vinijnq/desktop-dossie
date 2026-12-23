@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
 import { listKeys } from "./Menu";
-import type { CharacterId, DeviceId, Game, RollResult } from "../kernel";
+import type { CharacterId, DeviceId, Game, ReplyKind } from "../kernel";
 import { charactersCatalog, devicesCatalog, dialogueChecksCatalog } from "../case/characters";
 import { attributeMap, difficultyLabel, skillMap } from "../rpg/skills";
 import { defaultOpenRouterModel, isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
@@ -10,20 +10,38 @@ import { loadStoredOpenRouterKey } from "./openrouter-storage";
 import { AudioMessageCard, VoicePlayButton } from "./VoiceControls";
 import { voiceEngine } from "./voice-engine";
 
+export type PendingReplyView = {
+  statusText: string;
+  shortStatus: string;
+  onShift: boolean;
+  kind: ReplyKind;
+};
+
 export function CommsApp({
   game,
   showPin,
   update,
-  onRoll,
+  selectedId,
+  onSelectContact,
+  isWindowActive,
+  pendingReplies,
+  onSendFreeMessage,
+  onAskQuickTopic,
+  onAttemptCheck,
   openConfig,
 }: {
   game: Game;
   showPin: (id: string) => void;
   update: () => void;
-  onRoll?: (roll: RollResult) => void;
+  selectedId: CharacterId;
+  onSelectContact: (id: CharacterId) => void;
+  isWindowActive: boolean;
+  pendingReplies: Partial<Record<CharacterId, PendingReplyView>>;
+  onSendFreeMessage: (characterId: CharacterId, text: string, spoofedSender?: string) => void;
+  onAskQuickTopic: (topicId: string) => void;
+  onAttemptCheck: (checkId: string, spoofActive: boolean) => void;
   openConfig?: () => void;
 }) {
-  const [selectedId, setSelectedId] = useState<CharacterId>("helena");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const pane = useRef<HTMLElement>(null);
   const thread = useRef<HTMLDivElement>(null);
@@ -31,26 +49,29 @@ export function CommsApp({
   const lastContact = useRef<CharacterId | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const [spoofSender, setSpoofSender] = useState("");
-  const [sending, setSending] = useState(false);
   const bridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
   const lastNpcMsgByChar = useRef<Record<string, string>>({});
 
   const unlockedChars = charactersCatalog.filter((c) => game.unlockedNpcs.has(c.id));
   const activeNpc = unlockedChars.find((c) => c.id === selectedId) ?? unlockedChars[0];
   const runtime = game.npcs[activeNpc.id];
+  const activePending = pendingReplies[activeNpc.id];
+  const activeVoiceRecording = game.hasPendingVoiceFollowUp(activeNpc.id);
+  const activeOnlineNow = activeNpc.activePhases.includes(game.phase);
 
   const identity = activeNpc.id + ":" + game.activeDevice;
   const draft = drafts[identity] ?? "";
   const setDraft = (text: string) => setDrafts((all) => ({ ...all, [identity]: text }));
   useLayoutEffect(() => {
     const log = thread.current!;
-    // A newly selected conversation starts with its history. A new turn in
-    // the same conversation brings the reply into view.
+    // A newly selected conversation starts with its history. A new turn or
+    // live typing status in the same conversation brings the bottom into view.
     log.scrollTop = lastContact.current === activeNpc.id ? log.scrollHeight : 0;
     lastContact.current = activeNpc.id;
-  }, [activeNpc.id, runtime.messages.length]);
+  }, [activeNpc.id, runtime.messages.length, Boolean(activePending), activeVoiceRecording]);
 
   React.useEffect(() => {
+    if (!isWindowActive) return;
     const npcMsgs = runtime.messages.filter((m) => m.from === "npc");
     const newest = npcMsgs[npcMsgs.length - 1];
     if (!newest) return;
@@ -60,7 +81,7 @@ export function CommsApp({
     if (!prevId || prevId === newest.id) return;
     if (!game.settings.autoPlayVoice || !newest.audioId) return;
     void voiceEngine.playClip(newest.audioId, activeNpc.name, { auto: true });
-  }, [activeNpc.id, activeNpc.name, game.settings.autoPlayVoice, runtime.messages.length]);
+  }, [activeNpc.id, activeNpc.name, game.settings.autoPlayVoice, isWindowActive, runtime.messages.length]);
 
   useLayoutEffect(() => {
     let wasSmall: boolean | undefined;
@@ -90,25 +111,17 @@ export function CommsApp({
   );
   const aiLive = Boolean(game.aiConfig.enabled && bridge && hasKey && isNpcModel(activeModel));
 
-  async function handleSend(e: React.FormEvent) {
+  function handleSend(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim() || sending || runtime.blocked) return;
+    if (!draft.trim() || activePending || runtime.blocked) return;
     input.current?.focus();
-    setSending(true);
     const text = draft;
     setDraft("");
-    const engine = game.aiConfig.enabled
-      ? getNativeNpcBridge()?.engineFor(game.aiConfig.model.trim() || undefined)
-      : undefined;
-    try {
-      await game.sendFreeMessage(activeNpc.id, text, {
-        spoofedSender: game.ownedTools.has("correio") && spoofSender ? spoofSender : undefined,
-        engine,
-      });
-    } finally {
-      setSending(false);
-      update();
-    }
+    onSendFreeMessage(
+      activeNpc.id,
+      text,
+      game.ownedTools.has("correio") && spoofSender ? spoofSender : undefined,
+    );
   }
 
   return (
@@ -155,14 +168,20 @@ export function CommsApp({
             const st = game.npcs[c.id];
             const hasDraft = drafts[c.id + ":" + game.activeDevice]?.trim();
             const onlineNow = c.activePhases.includes(game.phase);
+            const pending = pendingReplies[c.id];
+            const recordingVoice = game.hasPendingVoiceFollowUp(c.id);
             return (
               <button
                 key={c.id}
                 type="button"
                 aria-pressed={c.id === activeNpc.id}
-                className={"contact-row" + (c.id === activeNpc.id ? " active" : "")}
+                className={
+                  "contact-row" +
+                  (c.id === activeNpc.id ? " active" : "") +
+                  (st.unread ? " has-unread" : "")
+                }
                 onClick={() => {
-                  setSelectedId(c.id);
+                  onSelectContact(c.id);
                   st.unread = false;
                   update();
                 }}
@@ -174,7 +193,11 @@ export function CommsApp({
                 />
                 <div className="contact-meta">
                   <strong>{c.name}</strong>
-                  {hasDraft && c.id !== activeNpc.id ? (
+                  {pending ? (
+                    <small className="live-status">{pending.shortStatus}</small>
+                  ) : recordingVoice ? (
+                    <small className="live-status">Gravando áudio…</small>
+                  ) : hasDraft && c.id !== activeNpc.id ? (
                     <small className="draft-label">Rascunho</small>
                   ) : (
                     <small>
@@ -215,6 +238,9 @@ export function CommsApp({
                 <>
                   <span className="pill">Confiança {runtime.trust}</span>
                   <span className="pill warn">Suspeita {runtime.suspicion}</span>
+                  <span className={"shift-pill " + (activeOnlineNow ? "online" : "offshift")}>
+                    {activeOnlineNow ? "Ativo agora" : "Fora do turno · resposta mais lenta"}
+                  </span>
                 </>
               )}
             </div>
@@ -342,6 +368,26 @@ export function CommsApp({
                 </React.Fragment>
               );
             })}
+            {(activePending || activeVoiceRecording) && (
+              <div
+                className={
+                  "typing-indicator" + (activePending && !activePending.onShift ? " offshift" : "")
+                }
+                role="status"
+                aria-live="polite"
+              >
+                <span className="typing-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>
+                  {activePending
+                    ? activePending.statusText
+                    : `${activeNpc.name.split(" ")[0]} está gravando um áudio…`}
+                </span>
+              </div>
+            )}
           </div>
 
           {!runtime.blocked && charChecks.length > 0 && (
@@ -366,18 +412,14 @@ export function CommsApp({
                       <div key={chk.id} className={"check-card " + chk.kind}>
                         <button
                           type="button"
-                          disabled={info.completed || info.locked}
+                          disabled={info.completed || info.locked || Boolean(activePending)}
                           className={
                             "check-btn " +
                             chk.kind +
                             (info.completed ? " won" : info.locked ? " locked" : "")
                           }
                           style={{ ["--check-ink" as string]: color }}
-                          onClick={() => {
-                            const res = game.attemptDialogueCheck(chk.id, !!spoofSender);
-                            if (res.roll && onRoll) onRoll(res.roll);
-                            update();
-                          }}
+                          onClick={() => onAttemptCheck(chk.id, !!spoofSender)}
                         >
                           <span className="check-num">{idx + 1}.</span>
                           <span className="check-main">
@@ -445,10 +487,8 @@ export function CommsApp({
                   key={qt.id}
                   type="button"
                   className="quick-topic-chip"
-                  onClick={() => {
-                    game.askQuickTopic(qt.id);
-                    update();
-                  }}
+                  disabled={Boolean(activePending)}
+                  onClick={() => onAskQuickTopic(qt.id)}
                 >
                   <Icon app="voz" />
                   <span>{qt.label}</span>
@@ -481,8 +521,12 @@ export function CommsApp({
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={`Mensagem para ${activeNpc.name.split(" ")[0]}…`}
               />
-              <button type="submit" className="btn-accent" disabled={sending || !draft.trim()}>
-                {sending ? "…" : "Enviar"} <Icon app="enviar" />
+              <button
+                type="submit"
+                className="btn-accent"
+                disabled={Boolean(activePending) || !draft.trim()}
+              >
+                {activePending ? "…" : "Enviar"} <Icon app="enviar" />
               </button>
             </form>
           )}
