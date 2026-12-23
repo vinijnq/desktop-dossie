@@ -182,16 +182,16 @@ test("kernel quick topics, voice settings persistence, legacy defaults, and new 
   assert.equal(dayGame.queuedMonologues.includes("mono_viana_suborno"), true);
 });
 
-test("audio playback is strictly pre-generated and offline: .mp3 served, /api/tts removed, CSP tightened, zero fetch in voice engine", async () => {
+test("audio playback is strictly pre-generated and offline: .mp3 served as blob media, /api/tts removed, CSP tightened", async () => {
   const html = readFileSync(new URL("../src/view/index.html", import.meta.url), "utf8");
-  assert.match(html, /connect-src 'none'/);
-  assert.match(html, /media-src 'self' views:;/);
-  assert.equal(html.includes("blob:"), false, "CSP media-src should not allow blob: for offline audio");
+  assert.match(html, /connect-src 'self' views:/);
+  assert.match(html, /media-src 'self' views: blob:;/);
 
   const voiceEngineSrc = readFileSync(new URL("../src/view/voice-engine.ts", import.meta.url), "utf8");
   assert.equal(voiceEngineSrc.includes("/api/tts"), false);
   assert.equal(voiceEngineSrc.includes("synthesizeSpeech"), false);
-  assert.equal(/\bfetch\s*\(/.test(voiceEngineSrc), false, "voice-engine.ts must not call fetch()");
+  assert.equal(/https?:\/\//.test(voiceEngineSrc), false, "voice-engine.ts must not fetch remote audio");
+  assert.match(voiceEngineSrc, /createObjectURL/, "voice-engine.ts must use blob playback for custom-scheme webviews");
 
   const dir = mkdtempSync(join(tmpdir(), "dossie-offline-audio-"));
   const fakeBundle = join(dir, "index.js");

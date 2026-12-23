@@ -34,8 +34,10 @@ class VoiceEngine {
   private queueIndex = -1;
   private queueTimer: ReturnType<typeof setTimeout> | null = null;
   private playToken = 0;
+  private clipObjectUrls = new Map<string, string>();
+  private clipObjectUrlPromises = new Map<string, Promise<string | null>>();
 
-  // Web Audio notch-filter deck for Espectro 140Hz ferry-horn puzzle (media-src only, zero fetch)
+  // Web Audio notch-filter deck for Espectro 140Hz ferry-horn puzzle
   private espectroCtx: AudioContext | null = null;
   private espectroAudioEl: HTMLAudioElement | null = null;
   private espectroMediaSource: MediaElementAudioSourceNode | null = null;
@@ -45,6 +47,7 @@ class VoiceEngine {
   private espectroMaster: GainNode | null = null;
   private espectroPlaying = false;
   private espectroFreq = 80;
+  private espectroPlayToken = 0;
 
   private snapshotCache: VoiceSnapshot | null = null;
 
@@ -166,6 +169,53 @@ class VoiceEngine {
     return audioManifest[id]?.durationSec ?? 0;
   }
 
+  // Electrobun's views:// handlers cannot stream MP3 reliably to media elements
+  // (WebKitGTK rejects them as unsupported). Blob playback stays offline but uses
+  // the webview's memory-backed media path instead.
+  private playbackObjectUrl(file: string): Promise<string | null> {
+    const cached = this.clipObjectUrls.get(file);
+    if (cached) return Promise.resolve(cached);
+    const pending = this.clipObjectUrlPromises.get(file);
+    if (pending) return pending;
+    if (
+      typeof window === "undefined" ||
+      typeof fetch === "undefined" ||
+      typeof Blob === "undefined" ||
+      typeof URL === "undefined" ||
+      typeof URL.createObjectURL !== "function"
+    ) {
+      return Promise.resolve(null);
+    }
+
+    const promise = (async () => {
+      try {
+        const response = await fetch(file);
+        if (!response.ok) return null;
+        const blob = await response.blob();
+        const mimeType = file.toLowerCase().endsWith(".mp3") ? "audio/mpeg" : blob.type;
+        const typedBlob =
+          mimeType && blob.type !== mimeType ? new Blob([blob], { type: mimeType }) : blob;
+        const objectUrl = URL.createObjectURL(typedBlob);
+        this.clipObjectUrls.set(file, objectUrl);
+        return objectUrl;
+      } catch {
+        return null;
+      }
+    })().finally(() => {
+      this.clipObjectUrlPromises.delete(file);
+    });
+    this.clipObjectUrlPromises.set(file, promise);
+    return promise;
+  }
+
+  /** Preloads a bundled clip through the offline asset protocol before a user presses play. */
+  async prepareClip(id?: string | null): Promise<void> {
+    if (!id) return;
+    const entry = audioManifest[id];
+    if (!entry) return;
+    await this.playbackObjectUrl(entry.file);
+  }
+
   private async startSingle(id: string, label: string, keepQueue = false): Promise<boolean> {
     const entry = audioManifest[id];
     if (!entry) return false;
@@ -191,9 +241,11 @@ class VoiceEngine {
     if (token !== this.playToken) return false;
 
     try {
-      const targetHref = new URL(entry.file, window.location.href).href;
+      const playbackUrl = (await this.playbackObjectUrl(entry.file)) ?? entry.file;
+      if (token !== this.playToken) return false;
+      const targetHref = new URL(playbackUrl, window.location.href).href;
       if (el.src !== targetHref) {
-        el.src = entry.file;
+        el.src = playbackUrl;
       } else {
         el.currentTime = 0;
       }
@@ -291,10 +343,11 @@ class VoiceEngine {
     this.emit();
   }
 
-  /** Plays Lia's 21h22 raw tape through a Web Audio 140Hz ferry-horn + notch filter using media-src only. */
+  /** Plays Lia's 21h22 raw tape through a Web Audio 140Hz ferry-horn + notch filter. */
   async playEspectroSample(freqHz: number, solved: boolean) {
     if (this.muted) return;
     this.stop();
+    const espectroToken = ++this.espectroPlayToken;
     this.espectroFreq = freqHz;
 
     if (solved) {
@@ -316,9 +369,14 @@ class VoiceEngine {
     try {
       const ctx = this.espectroCtx ?? new AudioCtx();
       this.espectroCtx = ctx;
-      if (ctx.state === "suspended") await ctx.resume();
+      if (ctx.state === "suspended") {
+        await ctx.resume();
+        if (espectroToken !== this.espectroPlayToken) return;
+      }
 
-      const el = new Audio(entry.file);
+      const playbackUrl = (await this.playbackObjectUrl(entry.file)) ?? entry.file;
+      if (espectroToken !== this.espectroPlayToken) return;
+      const el = new Audio(playbackUrl);
       el.preload = "auto";
 
       const master = ctx.createGain();
@@ -359,6 +417,7 @@ class VoiceEngine {
       this.emit();
 
       el.addEventListener("ended", () => {
+        if (espectroToken !== this.espectroPlayToken) return;
         this.stopEspectro();
         this.emit();
       });
@@ -366,11 +425,13 @@ class VoiceEngine {
       const playPromise = el.play();
       if (playPromise && typeof playPromise.catch === "function") {
         await playPromise.catch(() => {
+          if (espectroToken !== this.espectroPlayToken) return;
           this.stopEspectro();
           this.emit();
         });
       }
     } catch {
+      if (espectroToken !== this.espectroPlayToken) return;
       this.stopEspectro();
       await this.playClip("tape_lia_2122_raw", "Memo de Voz · Lia (21h22)");
     }
@@ -396,6 +457,7 @@ class VoiceEngine {
   }
 
   stopEspectro() {
+    this.espectroPlayToken += 1;
     if (this.espectroAudioEl) {
       try {
         this.espectroAudioEl.pause();

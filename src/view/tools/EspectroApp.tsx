@@ -39,6 +39,9 @@ export function EspectroApp({
   const voiceSnap = useVoiceSnapshot();
 
   useEffect(() => {
+    void voiceEngine.prepareClip("tape_lia_2122_raw");
+    void voiceEngine.prepareClip("tape_lia_2122_clean");
+    void voiceEngine.prepareClip("tape_farol_sos");
     return () => {
       voiceEngine.stopEspectro();
     };
