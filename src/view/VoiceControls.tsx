@@ -21,6 +21,9 @@ export function VoicePlayButton({
   title?: string;
 }) {
   const snap = useVoiceSnapshot();
+  React.useEffect(() => {
+    void voiceEngine.prepareClip(clipId);
+  }, [clipId]);
   if (!voiceEngine.hasClip(clipId)) return null;
 
   const isActive = snap.activeId === clipId;
@@ -97,6 +100,9 @@ export function AudioMessageCard({
   const snap = useVoiceSnapshot();
   const [showText, setShowText] = React.useState(defaultExpanded);
   const bars = useMemo(() => makeWaveform(clipId, 30), [clipId]);
+  React.useEffect(() => {
+    void voiceEngine.prepareClip(clipId);
+  }, [clipId]);
 
   if (!voiceEngine.hasClip(clipId)) return null;
 
