@@ -1,7 +1,18 @@
 import { AppIcon } from "./StationArt";
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { Game, saveKey, saveSlotKey, type RollResult, type SaveSlotId, type ServerId } from "../kernel";
+import {
+  Game,
+  saveKey,
+  saveSlotKey,
+  type CharacterId,
+  type DesktopNotification,
+  type RollResult,
+  type SaveSlotId,
+  type ServerId,
+} from "../kernel";
+import { respondOffline } from "../ai/npc-contracts";
+import { checkMap, quickTopicsCatalog } from "../case/characters";
 import { toolsCatalog } from "../case/servers";
 import { attributeMap, skillMap } from "../rpg/skills";
 import { isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
@@ -16,12 +27,13 @@ import { EspectroApp } from "./tools/EspectroApp";
 import { TracoApp } from "./tools/TracoApp";
 import { ClonadorApp } from "./tools/ClonadorApp";
 import { FilesApp, TerminalApp } from "./StationTools";
-import { CommsApp } from "./CommsApp";
+import { CommsApp, type PendingReplyView } from "./CommsApp";
 import { GigsApp, ShopApp, type ShopTab } from "./EconomyApp";
 import { ContractApp, FluxoMental, RpgSheetApp, type SlotSummary } from "./RpgSheet";
 import { DeductionBoard } from "./DeductionBoard";
 import { DiceOverlay } from "./DiceOverlay";
 import { ConfigModal } from "./ConfigModal";
+import { NotificationStack, type ActiveToast } from "./NotificationStack";
 import { loadStoredOpenRouterKey, loadStoredOpenRouterPrefs } from "./openrouter-storage";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { RichText } from "./RichText";
@@ -121,12 +133,137 @@ function Desktop() {
     action("Mural");
   }
   const [feedback, setFeedback] = useState("");
+  const [selectedContactId, setSelectedContactId] = useState<CharacterId>("helena");
+  const [pendingReplies, setPendingReplies] = useState<
+    Partial<Record<CharacterId, PendingReplyView>>
+  >({});
+  const [toasts, setToasts] = useState<ActiveToast[]>([]);
+  const [dockPulse, setDockPulse] = useState(false);
   const [, render] = useState(0);
   const lastAutosavedDay = useRef(1);
+  const lastPhaseKey = useRef("1:0");
   const voiceSnap = useVoiceSnapshot();
   const lastMonoId = useRef<string | null>(null);
   const lastEventId = useRef<string | null>(null);
   const lastDailyDay = useRef<number | null>(null);
+
+  const gameRef = useRef(game);
+  gameRef.current = game;
+  const selectedContactRef = useRef<CharacterId>(selectedContactId);
+  selectedContactRef.current = selectedContactId;
+  const activePanelRef = useRef<App | null>(null);
+  const pendingRepliesRef = useRef(pendingReplies);
+  pendingRepliesRef.current = pendingReplies;
+  const pendingCommittersRef = useRef<
+    Map<CharacterId, { timer: number | null; flush: () => void; cancel: () => void }>
+  >(new Map());
+  const dockPulseTimerRef = useRef<number | null>(null);
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = Boolean(game.dailyModal || game.activeEvent || game.activeMonologue);
+
+  const active = panels.filter((p) => !p.min).at(-1);
+  activePanelRef.current = active?.name ?? null;
+
+  function triggerDockPulse() {
+    setDockPulse(true);
+    if (dockPulseTimerRef.current !== null) {
+      window.clearTimeout(dockPulseTimerRef.current);
+    }
+    dockPulseTimerRef.current = window.setTimeout(() => {
+      dockPulseTimerRef.current = null;
+      setDockPulse(false);
+    }, 900);
+  }
+
+  function pushToasts(items: DesktopNotification[]) {
+    if (!items.length) return;
+    sound.playNotification(items[0]);
+    if (items.some((item) => item.targetApp === "Mensagens" || Boolean(item.characterId))) {
+      triggerDockPulse();
+    }
+    setToasts((prev) => {
+      const next = [...prev];
+      for (const item of items) {
+        const toast: ActiveToast = {
+          ...item,
+          remainingMs: item.urgent ? 7_500 : 5_000,
+          paused: false,
+        };
+        if (toast.characterId) {
+          const existingIdx = next.findIndex((t) => t.characterId === toast.characterId);
+          if (existingIdx >= 0) {
+            next.splice(existingIdx, 1);
+          }
+        }
+        next.push(toast);
+      }
+      return next.slice(-4);
+    });
+  }
+
+  function dismissToast(id: string) {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }
+
+  function pauseToast(id: string, paused: boolean) {
+    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, paused } : t)));
+  }
+
+  function openCommsContact(characterId: CharacterId) {
+    setSelectedContactId(characterId);
+    if (gameRef.current.npcs[characterId]) {
+      gameRef.current.npcs[characterId].unread = false;
+    }
+    action("Mensagens");
+    render((n) => n + 1);
+  }
+
+  function openToast(toast: ActiveToast) {
+    dismissToast(toast.id);
+    if (toast.characterId) {
+      openCommsContact(toast.characterId);
+    } else if (toast.targetApp) {
+      action(toast.targetApp);
+    }
+  }
+
+  function clearPendingReply(characterId: CharacterId) {
+    pendingCommittersRef.current.delete(characterId);
+    setPendingReplies((prev) => {
+      if (!(characterId in prev)) return prev;
+      const next = { ...prev };
+      delete next[characterId];
+      return next;
+    });
+  }
+
+  function cancelAllPendingReplies() {
+    for (const entry of [...pendingCommittersRef.current.values()]) {
+      entry.cancel();
+    }
+    pendingCommittersRef.current.clear();
+    setPendingReplies({});
+  }
+
+  function flushAllPendingReplies() {
+    for (const entry of [...pendingCommittersRef.current.values()]) {
+      entry.flush();
+    }
+    pendingCommittersRef.current.clear();
+    setPendingReplies({});
+  }
+
+  useEffect(() => {
+    return () => {
+      for (const entry of [...pendingCommittersRef.current.values()]) {
+        entry.cancel();
+      }
+      pendingCommittersRef.current.clear();
+      if (dockPulseTimerRef.current !== null) {
+        window.clearTimeout(dockPulseTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     voiceEngine.syncSettings(game.settings.voiceVol, game.settings.autoPlayVoice);
@@ -175,18 +312,82 @@ function Desktop() {
     void voiceEngine.playClip(`event_${ev.id}`, ev.title, { auto: true });
   }, [game.activeEvent, game.dailyModal]);
 
+  // Live background scheduler for staggered contact arrivals, voice follow-ups, proactive pings & toast auto-dismiss
+  useEffect(() => {
+    let lastTick = Date.now();
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const deltaMs = Math.min(1_500, Math.max(0, now - lastTick));
+      lastTick = now;
+      const g = gameRef.current;
+      if (!g.started || g.ending || modalOpenRef.current) return;
+
+      const busy = new Set(Object.keys(pendingRepliesRef.current) as CharacterId[]);
+      const scheduledBefore = g.scheduledComms.length;
+      const commsActive = activePanelRef.current === "Mensagens";
+      const notifs = g.tickDynamicComms(deltaMs, {
+        activeContactId: selectedContactRef.current,
+        commsActive,
+        busyCharacters: busy,
+      });
+
+      if (notifs.length > 0) {
+        pushToasts(notifs);
+        render((n) => n + 1);
+      } else if (g.scheduledComms.length !== scheduledBefore) {
+        if (g.scheduledComms.length < scheduledBefore) {
+          sound.playSubtleReceive();
+        }
+        render((n) => n + 1);
+      }
+
+      setToasts((prev) => {
+        if (!prev.length) return prev;
+        let changed = false;
+        const next: ActiveToast[] = [];
+        for (let i = 0; i < prev.length; i++) {
+          const item = prev[i];
+          const isVisible = i >= prev.length - 2;
+          if (!isVisible || item.paused) {
+            next.push(item);
+            continue;
+          }
+          changed = true;
+          const remainingMs = item.remainingMs - deltaMs;
+          if (remainingMs > 0) next.push({ ...item, remainingMs });
+        }
+        return changed ? next : prev;
+      });
+    }, 500);
+    return () => window.clearInterval(id);
+  }, []);
+
   function refreshSlots() {
     setSlots(readSlotSummaries());
   }
 
   function update() {
-    sound.setVolumes(game.settings.sfxVol, game.settings.rainVol);
-    voiceEngine.syncSettings(game.settings.voiceVol, game.settings.autoPlayVoice);
+    const g = gameRef.current;
+    sound.setVolumes(g.settings.sfxVol, g.settings.rainVol);
+    voiceEngine.syncSettings(g.settings.voiceVol, g.settings.autoPlayVoice);
+    const phaseKey = `${g.day}:${g.phaseIndex}`;
+    if (phaseKey !== lastPhaseKey.current) {
+      lastPhaseKey.current = phaseKey;
+      if (pendingCommittersRef.current.size > 0) {
+        flushAllPendingReplies();
+      }
+    }
+    if (g.started) {
+      const drained = g.drainNotifications();
+      if (drained.length > 0) pushToasts(drained);
+    } else {
+      g.drainNotifications();
+    }
     // Automatic checkpoint on day transition
-    if (game.started && game.day !== lastAutosavedDay.current) {
-      lastAutosavedDay.current = game.day;
+    if (g.started && g.day !== lastAutosavedDay.current) {
+      lastAutosavedDay.current = g.day;
       try {
-        const raw = game.checkpoint();
+        const raw = g.checkpoint();
         localStorage.setItem(saveSlotKey("autosave"), raw);
         localStorage.setItem(saveKey, raw);
         setSaved(Game.resume(raw));
@@ -196,9 +397,193 @@ function Desktop() {
     render((n) => n + 1);
   }
 
+  function handleSendFreeMessage(
+    characterId: CharacterId,
+    text: string,
+    spoofedSender?: string,
+  ) {
+    const g = gameRef.current;
+    if (pendingCommittersRef.current.has(characterId)) return;
+    const prep = g.prepareFreeMessage(characterId, text, { spoofedSender });
+    if (!prep) return;
+
+    const engine = g.aiConfig.enabled
+      ? getNativeNpcBridge()?.engineFor(g.aiConfig.model.trim() || undefined)
+      : undefined;
+
+    let done = false;
+    let resolvedRes = respondOffline(prep.req);
+    const startedAt = Date.now();
+
+    const commit = (replyRes = resolvedRes) => {
+      if (done) return;
+      done = true;
+      if (entry.timer !== null) {
+        window.clearTimeout(entry.timer);
+        entry.timer = null;
+      }
+      const viewingNow =
+        activePanelRef.current === "Mensagens" &&
+        selectedContactRef.current === characterId;
+      g.commitFreeMessageReply(characterId, prep.req, replyRes, {
+        suppressNotification: viewingNow,
+      });
+      if (viewingNow) sound.playSubtleReceive();
+      clearPendingReply(characterId);
+      update();
+    };
+
+    const entry: { timer: number | null; flush: () => void; cancel: () => void } = {
+      timer: null,
+      flush: () => commit(resolvedRes),
+      cancel: () => {
+        if (done) return;
+        done = true;
+        if (entry.timer !== null) {
+          window.clearTimeout(entry.timer);
+          entry.timer = null;
+        }
+      },
+    };
+
+    pendingCommittersRef.current.set(characterId, entry);
+    setPendingReplies((prev) => ({
+      ...prev,
+      [characterId]: {
+        statusText: prep.timing.statusText,
+        shortStatus: prep.timing.shortStatus,
+        onShift: prep.timing.onShift,
+        kind: "free",
+      },
+    }));
+    update();
+
+    const replyPromise = engine
+      ? engine.respond(prep.req).catch(() => ({
+          ...respondOffline(prep.req),
+          fallback: "unavailable" as const,
+        }))
+      : Promise.resolve(respondOffline(prep.req));
+
+    void replyPromise.then((res) => {
+      if (done) return;
+      resolvedRes = res;
+      const elapsed = Date.now() - startedAt;
+      const waitMs = Math.max(0, prep.timing.delayMs - elapsed);
+      entry.timer = window.setTimeout(() => commit(res), waitMs);
+    });
+  }
+
+  function handleAskQuickTopic(topicId: string) {
+    const g = gameRef.current;
+    const topic = quickTopicsCatalog.find((t) => t.id === topicId);
+    if (!topic || pendingCommittersRef.current.has(topic.character)) return;
+    const started = g.startQuickTopic(topicId);
+    if (!started.ok) return;
+    const characterId = started.topic.character;
+
+    let done = false;
+    const commit = () => {
+      if (done) return;
+      done = true;
+      if (entry.timer !== null) {
+        window.clearTimeout(entry.timer);
+        entry.timer = null;
+      }
+      const viewingNow =
+        activePanelRef.current === "Mensagens" &&
+        selectedContactRef.current === characterId;
+      g.finishQuickTopic(topicId, { suppressNotification: viewingNow });
+      if (viewingNow) sound.playSubtleReceive();
+      clearPendingReply(characterId);
+      update();
+    };
+
+    const entry: { timer: number | null; flush: () => void; cancel: () => void } = {
+      timer: window.setTimeout(commit, started.timing.delayMs),
+      flush: commit,
+      cancel: () => {
+        if (done) return;
+        done = true;
+        if (entry.timer !== null) {
+          window.clearTimeout(entry.timer);
+          entry.timer = null;
+        }
+      },
+    };
+
+    pendingCommittersRef.current.set(characterId, entry);
+    setPendingReplies((prev) => ({
+      ...prev,
+      [characterId]: {
+        statusText: started.timing.statusText,
+        shortStatus: started.timing.shortStatus,
+        onShift: started.timing.onShift,
+        kind: "quick_topic",
+      },
+    }));
+    update();
+  }
+
+  function handleAttemptCheck(checkId: string, spoofActive: boolean) {
+    const g = gameRef.current;
+    const chk = checkMap[checkId];
+    if (!chk || pendingCommittersRef.current.has(chk.character)) return;
+    const started = g.startDialogueCheck(checkId, spoofActive);
+    if (!started.ok) return;
+    const characterId = started.pending.characterId;
+
+    setActiveRoll(started.roll);
+    let done = false;
+    const commit = () => {
+      if (done) return;
+      done = true;
+      if (entry.timer !== null) {
+        window.clearTimeout(entry.timer);
+        entry.timer = null;
+      }
+      const viewingNow =
+        activePanelRef.current === "Mensagens" &&
+        selectedContactRef.current === characterId;
+      g.finishDialogueCheck(started.pending, { suppressNotification: viewingNow });
+      if (viewingNow) sound.playSubtleReceive();
+      clearPendingReply(characterId);
+      update();
+    };
+
+    const entry: { timer: number | null; flush: () => void; cancel: () => void } = {
+      timer: window.setTimeout(commit, started.timing.delayMs),
+      flush: commit,
+      cancel: () => {
+        if (done) return;
+        done = true;
+        if (entry.timer !== null) {
+          window.clearTimeout(entry.timer);
+          entry.timer = null;
+        }
+      },
+    };
+
+    pendingCommittersRef.current.set(characterId, entry);
+    setPendingReplies((prev) => ({
+      ...prev,
+      [characterId]: {
+        statusText: started.timing.statusText,
+        shortStatus: started.timing.shortStatus,
+        onShift: started.timing.onShift,
+        kind: "check",
+      },
+    }));
+    update();
+  }
+
   function saveToSlot(slot: SaveSlotId) {
     try {
-      const raw = game.checkpoint();
+      if (pendingCommittersRef.current.size > 0) {
+        flushAllPendingReplies();
+      }
+      const g = gameRef.current;
+      const raw = g.checkpoint();
       localStorage.setItem(saveSlotKey(slot), raw);
       if (slot === "slot1" || slot === "autosave") {
         localStorage.setItem(saveKey, raw);
@@ -206,7 +591,7 @@ function Desktop() {
       setSaved(Game.resume(raw));
       refreshSlots();
       const label = slot === "autosave" ? "Autosave" : `Slot ${slot.slice(-1)}`;
-      setFeedback(`Progresso salvo em ${label} (Dia ${game.day} · ${game.phase}).`);
+      setFeedback(`Progresso salvo em ${label} (Dia ${g.day} · ${g.phase}).`);
     } catch {
       setFeedback("Armazenamento indisponível.");
     }
@@ -222,10 +607,16 @@ function Desktop() {
         setFeedback("Espaço vazio ou corrompido.");
         return;
       }
+      cancelAllPendingReplies();
+      setToasts([]);
       applyStoredOpenRouterPrefs(loaded);
       lastAutosavedDay.current = loaded.day;
+      lastPhaseKey.current = `${loaded.day}:${loaded.phaseIndex}`;
       sound.setVolumes(loaded.settings.sfxVol, loaded.settings.rainVol);
       setGame(loaded);
+      if (!loaded.unlockedNpcs.has(selectedContactRef.current)) {
+        setSelectedContactId("helena");
+      }
       setHost("estacao-local");
       setPanels([{ name: loaded.ending ? "Mural" : "Contrato", min: false, max: false }]);
       const label = slot === "autosave" ? "Autosave" : `Slot ${slot.slice(-1)}`;
@@ -242,10 +633,16 @@ function Desktop() {
 
   function resume() {
     if (!saved) return;
+    cancelAllPendingReplies();
+    setToasts([]);
     applyStoredOpenRouterPrefs(saved);
     lastAutosavedDay.current = saved.day;
+    lastPhaseKey.current = `${saved.day}:${saved.phaseIndex}`;
     sound.setVolumes(saved.settings.sfxVol, saved.settings.rainVol);
     setGame(saved);
+    if (!saved.unlockedNpcs.has(selectedContactRef.current)) {
+      setSelectedContactId("helena");
+    }
     setHost("estacao-local");
     setPanels([{ name: saved.ending ? "Mural" : "Contrato", min: false, max: false }]);
     setFeedback("Campanha retomada.");
@@ -253,13 +650,17 @@ function Desktop() {
   }
 
   function restart() {
+    cancelAllPendingReplies();
+    setToasts([]);
     try {
       localStorage.removeItem(saveKey);
       for (const s of ALL_SLOTS) localStorage.removeItem(saveSlotKey(s));
     } catch {}
     lastAutosavedDay.current = 1;
+    lastPhaseKey.current = "1:0";
     setGame(applyStoredOpenRouterPrefs(new Game("forense")));
     setSaved(null);
+    setSelectedContactId("helena");
     setShopTab("tools");
     refreshSlots();
     setHost("estacao-local");
@@ -286,8 +687,6 @@ function Desktop() {
       return [...rest, { ...panel, min: false }];
     });
   }
-
-  const active = panels.filter((p) => !p.min).at(-1);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -370,7 +769,13 @@ function Desktop() {
             showPin={showPin}
             game={game}
             update={update}
-            onRoll={(r) => setActiveRoll(r)}
+            selectedId={selectedContactId}
+            onSelectContact={setSelectedContactId}
+            isWindowActive={active?.name === "Mensagens"}
+            pendingReplies={pendingReplies}
+            onSendFreeMessage={handleSendFreeMessage}
+            onAskQuickTopic={handleAskQuickTopic}
+            onAttemptCheck={handleAttemptCheck}
             openConfig={() => setConfigOpen(true)}
           />
         );
@@ -458,7 +863,15 @@ function Desktop() {
       >
         <AppIcon app={name} />
         <span>{name}</span>
-        {badge && <em className="dock-badge">{badge}</em>}
+        {badge && (
+          <em
+            className={
+              "dock-badge" + (name === "Mensagens" && dockPulse ? " pulse" : "")
+            }
+          >
+            {badge}
+          </em>
+        )}
       </button>
     );
   }
@@ -468,6 +881,7 @@ function Desktop() {
       className={
         "desktop" +
         (compact ? " compact" : "") +
+        (sidebarOpen && !narrow ? " sidebar-open" : "") +
         (game.expurgoActive ? " expurgo-alert" : "") +
         (game.settings.fontScale === "large" ? " font-large" : "")
       }
@@ -518,6 +932,9 @@ function Desktop() {
               aria-label="Avançar Turno"
               title="Avançar Turno"
               onClick={() => {
+                if (pendingCommittersRef.current.size > 0) {
+                  flushAllPendingReplies();
+                }
                 game.advancePhase("Avanço de turno");
                 update();
               }}
@@ -912,6 +1329,15 @@ function Desktop() {
             </div>
           </article>
         </div>
+      )}
+
+      {game.started && !game.dailyModal && !game.activeEvent && !game.activeMonologue && (
+        <NotificationStack
+          notifications={toasts}
+          onOpen={openToast}
+          onDismiss={dismissToast}
+          onPause={pauseToast}
+        />
       )}
 
       <nav className="dock-bar" aria-label="Aplicativos">

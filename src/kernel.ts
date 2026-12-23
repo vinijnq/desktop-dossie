@@ -71,8 +71,19 @@ import {
   type ToolId,
 } from "./case/types.ts";
 import {
+  CLUE_VOICE_FOLLOWUP_RANGE_MS,
+  IMMEDIATE_DAY1_NPCS,
+  STAGGERED_DAY1_ARRIVALS,
+  computeReplyDelayMs,
+  proactivePingsCatalog,
+  randomIntRange,
+  type ReplyKind,
+  type ReplyTimingResult,
+} from "./case/live_comms.ts";
+import {
   respondOffline,
   type NpcEngine,
+  type NpcTurnRequest,
   type NpcTurnResponse,
 } from "./ai/npc-contracts.ts";
 
@@ -183,6 +194,54 @@ export type NpcRuntime = {
   unread: boolean;
   messages: ChatMessage[];
 };
+
+export type ScheduledCommsItem =
+  | {
+      kind: "unlock_contact";
+      id: string;
+      character: CharacterId;
+      remainingMs: number;
+    }
+  | {
+      kind: "initial_followup";
+      id: string;
+      character: CharacterId;
+      messageId: string;
+      remainingMs: number;
+    }
+  | {
+      kind: "proactive_ping";
+      id: string;
+      pingId: string;
+      character: CharacterId;
+      remainingMs: number;
+    };
+
+export type DesktopNotification = {
+  id: string;
+  kind: "message" | "email" | "contact" | "alert" | "bico" | "thought";
+  title: string;
+  subtitle: string;
+  preview: string;
+  characterId?: CharacterId;
+  channel?: string;
+  targetApp?: "Mensagens" | "Bicos" | "Ficha RPG" | "Terminal" | "Loja";
+  urgent?: boolean;
+};
+
+export type PreparedFreeMessage = {
+  req: NpcTurnRequest;
+  timing: ReplyTimingResult;
+};
+
+export type PendingDialogueCheck = {
+  checkId: string;
+  characterId: CharacterId;
+  roll: RollResult;
+  stamp: string;
+};
+
+export type { ReplyKind, ReplyTimingResult };
 
 export type PinRelation =
   | "Hipótese"
@@ -532,6 +591,13 @@ export class Game {
   loanDefaulted = false;
   viceUses = 0;
 
+  // Live dynamic comms & OS notifications
+  scheduledComms: ScheduledCommsItem[] = [];
+  triggeredPings = new Set<string>();
+  pingCooldownMs = 0;
+  pendingNotifications: DesktopNotification[] = [];
+  private nextNotifId = 1;
+
   constructor(archetypeId: ArchetypeId = "forense") {
     this.baseSkills = Object.fromEntries(
       skills.map((s) => [s.id, 2]),
@@ -545,28 +611,24 @@ export class Game {
     this.machines = Object.fromEntries(
       serversCatalog.map((s) => [s.id, new VirtualMachine(s.id)]),
     ) as Record<ServerId, VirtualMachine>;
+    const immediateSet = new Set<CharacterId>(IMMEDIATE_DAY1_NPCS);
     this.npcs = Object.fromEntries(
-      charactersCatalog.map((c) => [
-        c.id,
-        {
-          trust: c.startingTrust,
-          suspicion: c.startingSuspicion,
-          fear: c.startingFear,
-          blocked: false,
-          unread: c.unlockedByDefault === true,
-          messages: c.initialMessages.map((m) => ({
-            id: m.id,
-            from: m.from,
-            device: m.device,
-            time: m.time,
-            text: m.text,
-            ...(m.audioId ? { audioId: m.audioId } : {}),
-            ...(m.isVoiceNote ? { isVoiceNote: m.isVoiceNote } : {}),
-            ...(m.audioLabel ? { audioLabel: m.audioLabel } : {}),
-            ...(m.audioDuration ? { audioDuration: m.audioDuration } : {}),
-          })),
-        },
-      ]),
+      charactersCatalog.map((c) => {
+        const isImmediate = immediateSet.has(c.id);
+        return [
+          c.id,
+          {
+            trust: c.startingTrust,
+            suspicion: c.startingSuspicion,
+            fear: c.startingFear,
+            blocked: false,
+            unread: isImmediate,
+            messages: isImmediate
+              ? c.initialMessages.map((m) => this.cloneInitialMessage(m))
+              : [],
+          },
+        ];
+      }),
     ) as Record<CharacterId, NpcRuntime>;
 
     for (const s of serversCatalog) {
@@ -580,12 +642,28 @@ export class Game {
       if (d.unlockedByDefault) this.unlockedDevices.add(d.id);
     }
     for (const c of charactersCatalog) {
-      if (c.unlockedByDefault) this.unlockedNpcs.add(c.id);
+      if (immediateSet.has(c.id)) this.unlockedNpcs.add(c.id);
     }
 
     this.applyArchetype(archetypeId);
     this.unlockClue("briefing_helena", false);
     this.seedBoard();
+  }
+
+  private cloneInitialMessage(
+    m: (typeof charactersCatalog)[number]["initialMessages"][number],
+  ): ChatMessage {
+    return {
+      id: m.id,
+      from: m.from,
+      device: m.device,
+      time: m.time,
+      text: m.text,
+      ...(m.audioId ? { audioId: m.audioId } : {}),
+      ...(m.isVoiceNote ? { isVoiceNote: m.isVoiceNote } : {}),
+      ...(m.audioLabel ? { audioLabel: m.audioLabel } : {}),
+      ...(m.audioDuration ? { audioDuration: m.audioDuration } : {}),
+    };
   }
 
   get phase(): Phase {
@@ -676,7 +754,7 @@ export class Game {
     }
   }
 
-  startCampaign(archetypeId?: ArchetypeId) {
+  startCampaign(archetypeId?: ArchetypeId, rng: () => number = Math.random) {
     if (archetypeId) this.applyArchetype(archetypeId);
     if (this.started) return;
     this.started = true;
@@ -703,6 +781,344 @@ export class Game {
     });
     this.queueMonologue(`mono_awake_${this.archetype}`);
     this.queueMonologue("mono_dinheiro_dignidade");
+    this.scheduleInitialDay1Arrivals(rng);
+    this.pingCooldownMs = 14_000;
+  }
+
+  private scheduleInitialDay1Arrivals(rng: () => number = Math.random) {
+    for (const spec of STAGGERED_DAY1_ARRIVALS) {
+      if (this.unlockedNpcs.has(spec.character)) continue;
+      if (
+        this.scheduledComms.some(
+          (item) => item.kind === "unlock_contact" && item.character === spec.character,
+        )
+      ) {
+        continue;
+      }
+      this.scheduledComms.push({
+        kind: "unlock_contact",
+        id: `unlock-${spec.character}`,
+        character: spec.character,
+        remainingMs: randomIntRange(spec.minDelayMs, spec.maxDelayMs, rng),
+      });
+    }
+  }
+
+  pushNotification(n: Omit<DesktopNotification, "id">) {
+    this.pendingNotifications.push({
+      id: `notif-${this.nextNotifId++}`,
+      ...n,
+    });
+    if (this.pendingNotifications.length > 24) {
+      this.pendingNotifications = this.pendingNotifications.slice(-24);
+    }
+  }
+
+  drainNotifications(): DesktopNotification[] {
+    if (!this.pendingNotifications.length) return [];
+    const items = [...this.pendingNotifications];
+    this.pendingNotifications = [];
+    return items;
+  }
+
+  hasPendingVoiceFollowUp(characterId: CharacterId): boolean {
+    return this.scheduledComms.some(
+      (item) =>
+        item.kind === "initial_followup" &&
+        item.character === characterId &&
+        item.remainingMs <= 8_000,
+    );
+  }
+
+  private deliverContactOpening(
+    characterId: CharacterId,
+    opts?: {
+      emitNotification?: boolean;
+      immediateAllInitial?: boolean;
+      urgent?: boolean;
+      rng?: () => number;
+    },
+  ) {
+    const char = characterMap[characterId];
+    if (!char) return;
+    const rng = opts?.rng ?? Math.random;
+    const alreadyUnlocked = this.unlockedNpcs.has(characterId);
+    const runtime = this.npcs[characterId];
+
+    // Remove any pending unlock trigger for this contact.
+    this.scheduledComms = this.scheduledComms.filter(
+      (item) => !(item.kind === "unlock_contact" && item.character === characterId),
+    );
+
+    this.unlockedNpcs.add(characterId);
+    const first = char.initialMessages[0];
+    if (first && !runtime.messages.some((m) => m.id === first.id)) {
+      runtime.messages.push(this.cloneInitialMessage(first));
+    }
+
+    const followUps = char.initialMessages.slice(1);
+    if (opts?.immediateAllInitial) {
+      for (const m of followUps) {
+        if (!runtime.messages.some((existing) => existing.id === m.id)) {
+          runtime.messages.push(this.cloneInitialMessage(m));
+        }
+      }
+      this.scheduledComms = this.scheduledComms.filter(
+        (item) => !(item.kind === "initial_followup" && item.character === characterId),
+      );
+    } else {
+      const spec = STAGGERED_DAY1_ARRIVALS.find((s) => s.character === characterId);
+      const range = spec?.voiceFollowUpRangeMs ?? CLUE_VOICE_FOLLOWUP_RANGE_MS;
+      followUps.forEach((m, idx) => {
+        if (runtime.messages.some((existing) => existing.id === m.id)) return;
+        const alreadyScheduled = this.scheduledComms.some(
+          (item) =>
+            item.kind === "initial_followup" &&
+            item.character === characterId &&
+            item.messageId === m.id,
+        );
+        if (alreadyScheduled) return;
+        this.scheduledComms.push({
+          kind: "initial_followup",
+          id: `followup-${characterId}-${m.id}`,
+          character: characterId,
+          messageId: m.id,
+          remainingMs: randomIntRange(range[0], range[1], rng) + idx * 2_500,
+        });
+      });
+    }
+
+    runtime.unread = true;
+    if (!alreadyUnlocked) {
+      this.pushFlux({
+        kind: "system",
+        title: `Novo contato disponível: ${char.name}`,
+        text: `Canal liberado em Mensagens (${char.role}).`,
+      });
+    }
+    if (opts?.emitNotification !== false && first) {
+      this.pushNotification({
+        kind: char.channel === "email" ? "email" : "contact",
+        title: char.name,
+        subtitle:
+          char.channel === "email"
+            ? "Novo e-mail"
+            : char.channel === "farol"
+              ? "Sinal do Farol"
+              : char.channel === "cais"
+                ? "Cais Escuro"
+                : "Nova mensagem",
+        preview: first.text.slice(0, 120),
+        characterId,
+        channel: char.channel,
+        targetApp: "Mensagens",
+        urgent: opts?.urgent,
+      });
+    }
+  }
+
+  private accelerateStaggeredContacts(
+    ctx: { clueId?: string; site?: string; server?: ServerId },
+    rng: () => number = Math.random,
+  ) {
+    for (const item of this.scheduledComms) {
+      if (item.kind !== "unlock_contact") continue;
+      const spec = STAGGERED_DAY1_ARRIVALS.find((s) => s.character === item.character);
+      if (!spec) continue;
+      const matched =
+        (ctx.clueId && spec.accelerateOnClues?.includes(ctx.clueId)) ||
+        (ctx.site && spec.accelerateOnSites?.includes(ctx.site)) ||
+        (ctx.server && spec.accelerateOnServers?.includes(ctx.server));
+      if (matched && item.remainingMs > 3_200) {
+        item.remainingMs = randomIntRange(1_500, 3_200, rng);
+      }
+    }
+  }
+
+  private flushPendingFollowUps(characterId?: CharacterId) {
+    const remaining: ScheduledCommsItem[] = [];
+    for (const item of this.scheduledComms) {
+      if (
+        item.kind === "initial_followup" &&
+        (!characterId || item.character === characterId)
+      ) {
+        const char = characterMap[item.character];
+        const msg = char?.initialMessages.find((m) => m.id === item.messageId);
+        if (msg && !this.npcs[item.character].messages.some((m) => m.id === msg.id)) {
+          this.npcs[item.character].messages.push(this.cloneInitialMessage(msg));
+        }
+        continue;
+      }
+      remaining.push(item);
+    }
+    this.scheduledComms = remaining;
+  }
+
+  tickDynamicComms(
+    deltaMs: number,
+    opts?: {
+      activeContactId?: CharacterId | null;
+      commsActive?: boolean;
+      busyCharacters?: ReadonlySet<CharacterId>;
+      rng?: () => number;
+    },
+  ): DesktopNotification[] {
+    if (!this.started || this.ending || deltaMs <= 0) {
+      return this.drainNotifications();
+    }
+    const rng = opts?.rng ?? Math.random;
+    this.pingCooldownMs = Math.max(0, this.pingCooldownMs - deltaMs);
+
+    const queue = this.scheduledComms;
+    this.scheduledComms = [];
+    const dueItems: ScheduledCommsItem[] = [];
+
+    for (const item of queue) {
+      item.remainingMs -= deltaMs;
+      if (item.remainingMs <= 0) {
+        dueItems.push(item);
+      } else {
+        this.scheduledComms.push(item);
+      }
+    }
+
+    for (const item of dueItems) {
+      if (item.kind === "unlock_contact") {
+        if (!this.unlockedNpcs.has(item.character)) {
+          this.deliverContactOpening(item.character, { rng });
+        }
+        continue;
+      }
+
+      if (item.kind === "initial_followup") {
+        const char = characterMap[item.character];
+        const msg = char?.initialMessages.find((m) => m.id === item.messageId);
+        if (!char || !msg) continue;
+        const runtime = this.npcs[item.character];
+        if (runtime.messages.some((m) => m.id === msg.id)) continue;
+        runtime.messages.push(this.cloneInitialMessage(msg));
+        const viewingNow = Boolean(
+          opts?.commsActive && opts?.activeContactId === item.character,
+        );
+        if (!viewingNow) {
+          runtime.unread = true;
+          this.pushNotification({
+            kind: char.channel === "email" ? "email" : "message",
+            title: char.name,
+            subtitle: msg.isVoiceNote
+              ? `Nota de Voz${msg.audioDuration ? ` · ${msg.audioDuration}` : ""}`
+              : char.channel === "email"
+                ? "Novo e-mail"
+                : "Nova mensagem",
+            preview: msg.text.slice(0, 120),
+            characterId: item.character,
+            channel: char.channel,
+            targetApp: "Mensagens",
+          });
+        }
+        continue;
+      }
+
+      if (item.kind === "proactive_ping") {
+        const ping = proactivePingsCatalog.find((p) => p.id === item.pingId);
+        if (!ping) continue;
+        if (opts?.busyCharacters?.has(item.character)) {
+          item.remainingMs = 4_000;
+          this.scheduledComms.push(item);
+          continue;
+        }
+        const char = characterMap[item.character];
+        const runtime = this.npcs[item.character];
+        if (
+          !char ||
+          !runtime ||
+          runtime.blocked ||
+          !this.unlockedNpcs.has(item.character) ||
+          this.triggeredPings.has(ping.id)
+        ) {
+          continue;
+        }
+        this.triggeredPings.add(ping.id);
+        runtime.messages.push({
+          id: `ping-${ping.id}`,
+          from: "npc",
+          device: "detetive",
+          time: `Dia ${this.day} · ${this.phase}`,
+          text: ping.text,
+          ...(ping.moodCue ? { moodCue: ping.moodCue } : {}),
+        });
+        if (ping.fluxTitle) {
+          this.pushFlux({
+            kind: "system",
+            skill: ping.urgent ? "paranoia" : "percepcao",
+            title: ping.fluxTitle,
+            text: ping.text,
+          });
+        }
+        const viewingNow = Boolean(
+          opts?.commsActive && opts?.activeContactId === item.character,
+        );
+        if (!viewingNow) {
+          runtime.unread = true;
+          this.pushNotification({
+            kind: char.channel === "email" ? "email" : "message",
+            title: char.name,
+            subtitle: ping.urgent
+              ? "Alerta urgente"
+              : char.channel === "email"
+                ? "E-mail recebido"
+                : char.channel === "farol"
+                  ? "Rajada VHF"
+                  : char.channel === "cais"
+                    ? "Cais Escuro"
+                    : "Mensagem",
+            preview: ping.text.slice(0, 120),
+            characterId: item.character,
+            channel: char.channel,
+            targetApp: "Mensagens",
+            urgent: ping.urgent,
+          });
+        }
+        this.pingCooldownMs = randomIntRange(14_000, 24_000, rng);
+      }
+    }
+
+    const hasQueuedPing = this.scheduledComms.some((i) => i.kind === "proactive_ping");
+    if (this.pingCooldownMs <= 0 && !hasQueuedPing) {
+      const snap = {
+        day: this.day,
+        phase: this.phase,
+        heat: this.heat,
+        expurgoActive: this.expurgoActive,
+        discoveredClues: this.discoveredClues,
+        unlockedServers: this.unlockedServers,
+        visitedWebsites: this.visitedWebsites,
+        flags: this.flags,
+        completedChecks: this.completedChecks,
+      };
+      const eligible = proactivePingsCatalog.filter(
+        (p) =>
+          !this.triggeredPings.has(p.id) &&
+          this.unlockedNpcs.has(p.character) &&
+          !this.npcs[p.character].blocked &&
+          !opts?.busyCharacters?.has(p.character) &&
+          p.condition(snap),
+      );
+      if (eligible.length > 0) {
+        const urgentPool = eligible.filter((p) => p.urgent);
+        const pool = urgentPool.length > 0 ? urgentPool : eligible;
+        const picked = pool[Math.floor(Math.max(0, Math.min(0.999999, rng())) * pool.length)];
+        this.scheduledComms.push({
+          kind: "proactive_ping",
+          id: `ping-${picked.id}`,
+          pingId: picked.id,
+          character: picked.character,
+          remainingMs: randomIntRange(picked.minDelayMs, picked.maxDelayMs, rng),
+        });
+      }
+    }
+
+    return this.drainNotifications();
   }
 
   pushFlux(entry: Omit<FluxEntry, "id" | "day" | "phase">) {
@@ -933,6 +1349,15 @@ export class Game {
         title: "ALERTA CRÍTICO · EXPURGO ACIONADO!",
         text: "Carlos Viana rastreou seu IP! Seu cadastro no Janela entrou em bloqueio: gastos na loja congelados até rodar `GhostTrace` ou `expurgo-kill` em `srv-clara-ops.sb`!",
       });
+      this.pushNotification({
+        kind: "alert",
+        title: "EXPURGO ACIONADO",
+        subtitle: "Linha Clara · Bloqueio Civil",
+        preview:
+          "Carlos Viana rastreou seu IP. Rode GhostTrace ou expurgo-kill em srv-clara-ops.sb.",
+        targetApp: "Terminal",
+        urgent: true,
+      });
     }
   }
 
@@ -1018,15 +1443,12 @@ export class Game {
     // Unlock characters gated on this clue
     for (const npc of charactersCatalog) {
       if (npc.unlockedByClue === clueId && !this.unlockedNpcs.has(npc.id)) {
-        this.unlockedNpcs.add(npc.id);
-        this.npcs[npc.id].unread = true;
-        this.pushFlux({
-          kind: "system",
-          title: `Novo contato disponível: ${npc.name}`,
-          text: `Canal liberado em Mensagens (${npc.role}).`,
+        this.deliverContactOpening(npc.id, {
+          urgent: npc.id === "lia" || npc.id === "viana" || npc.id === "dario",
         });
       }
     }
+    this.accelerateStaggeredContacts({ clueId });
 
     // Unlock servers / sites naturally from clues
     if (clueId === "staging_hint" || clueId === "diff_r4_r5") {
@@ -1186,11 +1608,43 @@ export class Game {
           text: `${tdef.solutionText} (${tdef.perkLabel})`,
           audioId: `thought_${tid}`,
         });
+        this.pushNotification({
+          kind: "thought",
+          title: `Ideia internalizada: ${tdef.name}`,
+          subtitle: "Gabinete de Ideias",
+          preview: tdef.perkLabel,
+          targetApp: "Ficha RPG",
+        });
       }
     }
 
     if (this.phaseIndex < 2) {
       this.phaseIndex += 1;
+      if (this.day === 1) {
+        if (this.phase === "Tarde") {
+          if (!this.unlockedNpcs.has("nina")) {
+            this.deliverContactOpening("nina", { immediateAllInitial: true });
+          }
+          const mauroItem = this.scheduledComms.find(
+            (i) => i.kind === "unlock_contact" && i.character === "mauro",
+          );
+          if (mauroItem && mauroItem.remainingMs > 2_200) {
+            mauroItem.remainingMs = randomIntRange(1_200, 2_200);
+          }
+        } else if (this.phase === "Noite") {
+          for (const cid of ["nina", "mauro"] as const) {
+            if (!this.unlockedNpcs.has(cid)) {
+              this.deliverContactOpening(cid, { immediateAllInitial: true });
+            }
+          }
+          const ruiItem = this.scheduledComms.find(
+            (i) => i.kind === "unlock_contact" && i.character === "rui",
+          );
+          if (ruiItem && ruiItem.remainingMs > 2_200) {
+            ruiItem.remainingMs = randomIntRange(1_200, 2_200);
+          }
+        }
+      }
       // Nighttime perks & upgrades
       if (this.phase === "Noite") {
         this.queueMonologue("mono_cafe_madrugada");
@@ -1230,6 +1684,7 @@ export class Game {
     }
 
     // End of Day transition!
+    this.flushPendingFollowUps();
     const notes: string[] = [];
     const currentBeat = this.currentBeat;
     if (currentBeat.billDue && !this.billsPaid[this.day]) {
@@ -1278,6 +1733,30 @@ export class Game {
 
     this.day += 1;
     this.phaseIndex = 0;
+    for (const cid of ["nina", "mauro", "rui"] as const) {
+      if (!this.unlockedNpcs.has(cid)) {
+        this.deliverContactOpening(cid, { immediateAllInitial: true });
+      }
+    }
+    if (this.day === 2 && !this.unlockedNpcs.has("tereza")) {
+      const terezaItem = this.scheduledComms.find(
+        (i) => i.kind === "unlock_contact" && i.character === "tereza",
+      );
+      if (terezaItem) {
+        if (terezaItem.remainingMs > 4_500) {
+          terezaItem.remainingMs = randomIntRange(2_500, 4_500);
+        }
+      } else {
+        this.scheduledComms.push({
+          kind: "unlock_contact",
+          id: "unlock-tereza",
+          character: "tereza",
+          remainingMs: randomIntRange(2_500, 4_500),
+        });
+      }
+    } else if (this.day >= 3 && !this.unlockedNpcs.has("tereza")) {
+      this.deliverContactOpening("tereza", { immediateAllInitial: true });
+    }
     // Sleep recovers +1 Health (+1 extra if Cafeteira Elétrica installed)
     const morningHealth = this.officeUpgrades.has("cafeteira_mesa") ? 2 : 1;
     this.health = Math.min(this.maxHealth, this.health + morningHealth);
@@ -1310,6 +1789,13 @@ export class Game {
     if (this.day === 3) {
       this.queueMonologue("mono_espelho_profissao");
       notes.push("Bico 'Endereço Inválido' (Tereza) e 'O Bode Expiatório de 2023' (Camila) disponíveis.");
+      this.pushNotification({
+        kind: "bico",
+        title: "Novos Bicos disponíveis",
+        subtitle: "Dia 3 · Mural de Contratos",
+        preview: "'Endereço Inválido' (Tereza) e 'O Bode Expiatório de 2023' (Camila).",
+        targetApp: "Bicos",
+      });
       if (this.discoveredClues.has("copia_ch07") && !this.flags.has("helena_bonus_paid")) {
         notes.push("Helena Prado aguarda relatório parcial (bônus de R$ 400 disponível em Mensagens — mas pense bem no que contar).");
       }
@@ -1317,13 +1803,22 @@ export class Game {
     if (this.day === 4) {
       notes.push("Bico 'Lista de Espera' aberto. Rumores no Posto Central da Baixada.");
       this.discoveredWebsites.add("saude-baixada.sb");
+      this.pushNotification({
+        kind: "bico",
+        title: "Novo Bico disponível",
+        subtitle: "Dia 4 · Saúde Baixada",
+        preview: "'Lista de Espera' aberto no mural de Bicos.",
+        targetApp: "Bicos",
+      });
     }
     if (this.day === 5) {
       notes.push("Anomalia detectada no Farol Velho (`clima-farol.sb` / Bico 'Sinal Morto no Cais').");
       this.discoveredWebsites.add("clima-farol.sb");
       this.discoveredServers.add("farol-tx.sb");
       this.unlockedServers.add("farol-tx.sb");
-      this.unlockedNpcs.add("viana");
+      if (!this.unlockedNpcs.has("viana")) {
+        this.deliverContactOpening("viana", { emitNotification: false });
+      }
       this.npcs.viana.unread = true;
       if (!this.npcs.viana.messages.some((m) => m.id === "via-voice-bribe")) {
         this.npcs.viana.messages.push({
@@ -1342,6 +1837,23 @@ export class Game {
       this.queueMonologue("mono_viana_suborno");
       this.triggerPassiveChecks("event:viana_bribe");
       notes.push("Carlos Viana entrou em contato oferecendo R$ 4.000 pelo seu silêncio.");
+      this.pushNotification({
+        kind: "email",
+        title: "Carlos Viana",
+        subtitle: "Proposta urgente · Nota de Voz",
+        preview: "Quatro mil reais limpos na sua conta hoje antes das seis. O relógio está correndo.",
+        characterId: "viana",
+        channel: "email",
+        targetApp: "Mensagens",
+        urgent: true,
+      });
+      this.pushNotification({
+        kind: "bico",
+        title: "Novo Bico disponível",
+        subtitle: "Dia 5 · Farol Velho",
+        preview: "'Sinal Morto no Cais' aberto — anomalia detectada no transmissor.",
+        targetApp: "Bicos",
+      });
     }
     if (this.day === 6) {
       this.queueMonologue("mono_dia6_vespera");
@@ -1350,6 +1862,14 @@ export class Game {
         this.expurgoActive = true;
         this.queueMonologue("mono_expurgo_terror");
         notes.push("EXPURGO ATIVADO: Viana bloqueou seu cadastro civil! Neutralize com GhostTrace ou `expurgo-kill`.");
+        this.pushNotification({
+          kind: "alert",
+          title: "EXPURGO ACIONADO",
+          subtitle: "Linha Clara · Bloqueio Civil",
+          preview: "Viana bloqueou seu cadastro civil! Neutralize com GhostTrace ou expurgo-kill.",
+          targetApp: "Terminal",
+          urgent: true,
+        });
       }
     }
     if (this.day === 7) {
@@ -1713,9 +2233,11 @@ export class Game {
       if (id === "mail.jornaldavolta.sb") this.unlockClue("helena_mail_creds");
       if (id === "srv-clara-ops.sb") this.unlockClue("clara_ops_access");
       if (id === "term-mares.sb") this.unlockClue("mares_access");
+      this.accelerateStaggeredContacts({ server: id });
       return { ok: true, message: `Conectado com sucesso em ${id} (${def.ip}).` };
     }
 
+    this.accelerateStaggeredContacts({ server: id });
     return { ok: true, message: `Sessão ativa em ${id}.` };
   }
 
@@ -1733,6 +2255,7 @@ export class Game {
       };
     }
     if (f.clueId) this.unlockClue(f.clueId);
+    this.accelerateStaggeredContacts({ server: host });
     this.triggerPassiveChecks(`file:${f.name}`);
     return { ok: true, file: f };
   }
@@ -2064,6 +2587,7 @@ export class Game {
     this.discoveredWebsites.add(domain);
     this.visitedWebsites.add(domain);
     if (site.clueOnVisit) this.unlockClue(site.clueOnVisit);
+    this.accelerateStaggeredContacts({ site: domain });
     this.triggerPassiveChecks(`site:${domain}`);
     return site;
   }
@@ -2411,11 +2935,53 @@ export class Game {
     };
   }
 
-  attemptDialogueCheck(
+  getReplyTiming(
+    characterId: CharacterId,
+    kind: ReplyKind,
+    rng: () => number = Math.random,
+  ): ReplyTimingResult {
+    const char = characterMap[characterId];
+    return computeReplyDelayMs(
+      char.channel,
+      char.activePhases,
+      this.phase,
+      char.name.split(" ")[0],
+      char.handle,
+      kind,
+      rng,
+    );
+  }
+
+  private emitReplyNotification(characterId: CharacterId, preview: string, subtitle?: string) {
+    const char = characterMap[characterId];
+    if (!char) return;
+    this.npcs[characterId].unread = true;
+    this.pushNotification({
+      kind: char.channel === "email" ? "email" : "message",
+      title: char.name,
+      subtitle:
+        subtitle ??
+        (char.channel === "email"
+          ? "Respondeu por e-mail"
+          : char.channel === "farol"
+            ? "Rajada VHF"
+            : char.channel === "cais"
+              ? "Cais Escuro"
+              : "Respondeu"),
+      preview: preview.slice(0, 120),
+      characterId,
+      channel: char.channel,
+      targetApp: "Mensagens",
+    });
+  }
+
+  startDialogueCheck(
     checkId: string,
     spoofActive = false,
     rng: () => number = Math.random,
-  ): { ok: boolean; roll?: RollResult; message: string } {
+  ):
+    | { ok: false; message: string }
+    | { ok: true; pending: PendingDialogueCheck; roll: RollResult; timing: ReplyTimingResult } {
     const chk = checkMap[checkId];
     if (!chk) return { ok: false, message: "Teste inválido." };
     const npcState = this.npcs[chk.character];
@@ -2441,6 +3007,7 @@ export class Game {
     );
 
     const stamp = `Dia ${this.day} · ${this.phase}`;
+    npcState.unread = false;
     npcState.messages.push({
       id: `chk-ask-${Date.now()}-${Math.random()}`,
       from: "player",
@@ -2450,6 +3017,26 @@ export class Game {
       text: chk.prompt,
       roll,
     });
+
+    const timing = this.getReplyTiming(chk.character, "check", rng);
+    return {
+      ok: true,
+      pending: { checkId, characterId: chk.character, roll, stamp },
+      roll,
+      timing,
+    };
+  }
+
+  finishDialogueCheck(
+    pending: PendingDialogueCheck,
+    opts?: { suppressNotification?: boolean },
+  ): { ok: boolean; roll: RollResult; message: string } {
+    const { checkId, roll, stamp } = pending;
+    const chk = checkMap[checkId];
+    const npcState = this.npcs[pending.characterId];
+    if (!chk || !npcState) {
+      return { ok: false, roll, message: "Teste inválido." };
+    }
 
     if (roll.success) {
       this.completedChecks.add(checkId);
@@ -2488,6 +3075,9 @@ export class Game {
         text: s.innerVoice.text,
         roll,
       });
+      if (!opts?.suppressNotification) {
+        this.emitReplyNotification(pending.characterId, s.reply);
+      }
       return { ok: true, roll, message: s.reply };
     }
 
@@ -2536,7 +3126,20 @@ export class Game {
       text: f.innerVoice.text,
       roll,
     });
+    if (!opts?.suppressNotification) {
+      this.emitReplyNotification(pending.characterId, f.reply);
+    }
     return { ok: false, roll, message: f.reply };
+  }
+
+  attemptDialogueCheck(
+    checkId: string,
+    spoofActive = false,
+    rng: () => number = Math.random,
+  ): { ok: boolean; roll?: RollResult; message: string } {
+    const started = this.startDialogueCheck(checkId, spoofActive, rng);
+    if (!started.ok) return started;
+    return this.finishDialogueCheck(started.pending, { suppressNotification: true });
   }
 
   getQuickTopics(characterId: CharacterId): QuickTopicDef[] {
@@ -2550,7 +3153,12 @@ export class Game {
     });
   }
 
-  askQuickTopic(topicId: string): { ok: boolean; reply: string; audioId?: string } {
+  startQuickTopic(
+    topicId: string,
+    rng: () => number = Math.random,
+  ):
+    | { ok: false; reply: string }
+    | { ok: true; topic: QuickTopicDef; timing: ReplyTimingResult } {
     const topic = quickTopicsCatalog.find((t) => t.id === topicId);
     if (!topic) return { ok: false, reply: "Tópico inválido." };
     if (this.askedTopics.has(topicId)) return { ok: false, reply: "Tópico já perguntado." };
@@ -2567,6 +3175,21 @@ export class Game {
       time: stamp,
       text: topic.prompt,
     });
+    return {
+      ok: true,
+      topic,
+      timing: this.getReplyTiming(topic.character, "quick_topic", rng),
+    };
+  }
+
+  finishQuickTopic(
+    topicId: string,
+    opts?: { suppressNotification?: boolean },
+  ): { ok: boolean; reply: string; audioId?: string } {
+    const topic = quickTopicsCatalog.find((t) => t.id === topicId);
+    if (!topic) return { ok: false, reply: "Tópico inválido." };
+    const npcState = this.npcs[topic.character];
+    const stamp = `Dia ${this.day} · ${this.phase}`;
     npcState.messages.push({
       id: `qt-ans-${topicId}-${Date.now()}`,
       from: "npc",
@@ -2594,18 +3217,27 @@ export class Game {
         ...(topic.innerVoice.audioId ? { audioId: topic.innerVoice.audioId } : {}),
       });
     }
+    if (!opts?.suppressNotification) {
+      this.emitReplyNotification(topic.character, topic.reply);
+    }
     return { ok: true, reply: topic.reply, audioId: topic.audioId };
   }
 
-  async sendFreeMessage(
+  askQuickTopic(topicId: string): { ok: boolean; reply: string; audioId?: string } {
+    const started = this.startQuickTopic(topicId);
+    if (!started.ok) return started;
+    return this.finishQuickTopic(topicId, { suppressNotification: true });
+  }
+
+  prepareFreeMessage(
     characterId: CharacterId,
     text: string,
     opts?: {
       attachedClues?: readonly string[];
       spoofedSender?: string;
-      engine?: NpcEngine;
+      rng?: () => number;
     },
-  ): Promise<NpcTurnResponse | null> {
+  ): PreparedFreeMessage | null {
     const clean = text.trim();
     if (!clean) return null;
     const npcState = this.npcs[characterId];
@@ -2626,7 +3258,7 @@ export class Game {
       text: clean,
     });
 
-    const req = {
+    const req: NpcTurnRequest = {
       characterId,
       deviceId: this.activeDevice,
       archetype: this.archetype,
@@ -2641,12 +3273,18 @@ export class Game {
       history: npcState.messages.map((m) => ({ from: m.from, text: m.text })),
     };
 
-    let res: NpcTurnResponse;
-    try {
-      res = opts?.engine ? await opts.engine.respond(req) : respondOffline(req);
-    } catch {
-      res = { ...respondOffline(req), fallback: "unavailable" };
-    }
+    const timing = this.getReplyTiming(characterId, "free", opts?.rng);
+    return { req, timing };
+  }
+
+  commitFreeMessageReply(
+    characterId: CharacterId,
+    req: NpcTurnRequest,
+    res: NpcTurnResponse,
+    opts?: { suppressNotification?: boolean },
+  ): NpcTurnResponse {
+    const npcState = this.npcs[characterId];
+    const stamp = `Dia ${req.day} · ${req.phase}`;
     const forenseSmallTalkPenalty =
       this.archetype === "forense" && req.attachedClues.length < 2 ? 3 : 0;
     npcState.trust = Math.max(0, Math.min(100, npcState.trust + res.trustDelta));
@@ -2687,7 +3325,36 @@ export class Game {
     if (res.proposedAction && characterMap[characterId].allowedActions.includes(res.proposedAction)) {
       this.applyValidatedNpcAction(res.proposedAction);
     }
+    if (!opts?.suppressNotification) {
+      this.emitReplyNotification(characterId, res.reply);
+    }
     return res;
+  }
+
+  async sendFreeMessage(
+    characterId: CharacterId,
+    text: string,
+    opts?: {
+      attachedClues?: readonly string[];
+      spoofedSender?: string;
+      engine?: NpcEngine;
+    },
+  ): Promise<NpcTurnResponse | null> {
+    const prep = this.prepareFreeMessage(characterId, text, {
+      attachedClues: opts?.attachedClues,
+      spoofedSender: opts?.spoofedSender,
+    });
+    if (!prep) return null;
+
+    let res: NpcTurnResponse;
+    try {
+      res = opts?.engine ? await opts.engine.respond(prep.req) : respondOffline(prep.req);
+    } catch {
+      res = { ...respondOffline(prep.req), fallback: "unavailable" };
+    }
+    return this.commitFreeMessageReply(characterId, prep.req, res, {
+      suppressNotification: true,
+    });
   }
 
   private applyValidatedNpcAction(action: string) {
@@ -3034,6 +3701,9 @@ export class Game {
       activeDevice: this.activeDevice,
       npcs: this.npcs,
       unlockedNpcs: [...this.unlockedNpcs],
+      scheduledComms: this.scheduledComms.map((item) => ({ ...item })),
+      triggeredPings: [...this.triggeredPings],
+      pingCooldownMs: this.pingCooldownMs,
       completedChecks: [...this.completedChecks],
       failedRedChecks: [...this.failedRedChecks],
       whiteCheckLocks: this.whiteCheckLocks,
@@ -3128,6 +3798,30 @@ export class Game {
       g.activeDevice = data.activeDevice ?? "detetive";
       if (data.npcs) Object.assign(g.npcs, data.npcs);
       g.unlockedNpcs = new Set(data.unlockedNpcs ?? g.unlockedNpcs);
+      g.scheduledComms = Array.isArray(data.scheduledComms)
+        ? data.scheduledComms.filter((item: unknown): item is ScheduledCommsItem => {
+            if (!item || typeof item !== "object") return false;
+            const rec = item as Record<string, unknown>;
+            if (typeof rec.id !== "string" || typeof rec.character !== "string") return false;
+            if (!(rec.character in characterMap)) return false;
+            if (typeof rec.remainingMs !== "number" || !Number.isFinite(rec.remainingMs)) {
+              return false;
+            }
+            if (rec.kind === "unlock_contact") return true;
+            if (rec.kind === "initial_followup") return typeof rec.messageId === "string";
+            if (rec.kind === "proactive_ping") return typeof rec.pingId === "string";
+            return false;
+          })
+        : [];
+      g.triggeredPings = new Set(
+        Array.isArray(data.triggeredPings)
+          ? data.triggeredPings.filter((id: unknown): id is string => typeof id === "string")
+          : [],
+      );
+      g.pingCooldownMs =
+        typeof data.pingCooldownMs === "number" && Number.isFinite(data.pingCooldownMs)
+          ? Math.max(0, data.pingCooldownMs)
+          : 12_000;
       g.completedChecks = new Set(data.completedChecks ?? []);
       g.failedRedChecks = new Set(data.failedRedChecks ?? []);
       g.whiteCheckLocks = data.whiteCheckLocks ?? {};
