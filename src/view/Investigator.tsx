@@ -88,7 +88,7 @@ export function Investigator({ game, update, source }: {
               }
             }} />
           <footer className="dialog-foot">
-            <small>{online ? `O histórico recente e as fontes marcadas vão para a ${providerLabel}.` : "Análise local por palavras e relações. Use detalhes concretos."}</small>
+            <small>{online ? `O histórico e as fontes marcadas vão para a ${providerLabel}; Íris pode consultá-las por tool calling.` : "Análise local por palavras e relações. Use detalhes concretos."}</small>
             <button type="submit" className="btn-accent" disabled={game.investigating || !draft.trim() || !!game.ending}>Enviar</button>
           </footer>
         </form>
