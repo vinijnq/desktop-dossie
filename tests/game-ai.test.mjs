@@ -70,6 +70,45 @@ test("OpenRouter NPC adapter uses official SDK structured JSON output and valida
   assert.equal(requests.length, 1);
   assert.equal(requests[0].body.response_format.type, "json_schema");
   assert.equal(requests[0].body.provider.data_collection, "deny");
+  assert.equal(requests[0].body.max_completion_tokens, 8192);
+
+  // Íris answers through the same structured output and needs the same room.
+  await engine.respond({ kind: "investigator", playerMessage: "Lia revisou a planilha.", history: [], sources: [] });
+  assert.equal(requests[1].body.max_completion_tokens, 8192);
+});
+
+test("A long but valid reply is trimmed instead of replaced by the offline line", async () => {
+  const engine = createOpenRouterNpcEngine({
+    apiKey: "sk-or-test-local",
+    model: "openai/gpt-4o-mini",
+    fetcher: async () => Response.json({
+      id: "chatcmpl-long",
+      object: "chat.completion",
+      created: 1700000000,
+      model: "openai/gpt-4o-mini",
+      system_fingerprint: null,
+      choices: [{
+        index: 0,
+        finish_reason: "stop",
+        message: {
+          role: "assistant",
+          content: JSON.stringify({
+            reply: "Fala baixo. ".repeat(600),
+            moodCue: "Tensa",
+            proposedAction: "none",
+            trustDelta: 0,
+            suspicionDelta: 0,
+            fearDelta: 0,
+            innerVoiceSkill: "none",
+            innerVoiceText: "",
+          }),
+        },
+      }],
+    }),
+  });
+  const res = await engine.respond(sampleRequest);
+  assert.equal(res.source, "openrouter");
+  assert.equal(res.reply.length, 900);
 });
 
 test("OpenRouter adapter rejects disallowed action IDs or provider errors and falls back safely to offline", async () => {

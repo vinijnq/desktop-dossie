@@ -10,6 +10,10 @@ export const npcBridgeTest = "dossie:npc-test";
 export const maxNpcHistory = 60;
 // And from each of the character's other conversations.
 export const maxNpcElsewhere = 14;
+// Reasoning models spend this budget thinking before they write the JSON, and a
+// reply cut short is discarded, so leave room and time for both.
+export const maxNpcReplyTokens = 8_192;
+export const npcReplyTimeoutMs = 60_000;
 
 export const defaultOpenRouterModel = "mistralai/mistral-5-nano";
 
