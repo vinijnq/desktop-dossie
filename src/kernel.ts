@@ -97,6 +97,20 @@ import {
 } from "./case/live_comms.ts";
 import { worldEvents } from "./ai/world-context.ts";
 import {
+  defaultAiProvider,
+  maxInvestigatorHistory,
+  maxInvestigatorSources,
+  maxInvestigatorStoredHistory,
+  maxNpcAttachedClues,
+  maxNpcElsewhere,
+  maxNpcElsewhereConversations,
+  maxNpcElsewhereEntryChars,
+  maxNpcHistory,
+  maxNpcHistoryEntryChars,
+  maxNpcMessageChars,
+  maxNpcSubjectChars,
+} from "./ai/npc-bridge-contract.ts";
+import {
   respondOffline,
   type NpcEngine,
   type NpcHistoryEntry,
@@ -581,10 +595,11 @@ export class Game {
     ending: EndingId;
   } | null = null;
 
-  // Optional OpenRouter configuration (stays offline unless explicitly toggled on)
-  aiConfig: { enabled: boolean; model: string } = {
+  // Optional AI provider configuration (stays offline unless explicitly toggled on)
+  aiConfig: { enabled: boolean; model: string; provider: "openrouter" | "mistral" } = {
     enabled: false,
     model: "", // Use the configured native default unless the player overrides it.
+    provider: defaultAiProvider,
   };
 
   // Interactive Random Events, Inner Monologues, Tactile Forensics & QoL Settings
@@ -2364,12 +2379,15 @@ export class Game {
   }
 
   async discuss(text: string, keys: string[], engine?: NpcEngine) {
-    const playerMessage = text.trim().slice(0, 600);
+    const playerMessage = text.trim().slice(0, maxNpcMessageChars);
     if (this.investigating || !playerMessage || this.ending) return;
     const turn: InvestigatorTurn = {
       kind: "investigator", playerMessage,
-      history: this.investigatorHistory.slice(-8),
-      sources: keys.filter(key => this.examined.has(key) && sources.has(key)).slice(0, 12),
+      history: this.investigatorHistory.slice(-maxInvestigatorHistory).map((entry) => ({
+        ...entry,
+        text: entry.text.slice(0, maxNpcHistoryEntryChars),
+      })),
+      sources: keys.filter(key => this.examined.has(key) && sources.has(key)).slice(0, maxInvestigatorSources),
     };
     this.investigating = true;
     this.investigatorHistory.push({ from: "player", text: playerMessage });
@@ -2392,7 +2410,7 @@ export class Game {
       }
       const message = registered.length ? result.reply + "\nRegistrei no caso · " + registered.join(" · ") : result.reply;
       this.investigatorHistory.push({ from: "npc", text: (engine && result.source === "offline" ? "Modo local · " : "") + message });
-      this.investigatorHistory = this.investigatorHistory.slice(-80);
+      this.investigatorHistory = this.investigatorHistory.slice(-maxInvestigatorStoredHistory);
       return registered;
     } finally {
       this.investigating = false;
@@ -3418,7 +3436,7 @@ export class Game {
       rng?: () => number;
     },
   ): PreparedFreeMessage | null {
-    const clean = text.trim();
+    const clean = text.trim().slice(0, maxNpcMessageChars);
     if (!clean) return null;
     const line = opts?.line ?? "detetive";
     if (line !== "detetive" && (!this.canUseLine(line) || !this.contactsOn(line).includes(characterId))) {
@@ -3433,7 +3451,7 @@ export class Game {
 
     const stamp = `Dia ${this.day} · ${this.phase}`;
     npcState.unread = false;
-    const subject = opts?.subject?.trim().slice(0, 90);
+    const subject = opts?.subject?.trim().slice(0, maxNpcSubjectChars);
     const history = this.spokenHistory(npcState.messages);
     npcState.messages.push({
       id: `usr-${Date.now()}-${Math.random()}`,
@@ -3443,20 +3461,32 @@ export class Game {
       text: clean,
     });
 
+    const playerMessage = (subject ? `Assunto: ${subject}\n\n${clean}` : clean).slice(0, maxNpcMessageChars);
     const req: NpcTurnRequest = {
       characterId,
       line,
       ...(npcState.revealed ? { identityRevealed: true } : {}),
       archetype: this.archetype,
-      playerMessage: subject ? `Assunto: ${subject}\n\n${clean}` : clean,
-      attachedClues: opts?.attachedClues ?? [...this.discoveredClues],
+      playerMessage,
+      attachedClues: (opts?.attachedClues ?? [...this.discoveredClues]).slice(-maxNpcAttachedClues),
       day: this.day,
       phase: this.phase,
       trust: npcState.trust,
       suspicion: npcState.suspicion,
       fear: npcState.fear,
-      history,
-      elsewhere: this.conversationsElsewhere(line, characterId),
+      history: history.slice(-maxNpcHistory).map((entry) => ({
+        ...entry,
+        text: entry.text.slice(0, maxNpcHistoryEntryChars),
+      })),
+      elsewhere: this.conversationsElsewhere(line, characterId)
+        .slice(0, maxNpcElsewhereConversations)
+        .map((other) => ({
+          ...other,
+          history: other.history.slice(-maxNpcElsewhere).map((entry) => ({
+            ...entry,
+            text: entry.text.slice(0, maxNpcElsewhereEntryChars),
+          })),
+        })),
       events: this.livedEvents(),
     };
 
@@ -4086,7 +4116,7 @@ export class Game {
       if (Array.isArray(data.archivedCards)) g.archivedCards = data.archivedCards;
       else g.seedBoard(true);
       if (Array.isArray(data.examined)) for (const key of data.examined) g.examine(key);
-      if (Array.isArray(data.investigatorHistory)) g.investigatorHistory = data.investigatorHistory.slice(-80);
+      if (Array.isArray(data.investigatorHistory)) g.investigatorHistory = data.investigatorHistory.slice(-maxInvestigatorStoredHistory);
       g.solvedChapters = new Set(data.solvedChapters ?? []);
       g.finalDelivery = data.finalDelivery ?? null;
       if (data.workFiles) {

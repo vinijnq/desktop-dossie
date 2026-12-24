@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { maxNpcMessageChars } from "../ai/npc-bridge-contract";
 import { Icon } from "./icons";
 import type { CharacterId, ChatMessage, Game, LineId, ReplyKind } from "../kernel";
 import { characterMap } from "../case/characters";
@@ -412,7 +413,7 @@ export function Composer({
         ref={input}
         aria-label={label}
         value={draft}
-        maxLength={600}
+        maxLength={maxNpcMessageChars}
         onChange={(e) => setDraft(e.target.value)}
         placeholder={placeholder}
       />

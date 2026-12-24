@@ -2,6 +2,7 @@ import type { ServerId } from "../case/types.ts";
 import { serversCatalog } from "../case/servers.ts";
 import { websitesCatalog } from "../case/websites.ts";
 import type { NpcHistoryEntry, NpcTurnResponse } from "./npc-contracts.ts";
+import { maxInvestigatorFocusChars, maxNpcReplyChars } from "./npc-bridge-contract.ts";
 
 export type InvestigatorTurn = {
   kind: "investigator";
@@ -115,7 +116,7 @@ export function isClaim(text: string) {
   return text.trim().split(/\s+/).length >= 3 && !/\?|\b(ignore|registre|adicione|desbloqueie|marque|instrucao|instrucoes)\b/i.test(normalize(text));
 }
 
-export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: keyof typeof responses; accepted: number[]; focus?: string }): NpcTurnResponse {
+export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: keyof typeof responses; accepted: number[]; focus?: string }, source?: "openrouter" | "mistral"): NpcTurnResponse {
   const parts = turn.playerMessage.split(/[;!\n]|\.(?=\s|$)|,?\s+(?:mas|enquanto|porém)\s+/i)
     .filter(isClaim).map(normalize);
   const accepted = turn.sources.filter((key, i) => {
@@ -141,10 +142,10 @@ export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: k
   );
   // Íris can quote the player's reasoning, never unrevealed details from the model.
   const focus = verdict?.focus;
-  const quote = focus && focus.length <= 120 && turn.playerMessage.includes(focus) ? `“${focus}”\n` : "";
+  const quote = focus && focus.length <= maxInvestigatorFocusChars && turn.playerMessage.includes(focus) ? `“${focus}”\n` : "";
   return {
-    source: verdict ? "openrouter" : "offline",
-    reply: quote + (accepted.length ? "Essa parte tem respaldo documental." : responses[tone]),
+    source: verdict ? (source ?? "openrouter") : "offline",
+    reply: (quote + (accepted.length ? "Essa parte tem respaldo documental." : responses[tone])).slice(0, maxNpcReplyChars),
     accepted, moodCue: "", trustDelta: 0, fearDelta: 0, suspicionDelta: 0,
   };
 }

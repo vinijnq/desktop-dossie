@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { Game } from "../src/kernel.ts";
 import { readNpcTurnRequest } from "../src/main/npc-bridge.ts";
 import { createOpenRouterNpcEngine } from "../src/main/ai.ts";
+import {
+  maxInvestigatorHistory,
+  maxInvestigatorSources,
+  maxNpcHistoryEntryChars,
+  maxNpcMessageChars,
+} from "../src/ai/npc-bridge-contract.ts";
 
 const revision = "file_estacao-local_revisao.txt";
 const publication = "file_estacao-local_publicacao.txt";
@@ -59,6 +65,24 @@ test("The AI sees selected public text only. Quotes and indices must belong to t
   assert.doesNotMatch(JSON.stringify(requests[0]), /BAIXADA14|ComentarioOculto|lia_sos_decoded/);
   assert.doesNotMatch(g.investigatorHistory.at(-1).text, /Modo local|texto inventado/);
   assert.equal(g.discoveredClues.has("pub_plantao2"), false);
+});
+
+test("Íris accepts much longer messages, histories and source lists", () => {
+  const request = readNpcTurnRequest({
+    kind: "investigator",
+    playerMessage: "x".repeat(maxNpcMessageChars + 1),
+    history: Array.from({ length: maxInvestigatorHistory + 4 }, () => ({
+      from: "player",
+      text: "y".repeat(maxNpcHistoryEntryChars + 1),
+    })),
+    sources: Array.from({ length: maxInvestigatorSources }, () => revision),
+  });
+
+  assert.ok(request);
+  assert.equal(request.playerMessage.length, maxNpcMessageChars);
+  assert.equal(request.history.length, maxInvestigatorHistory);
+  assert.equal(request.history[0].text.length, maxNpcHistoryEntryChars);
+  assert.equal(request.sources.length, maxInvestigatorSources);
 });
 
 test("Unpinning cuts attached wires, preserves notes and allows restoring even the original cards", () => {

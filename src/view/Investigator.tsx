@@ -1,6 +1,11 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sources } from "../ai/investigator";
+import {
+  maxInvestigatorDefaultSources,
+  maxInvestigatorSources,
+  maxNpcMessageChars,
+} from "../ai/npc-bridge-contract";
 import type { Game } from "../kernel";
 import { getNativeNpcBridge } from "./npc-bridge";
 import { DialogWindow } from "./Dialog";
@@ -18,6 +23,7 @@ export function Investigator({ game, update, source }: {
   const conversation = useRef<HTMLDivElement>(null);
   const bridge = getNativeNpcBridge();
   const online = game.aiConfig.enabled && bridge?.hasApiKey;
+  const providerLabel = game.aiConfig.provider === "mistral" ? "Mistral" : "OpenRouter";
   const recent = [...game.examined].reverse();
 
   useLayoutEffect(() => {
@@ -31,7 +37,7 @@ export function Investigator({ game, update, source }: {
 
   function send() {
     if (!draft.trim() || game.investigating) return;
-    const engine = online ? bridge.engineFor(game.aiConfig.model.trim() || undefined) : undefined;
+    const engine = online ? bridge.engineFor(game.aiConfig.model.trim() || undefined, undefined, game.aiConfig.provider) : undefined;
     const pending = game.discuss(draft, selected, engine);
     setDraft("");
     update();
@@ -41,14 +47,14 @@ export function Investigator({ game, update, source }: {
   return <>
     <button type="button" className="btn-ghost iris-open" onClick={() => {
       if (source) game.examine(source);
-      setSelected([...game.examined].reverse().slice(0, 4));
+      setSelected([...game.examined].reverse().slice(0, maxInvestigatorDefaultSources));
       setOpen(true);
       update();
     }}>
       <Icon app="Mensagens" /> {source ? "Conversar com Íris" : "Íris"}
     </button>
     {open && createPortal(
-      <DialogWindow title={`Íris – ${online ? "OpenRouter" : "Modo local"}`} label="Íris"
+      <DialogWindow title={`Íris – ${online ? providerLabel : "Modo local"}`} label="Íris"
         icon={<Icon app="Mensagens" />} className="iris-dialog" close={() => setOpen(false)}>
         <div className="iris-history" ref={conversation} role="log">
           <p>O que você acha que aconteceu? Vou conferir sua leitura com as fontes que você escolher. Se faltar respaldo, a ideia continua como hipótese.</p>
@@ -65,7 +71,7 @@ export function Investigator({ game, update, source }: {
               const item = sources.get(key)!;
               const active = selected.includes(key);
               return <label key={key}>
-                <input type="checkbox" checked={active} disabled={!active && selected.length >= 12}
+                <input type="checkbox" checked={active} disabled={!active && selected.length >= maxInvestigatorSources}
                   onChange={() => setSelected(active ? selected.filter(x => x !== key) : [...selected, key])} />
                 {item.title}{item.clue && game.discoveredClues.has(item.clue) && " · registrada"}
               </label>;
@@ -73,7 +79,7 @@ export function Investigator({ game, update, source }: {
           </div>
         </details>
         <form className="iris-form" onSubmit={e => { e.preventDefault(); send(); }}>
-          <textarea ref={input} rows={3} value={draft} maxLength={600} aria-label="Sua interpretação"
+          <textarea ref={input} rows={3} value={draft} maxLength={maxNpcMessageChars} aria-label="Sua interpretação"
             placeholder="O que você deduziu e por quê?" onChange={e => setDraft(e.target.value)}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -82,7 +88,7 @@ export function Investigator({ game, update, source }: {
               }
             }} />
           <footer className="dialog-foot">
-            <small>{online ? "O histórico recente e as fontes marcadas vão para a OpenRouter." : "Análise local por palavras e relações. Use detalhes concretos."}</small>
+            <small>{online ? `O histórico recente e as fontes marcadas vão para a ${providerLabel}.` : "Análise local por palavras e relações. Use detalhes concretos."}</small>
             <button type="submit" className="btn-accent" disabled={game.investigating || !draft.trim() || !!game.ending}>Enviar</button>
           </footer>
         </form>

@@ -5,23 +5,34 @@ import { phases } from "../case/types.ts";
 import { worldEvents } from "../ai/world-context.ts";
 import type { EngineTurn, NpcHistoryEntry, NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
+  defaultAiProvider,
+  isAiProvider,
+  isApiKeyForProvider,
   isNpcModel,
-  isOpenRouterApiKey,
   isRecord,
+  maxInvestigatorHistory,
+  maxInvestigatorSources,
+  maxNpcAttachedClues,
   maxNpcElsewhere,
+  maxNpcElsewhereConversations,
+  maxNpcElsewhereEntryChars,
   maxNpcHistory,
+  maxNpcHistoryEntryChars,
+  maxNpcMessageChars,
+  maxNpcTimestampChars,
   npcBridgeConfig,
   npcBridgeEvent,
   npcBridgeStatus,
   npcBridgeTest,
   npcBridgeTurn,
+  type AiProvider,
   type NativeNpcMessage,
 } from "../ai/npc-bridge-contract.ts";
 
 const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 
-function readHistory(raw: unknown, limit: number): NpcHistoryEntry[] | null {
+function readHistory(raw: unknown, limit: number, charLimit = maxNpcHistoryEntryChars): NpcHistoryEntry[] | null {
   if (!Array.isArray(raw)) return null;
   const history: NpcHistoryEntry[] = [];
   for (const entry of raw.slice(-limit)) {
@@ -34,8 +45,8 @@ function readHistory(raw: unknown, limit: number): NpcHistoryEntry[] | null {
     }
     history.push({
       from: entry.from,
-      text: entry.text.slice(0, 600),
-      ...(typeof entry.time === "string" ? { time: entry.time.slice(0, 60) } : {}),
+      text: entry.text.slice(0, charLimit),
+      ...(typeof entry.time === "string" ? { time: entry.time.slice(0, maxNpcTimestampChars) } : {}),
     });
   }
   return history;
@@ -45,11 +56,11 @@ function readHistory(raw: unknown, limit: number): NpcHistoryEntry[] | null {
 // dialogue checks run in the local game engine and never cross this bridge.
 export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
   if (isRecord(raw) && raw.kind === "investigator") {
-    const history = readHistory(raw.history, 8);
+    const history = readHistory(raw.history, maxInvestigatorHistory);
     if (!history || typeof raw.playerMessage !== "string" || !raw.playerMessage.trim() ||
-        !Array.isArray(raw.sources) || raw.sources.length > 12 ||
+        !Array.isArray(raw.sources) || raw.sources.length > maxInvestigatorSources ||
         !raw.sources.every(key => typeof key === "string" && sources.has(key))) return null;
-    return { kind: "investigator", playerMessage: raw.playerMessage.slice(0, 600), sources: raw.sources, history };
+    return { kind: "investigator", playerMessage: raw.playerMessage.slice(0, maxNpcMessageChars), sources: raw.sources, history };
   }
   if (
     !isRecord(raw) ||
@@ -71,7 +82,7 @@ export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
   }
 
   const attachedClues: string[] = [];
-  for (const clue of raw.attachedClues.slice(-120)) {
+  for (const clue of raw.attachedClues.slice(-maxNpcAttachedClues)) {
     if (typeof clue !== "string" || !/^[a-z0-9_-]{1,96}$/iu.test(clue)) return null;
     attachedClues.push(clue);
   }
@@ -80,8 +91,8 @@ export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
 
   const characterId = raw.characterId as NpcTurnRequest["characterId"];
   const elsewhere: NonNullable<NpcTurnRequest["elsewhere"]>[number][] = [];
-  for (const other of Array.isArray(raw.elsewhere) ? raw.elsewhere.slice(0, 12) : []) {
-    const past = isRecord(other) ? readHistory(other.history, maxNpcElsewhere) : null;
+  for (const other of Array.isArray(raw.elsewhere) ? raw.elsewhere.slice(0, maxNpcElsewhereConversations) : []) {
+    const past = isRecord(other) ? readHistory(other.history, maxNpcElsewhere, maxNpcElsewhereEntryChars) : null;
     if (
       !past ||
       !isLineId(other.line) ||
@@ -118,7 +129,7 @@ export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
     trust: raw.trust,
     suspicion: raw.suspicion,
     fear: raw.fear,
-    playerMessage: raw.playerMessage.slice(0, 600),
+    playerMessage: raw.playerMessage.slice(0, maxNpcMessageChars),
     attachedClues,
     history,
     elsewhere,
@@ -126,16 +137,17 @@ export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
   };
 }
 
-type Respond = (request: EngineTurn, model?: string) => Promise<NpcTurnResponse>;
+type Respond = (request: EngineTurn, model?: string, provider?: AiProvider) => Promise<NpcTurnResponse>;
 
 export type NpcHostOptions = {
-  getStatus: () => { model: string; hasApiKey: boolean; hasEnvKey: boolean };
-  setConfig?: (update: { apiKey?: string | null; model?: string }) => {
+  getStatus: () => { model: string; provider: AiProvider; hasApiKey: boolean; hasEnvKey: boolean };
+  setConfig?: (update: { apiKey?: string | null; model?: string; provider?: AiProvider }) => {
     model: string;
+    provider: AiProvider;
     hasApiKey: boolean;
     hasEnvKey: boolean;
   };
-  testConnection?: (opts: { apiKey?: string; model?: string }) => Promise<{
+  testConnection?: (opts: { apiKey?: string; model?: string; provider?: AiProvider }) => Promise<{
     ok: boolean;
     message: string;
     model?: string;
@@ -150,6 +162,7 @@ export function createNpcHostListener(
   respond: Respond,
   deliver: (message: NativeNpcMessage) => void,
   options?: NpcHostOptions,
+  defaultProvider: AiProvider = defaultAiProvider,
 ) {
   let busy = false;
 
@@ -162,31 +175,36 @@ export function createNpcHostListener(
         deliver({
           type: npcBridgeStatus,
           model: status.model,
+          provider: status.provider,
           hasApiKey: status.hasApiKey,
           hasEnvKey: status.hasEnvKey,
           configurable: Boolean(options.setConfig),
         });
       } else {
-        deliver({ type: npcBridgeStatus, model });
+        deliver({ type: npcBridgeStatus, model, provider: defaultProvider });
       }
       return;
     }
 
     if (data.type === npcBridgeConfig && options?.setConfig) {
+      const provider = isAiProvider(data.provider) ? data.provider : defaultProvider;
       const nextApiKey =
         data.apiKey === null
           ? null
-          : isOpenRouterApiKey(data.apiKey)
+          : isApiKeyForProvider(data.apiKey, provider)
             ? data.apiKey.trim()
             : undefined;
-      const nextModel = isNpcModel(data.model) ? data.model.trim() : undefined;
+      const nextModel = isNpcModel(data.model, provider) ? data.model.trim() : undefined;
+      const nextProvider = isAiProvider(data.provider) ? data.provider : undefined;
       const status = options.setConfig({
         ...(nextApiKey !== undefined ? { apiKey: nextApiKey } : {}),
         ...(nextModel !== undefined ? { model: nextModel } : {}),
+        ...(nextProvider !== undefined ? { provider: nextProvider } : {}),
       });
       deliver({
         type: npcBridgeStatus,
         model: status.model,
+        provider: status.provider,
         hasApiKey: status.hasApiKey,
         hasEnvKey: status.hasEnvKey,
         configurable: true,
@@ -201,12 +219,14 @@ export function createNpcHostListener(
       /^[a-z0-9-]{1,64}$/i.test(data.id)
     ) {
       const id = data.id;
-      const keyOverride = isOpenRouterApiKey(data.apiKey) ? data.apiKey.trim() : undefined;
-      const modelOverride = isNpcModel(data.model) ? data.model.trim() : undefined;
+      const provider = isAiProvider(data.provider) ? data.provider : defaultProvider;
+      const keyOverride = isApiKeyForProvider(data.apiKey, provider) ? data.apiKey.trim() : undefined;
+      const modelOverride = isNpcModel(data.model, provider) ? data.model.trim() : undefined;
       try {
         const result = await options.testConnection({
           apiKey: keyOverride,
           model: modelOverride,
+          provider,
         });
         deliver({
           type: npcBridgeTest,
@@ -221,7 +241,7 @@ export function createNpcHostListener(
           type: npcBridgeTest,
           id,
           ok: false,
-          message: "Falha ao testar conexão com a OpenRouter.",
+          message: "Falha ao testar conexão com a IA.",
         });
       }
       return;
@@ -236,8 +256,9 @@ export function createNpcHostListener(
     }
 
     const id = data.id;
+    const provider = isAiProvider(data.provider) ? data.provider : defaultProvider;
     const request = readNpcTurnRequest(data.request);
-    if (busy || !request || (data.model !== undefined && !isNpcModel(data.model))) {
+    if (busy || !request || (data.model !== undefined && !isNpcModel(data.model, provider))) {
       deliver({ type: npcBridgeTurn, id, response: null });
       return;
     }
@@ -245,7 +266,7 @@ export function createNpcHostListener(
     busy = true;
     let response: NpcTurnResponse | null = null;
     try {
-      response = await respond(request, data.model);
+      response = await respond(request, data.model, provider);
     } catch {
       // The renderer will use the offline engine when native transport or SDK fails.
     } finally {

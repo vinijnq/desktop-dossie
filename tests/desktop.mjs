@@ -366,8 +366,8 @@ try {
   assert.equal(turns.length, 0);
   await bridgeDock("Contrato");
   await bridgeFront.getByRole("button", { name: "Preferências" }).click();
-  await bridgeFront.getByLabel("Modelo OpenRouter").fill("test/escolhido");
-  await bridgeFront.getByRole("button", { name: "Habilitar ponte OpenRouter" }).click();
+  await bridgeFront.getByLabel("Modelo de IA").fill("test/escolhido");
+  await bridgeFront.getByRole("button", { name: "Habilitar ponte de IA" }).click();
   await bridgeFront.getByText("OpenRouter Nativo Ativo").waitFor();
 
   await bridgeDock("Mensagens");
@@ -387,7 +387,7 @@ try {
   await messageInput().fill("Outra pergunta");
   assert.equal(await bridgeFront.getByRole("button", { name: "Enviar", exact: true }).isEnabled(), true);
 
-  // 11. Dedicated OpenRouter Config Screen: API key setup, preset model selection, connection test & clear!
+  // 11. Dedicated AI Config Screen: API key setup, preset model selection, connection test & clear!
   const cfgPage = await browser.newPage({
     viewport: { width: 1400, height: 860 },
     reducedMotion: "reduce",
@@ -395,7 +395,8 @@ try {
   cfgPage.on("pageerror", (e) => errors.push(e.message));
   await cfgPage.route("**/*", routeLocal);
   let cfgKey = null;
-  let cfgModel = "mistralai/mistral-5-nano";
+  let cfgModel = "mistralai/mistral-5-flash";
+  let cfgProvider = "openrouter";
   const cfgEmit = (message) => {
     void cfgPage.evaluate(npcEventScript(message));
   };
@@ -411,12 +412,13 @@ try {
     }),
     cfgEmit,
     {
-      getStatus: () => ({ model: cfgModel, hasApiKey: Boolean(cfgKey), hasEnvKey: false }),
-      setConfig: ({ apiKey, model }) => {
+      getStatus: () => ({ model: cfgModel, provider: cfgProvider, hasApiKey: Boolean(cfgKey), hasEnvKey: false }),
+      setConfig: ({ apiKey, model, provider }) => {
         if (apiKey === null) cfgKey = null;
         else if (apiKey) cfgKey = apiKey;
         if (model) cfgModel = model;
-        return { model: cfgModel, hasApiKey: Boolean(cfgKey), hasEnvKey: false };
+        if (provider) cfgProvider = provider;
+        return { model: cfgModel, provider: cfgProvider, hasApiKey: Boolean(cfgKey), hasEnvKey: false };
       },
       testConnection: async ({ apiKey, model }) => ({
         ok: Boolean(apiKey || cfgKey),
@@ -433,8 +435,8 @@ try {
     };
   });
   await cfgPage.goto("https://bruma.test/views/desktop/index.html");
-  await cfgPage.getByRole("button", { name: /Configurar IA \(OpenRouter\)/ }).click();
-  const cfgDialog = cfgPage.getByRole("dialog", { name: "Configurações e OpenRouter" });
+  await cfgPage.getByRole("button", { name: /Configurar IA/ }).click();
+  const cfgDialog = cfgPage.getByRole("dialog", { name: "Configurações e IA" });
   await cfgDialog.waitFor();
   await cfgDialog.getByLabel("Chave de API OpenRouter").fill("sk-or-v1-demo-key-9876");
   await cfgDialog.getByRole("button", { name: "Salvar chave" }).click();

@@ -131,7 +131,7 @@ export function Taskbar(props: TaskbarProps) {
         <button
           type="button"
           className={"tray-icon ai" + (props.aiLive ? " live" : "")}
-          aria-label="Configurações OpenRouter"
+          aria-label="Configurações de IA"
           title={props.aiLive ? "IA ligada" : "Conversas offline. Configurar IA"}
           onClick={props.openAi}
         >

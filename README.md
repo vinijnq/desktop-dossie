@@ -15,7 +15,7 @@
 *7 dias. 12 pessoas. 16 vozes na sua cabeça. Nenhum tutorial segurando sua mão.*
 
 [![Modo Offline](https://img.shields.io/badge/Modo_Offline-100%25_Jog%C3%A1vel-2f855a?style=for-the-badge)](README.md#jogar-em-30-segundos)
-[![OpenRouter IA](https://img.shields.io/badge/OpenRouter_IA-mistral--5--nano-d9a84e?style=for-the-badge)](README.md#ia-viva-com-openrouter-opcional)
+[![IA Mistral 5 Flash](https://img.shields.io/badge/IA-mistral--5--flash-d9a84e?style=for-the-badge)](README.md#ia-viva-com-openrouter-ou-mistral-opcional)
 [![Campanha](https://img.shields.io/badge/Campanha-7_Dias_%C2%B7_~6h_%C2%B7_6_Finais-3182ce?style=for-the-badge)](README.md#o-dossi%C3%AA-em-n%C3%BAmeros)
 [![RPG 2d6](https://img.shields.io/badge/RPG-16_Vozes_%C2%B7_125_Passivas_%C2%B7_10_Mon%C3%B3logos-805ad5?style=for-the-badge)](README.md#os-4-pilares-de-santa-bruma)
 
@@ -47,7 +47,7 @@ Compila em menos de 1 segundo, sobe a estação localmente em **`http://127.0.0.
 - **Já jogava em outro navegador?** Os saves ficam no navegador em que foram criados. Use `OPEN_TAB=1 npm run play` para abrir uma aba no seu navegador padrão.
 
 - **100% jogável offline** desde o primeiro segundo — sem conta, sem cartão, sem chave de API.
-- **IA ao vivo integrada** — basta abrir **Configurações** no menu iniciar (`Alt+B`) e colar sua chave da OpenRouter (sem mexer em `.env`).
+- **IA ao vivo integrada** — basta abrir **Configurações** no menu iniciar (`Alt+B`) e colar sua chave da OpenRouter ou da Mistral (sem mexer em `.env`).
 - **Porta ocupada?** O launcher escolhe a próxima porta livre automaticamente. Também aceita `PORT=5000 npm run play` e `NO_OPEN=1 npm run play`.
 
 ### Opção 2 — Aplicativo Desktop Nativo (Electrobun)
@@ -57,17 +57,17 @@ npm install
 npm run dev
 ```
 
-Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de configuração da OpenRouter.
+Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de configuração de IA.
 
 ---
 
 ## Investigar com Íris
 
-Abra um documento e escolha **Conversar com Íris**. No navegador, use o botão do recorte que quer discutir. O **Mural** também dá acesso à mesma conversa. Em **Fontes da conversa**, revise as quatro fontes mais recentes que vêm marcadas por padrão. Você pode combinar até doze.
+Abra um documento e escolha **Conversar com Íris**. No navegador, use o botão do recorte que quer discutir. O **Mural** também dá acesso à mesma conversa. Em **Fontes da conversa**, revise as dezesseis fontes mais recentes que vêm marcadas por padrão. Você pode combinar até trinta e duas.
 
 Conte com suas palavras o que os registros demonstram. Íris pode reconhecer mais de uma pista na mesma fala. Uma pergunta ou uma hipótese sem respaldo continua no histórico da conversa. Abrir uma fonte ou fixá-la no Mural não rende a pista nem XP.
 
-No modo local, Íris reconhece combinações de palavras em português e pode ter dificuldade com paráfrases. Com a OpenRouter ativada, o modelo recebe a mensagem, as oito últimas falas e os trechos das fontes selecionadas. O jogo limita as respostas de Íris a observações sobre o raciocínio e citações da sua fala.
+No modo local, Íris reconhece combinações de palavras em português e pode ter dificuldade com paráfrases. Com a IA ativada, o modelo recebe a mensagem, as 128 últimas falas e até 40.000 caracteres de cada uma das 32 fontes selecionadas. O jogo limita as respostas de Íris a observações sobre o raciocínio e citações da sua fala.
 
 Para guardar um cartão, abra-o e escolha **Desafixar do Mural**. Os fios ligados a ele são cortados. O cartão, inclusive uma nota pessoal, pode ser fixado novamente pelo **Acervo**.
 
@@ -177,25 +177,26 @@ Você não investiga apenas olhando textos:
 - **Calor dinâmico:** invadir à **Noite** e com **Tormenta** reduz seu rastro; exagerar dispara o encarecimento de mercado e a retaliação **`Expurgo`**, exigindo neutralização com `GhostTrace`.
 
 ### 4. IA Viva + Determinismo Blindado
-As 12 personagens têm motor offline completo e determinístico. Quando você ativa a **OpenRouter**, os diálogos livres ganham respostas improvisadas em tempo real usando **Structured Outputs (`json_schema`)**, estritamente validadas contra a lista imutável de fatos e ações permitidas de cada personagem — a IA nunca alucina senhas, nunca quebra o caso e cai suavemente para o modo offline se a rede oscilar.
+As 12 personagens têm motor offline completo e determinístico. Quando você ativa a **OpenRouter** ou a **API direta da Mistral**, os diálogos livres ganham respostas improvisadas em tempo real usando **Structured Outputs (`json_schema`)**, estritamente validadas contra a lista imutável de fatos e ações permitidas de cada personagem — a IA nunca alucina senhas, nunca quebra o caso e cai suavemente para o modo offline se a rede oscilar.
 
 ---
 
-## IA Viva com OpenRouter (Opcional)
+## IA Viva com OpenRouter ou Mistral (Opcional)
 
 O jogo já é **100% completo offline**. Se quiser ativar respostas improvisadas por LLM nos diálogos livres:
 
 1. Rode o jogo (`npm run play` ou `npm run dev`).
-2. Abra **Configurações** no menu iniciar (`Alt+B`) (ou **`Configurar IA (OpenRouter)`** na tela inicial).
-3. Cole sua chave gerada em [openrouter.ai/keys](https://openrouter.ai/keys) e clique em **`Salvar chave`**.
-4. Abra **`Modelos`**. Use o modelo padrão **`mistralai/mistral-5-nano`** ou escolha outro preset com 1 clique (`openai/gpt-4o-mini`, `google/gemini-2.5-flash`, `anthropic/claude-3.5-haiku`, `anthropic/claude-sonnet-4`, `meta-llama/llama-3.3-70b-instruct`) — ou digite qualquer `provedor/modelo` da OpenRouter.
-5. Clique em **`Testar conexão`** e pronto.
+2. Abra **Configurações** no menu iniciar (`Alt+B`) (ou **`Configurar IA`** na tela inicial).
+3. Em **Conexão**, escolha **OpenRouter** ou **Mistral AI** e cole sua chave gerada em [openrouter.ai/keys](https://openrouter.ai/keys) ou [console.mistral.ai](https://console.mistral.ai), depois clique em **`Salvar chave`**.
+4. Abra **`Modelos`**. O padrão é **Mistral 5 Flash**: **`mistralai/mistral-5-flash`** no OpenRouter ou **`mistral-5-flash`** na API direta. Você também pode escolher outro preset ou digitar um modelo compatível.
+5. Clique em **`Testar conexão`** e pronto. Os limites ampliados permitem mensagens de até 20.000 caracteres, 300 mensagens no histórico atual, 32 fontes de até 40.000 caracteres na Íris e até 131.072 tokens de saída.
 
 > **Segurança e privacidade:** sua chave fica salva **apenas localmente** no seu dispositivo (em armazenamento isolado, fora dos arquivos de save e nunca gravada no repositório). O servidor local de `npm run play` escuta apenas em `127.0.0.1` com verificação de origem.
 >
 > *(Opcional)* Também funciona via variáveis de ambiente:
 > ```sh
-> OPENROUTER_API_KEY="sk-or-v1-..." DOSSIE_OPENROUTER_MODEL="mistralai/mistral-5-nano" npm run play
+> OPENROUTER_API_KEY="sk-or-v1-..." DOSSIE_AI_PROVIDER="openrouter" DOSSIE_AI_MODEL="mistralai/mistral-5-flash" npm run play
+> MISTRAL_API_KEY="sua-chave" DOSSIE_AI_PROVIDER="mistral" DOSSIE_AI_MODEL="mistral-5-flash" npm run play
 > ```
 
 ---
@@ -233,10 +234,10 @@ CHROMIUM_PATH=/usr/bin/google-chrome npm run test:all # Suíte completa (Unitár
 <details>
 <summary><strong>Mapa rápido do repositório & documentos de design</strong></summary>
 
-- `scripts/play.mjs` — Launcher 1-comando (`npm run play`) com build via Bun e ponte local OpenRouter (`127.0.0.1`)
+- `scripts/play.mjs` — Launcher 1-comando (`npm run play`) com build via Bun e ponte local de IA (`127.0.0.1`)
 - `src/kernel.ts` — Motor determinístico do jogo (tempo, RPG 2d6, economia, servidores, forense, Mural, finais)
 - `src/case/` — Conteúdo autoral de *Operação Tabela Zero* (`characters.ts`, `servers.ts`, `websites.ts`, `voices_and_events.ts`, `gigs_and_deduction.ts`, `expansion.ts`)
-- `src/ai/` & `src/main/` — Contratos NPC, ponte nativa Electrobun e adaptador OpenRouter (`@openrouter/sdk`)
+- `src/ai/` & `src/main/` — Contratos NPC, ponte nativa Electrobun e adaptadores OpenRouter (`@openrouter/sdk`) e Mistral (`@mistralai/mistralai`)
 - `src/view/` — Desktop React + janelas arrastáveis, `ConfigModal.tsx`, `CommsApp.tsx`, `HackWorkbench.tsx`, `DeductionBoard.tsx`, `sound.ts`
 
 **Documentos de design:**
