@@ -67,7 +67,9 @@ Abra um documento e escolha **Conversar com Íris**. No navegador, use o botão 
 
 Conte com suas palavras o que os registros demonstram. Íris pode reconhecer mais de uma pista na mesma fala. Uma pergunta ou uma hipótese sem respaldo continua no histórico da conversa. Abrir uma fonte ou fixá-la no Mural não rende a pista nem XP.
 
-No modo local, Íris reconhece combinações de palavras em português e pode ter dificuldade com paráfrases. Com a IA ativada, o modelo recebe a mensagem, as 128 últimas falas e até 40.000 caracteres de cada uma das 32 fontes selecionadas. O jogo limita as respostas de Íris a observações sobre o raciocínio e citações da sua fala.
+No modo local, Íris reconhece combinações de palavras em português e pode ter dificuldade com paráfrases. Com a IA ativada, o modelo recebe a mensagem e as 128 últimas falas, podendo consultar até 40.000 caracteres de cada uma das 32 fontes selecionadas. O jogo limita as respostas de Íris a observações sobre o raciocínio e citações da sua fala.
+
+A Íris também suporta **tool calling** nos dois provedores: ela pode listar, pesquisar e ler as fontes selecionadas por meio de `iris_list_sources`, `iris_search_sources` e `iris_read_source`. São ferramentas somente leitura, limitadas às fontes da conversa, com no máximo 8 rodadas e 24 chamadas por turno.
 
 Para guardar um cartão, abra-o e escolha **Desafixar do Mural**. Os fios ligados a ele são cortados. O cartão, inclusive uma nota pessoal, pode ser fixado novamente pelo **Acervo**.
 
