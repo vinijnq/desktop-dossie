@@ -312,7 +312,7 @@ export function ShopApp({
                       ? `App Desktop · ${t.appName}`
                       : t.interfaceMode === "cli"
                         ? `Terminal · ${t.cliCommand}`
-                        : "Em Mensagens";
+                        : t.interfaceMode;
 
                   return (
                     <article key={t.id} className="shop-row">

@@ -5,7 +5,7 @@ import { respondOffline } from "../src/ai/npc-contracts.ts";
 
 const sampleRequest = {
   characterId: "joana",
-  deviceId: "lia_phone",
+  line: "lia_phone",
   playerMessage: "Lembra da Banca do Seu Ivo e da Linha 04? O nome do seu tio Jonas apareceu no Censo 2021.",
   attachedClues: ["censo_2021"],
   day: 2,

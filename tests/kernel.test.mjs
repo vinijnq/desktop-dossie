@@ -156,7 +156,7 @@ test("White Check locking & unlocking on skill upgrade + Red Check fail-forward 
   game.startCampaign("camaleao");
 
   // Force a White Check failure on Joana honest empathy check (roll 1+1)
-  const failRes = game.attemptDialogueCheck("chk_joana_honest", false, () => 0.0);
+  const failRes = game.attemptDialogueCheck("chk_joana_honest", "lia_phone", () => 0.0);
   assert.equal(failRes.ok, false);
   assert.equal(game.getCheckModifiers("chk_joana_honest").locked, true);
 
@@ -165,7 +165,7 @@ test("White Check locking & unlocking on skill upgrade + Red Check fail-forward 
   assert.equal(game.getCheckModifiers("chk_joana_honest").locked, false);
 
   // Force success (6+6)
-  const winRes = game.attemptDialogueCheck("chk_joana_honest", false, () => 0.99);
+  const winRes = game.attemptDialogueCheck("chk_joana_honest", "lia_phone", () => 0.99);
   assert.equal(winRes.ok, true);
   assert.ok(game.discoveredClues.has("joana_confession"));
 

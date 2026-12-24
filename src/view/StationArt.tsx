@@ -132,6 +132,19 @@ const apps: Record<App, React.ReactNode> = {
     <rect x="5" y="1" width="14" height="22" rx="3" fill="#e3bd75" />
     <path fill="#304761" d="M7 4h10v13H7zM11 20h2" />
   </>,
+  "Acesso Remoto": <>
+    <rect fill="#b9c9d8" x="1" y="3" width="17" height="13" rx="2" />
+    <path fill="#24555c" d="M3 5h13v9H3z" />
+    <path fill="#b9c9d8" d="M7 16h5l1 4H6z" />
+    <rect fill="#8a4c7d" x="13" y="8" width="10" height="15" rx="2" />
+    <path fill="#f7eff5" d="M15 10h6v9h-6z" />
+  </>,
+  Correio: <>
+    <rect fill="#dfe6ea" x="1" y="5" width="22" height="15" rx="1" />
+    <path fill="#aebdc6" d="m1 5 11 9 11-9z" />
+    <circle fill="#cf5249" cx="17" cy="16" r="4.5" />
+    <path stroke="#ffe1dc" d="M15.5 16h3" />
+  </>,
 };
 
 export function AppIcon({ app }: { app: App }) {

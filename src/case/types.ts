@@ -5,6 +5,10 @@ export const phases: readonly Phase[] = ["Manhã", "Tarde", "Noite"] as const;
 
 export type DeviceId = "detetive" | "lia_phone" | "mauro_session" | "corvo_burner";
 
+export type AliasId = "compliance" | "cviana" | "helena" | "moreau" | "promotoria";
+// The line a message is sent from: a machine, or a forged address.
+export type LineId = DeviceId | `mail:${AliasId}`;
+
 export type ToolId =
   | "netmap"
   | "comparador"
@@ -162,8 +166,7 @@ export type CheckModifierRule = Readonly<{
   clue?: string;
   tool?: ToolId;
   thought?: ThoughtId;
-  device?: DeviceId;
-  spoof?: boolean;
+  line?: LineId;
   phase?: Phase;
 }>;
 
@@ -176,7 +179,10 @@ export type DialogueCheckDef = Readonly<{
   label: string;
   prompt: string;
   archetypeOnly?: ArchetypeId;
-  requiresDevice?: DeviceId;
+  // Lines this check can be attempted from. Defaults to the player's own.
+  lines?: readonly LineId[];
+  // The prompt itself tells the contact who is really writing.
+  revealsIdentity?: boolean;
   requiresTool?: ToolId;
   requiresClue?: string;
   modifiers: readonly CheckModifierRule[];
@@ -218,7 +224,6 @@ export type QuickTopicDef = Readonly<{
   prompt: string;
   requiresClue?: string;
   minDay?: number;
-  deviceOnly?: DeviceId;
   reply: string;
   moodCue: string;
   toneCue?: string;
@@ -251,7 +256,7 @@ export type CharacterDef = Readonly<{
   allowedActions: readonly string[];
   initialMessages: readonly Readonly<{
     id: string;
-    from: "npc" | "player" | "lia_past";
+    from: "npc" | "player" | "owner";
     device: DeviceId;
     time: string;
     text: string;

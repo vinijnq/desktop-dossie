@@ -212,7 +212,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
 }
 @media (max-width: 740px) {
   nav.dock-bar button span { display: none; }
-  nav.dock-bar button { flex: 1 0 9vw; min-width: 0; }
+  nav.dock-bar button { flex: 1 0 8vw; min-width: 0; }
   nav.dock-bar:has(.dock-sep) button { flex: 1 0 39px; min-width: 0; }
   .dock-badge { top: 5px; left: 54%; }
 }
@@ -1096,7 +1096,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   gap: 0;
 }
 
-.files-app .toolbar-row, .device-bar, .mural-app .panel-bar {
+.files-app .toolbar-row, .mural-app .panel-bar {
   padding: var(--row) 13px;
   background: var(--side);
   border-bottom: 1px solid var(--line);
@@ -1200,25 +1200,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
 .files-app .file-row[data-format="bin"] svg { color: #d6addd; }
 
 /* Messages */
-.device-bar {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  overflow-x: auto;
-}
 
-.device-label { font-size: 12px; color: var(--muted); margin-right: 5px; white-space: nowrap; }
-.device-pill {
-  padding: 5px 11px;
-  text-align: left;
-  border-radius: 5px;
-  gap: 9px;
-  flex: none;
-}
-.device-pill.active { background: var(--selection); color: var(--mark); }
-.device-pill strong { font-size: 13px; }
-.device-pill small { color: #c1c9d0; font-size: 11.5px; margin-left: 9px; }
-.device-pill svg { margin-top: 1px; }
 .comms-split { min-height: 324px; grid-template-columns: clamp(215px, 29%, 288px) minmax(0, 1fr); }
 .contact-portrait, .hero-portrait {
   width: 41px;
@@ -1331,14 +1313,6 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   border-left: 2px solid #c99b5277;
 }
 
-.msg-bubble.lia_past {
-  align-self: flex-end;
-  max-width: min(86%, 58ch);
-  border-radius: 0;
-  background: #302c2b;
-  border-left: 0;
-  border-right: 2px solid #d9a84e;
-}
 
 .msg-top {
   display: flex;
@@ -1361,18 +1335,9 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   letter-spacing: 0.03em;
 }
 
-.msg-origin {
-  font-style: italic;
-  font-size: 11.5px;
-  color: #97a5b0;
-}
 
-.msg-origin.spoof {
-  color: #eb8a82;
-}
 
 .msg-top small { color: #8c959f; font-size: 11px; flex: none; }
-.msg-bubble.lia_past .msg-top { color: var(--accent); }
 .msg-bubble p {
   margin: 0;
   font-size: 15px;
@@ -1526,15 +1491,7 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   border-left-color: #ff9a8e;
 }
 
-.check-num {
-  font: 700 13.5px/1.4 Lora, Georgia, serif;
-  color: #c99b52;
-  font-variant-numeric: tabular-nums;
-}
 
-.check-btn.red .check-num {
-  color: #ff9a8e;
-}
 
 .check-main {
   display: flex;
@@ -2561,7 +2518,6 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
 
 /* Panel width matters when tiling, even on a large screen. */
 @container (max-width: 770px) {
-  .device-pill small { display: block; margin: 0; }
   .thread-header { flex-wrap: wrap; gap: 5px; }
   .npc-state-tags { flex-direction: row; gap: 14px; }
   .hero-portrait { width: 46px; height: 46px; }
@@ -2578,7 +2534,6 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   }
   .file-list-pane { border-right: 0; border-bottom: 1px solid var(--line); }
   .comms-ai-pill span { display: none; }
-  .device-pill { padding: 5px 7px; gap: 5px; }
   .comms-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(236px, 1fr); }
   .contact-list {
     flex-direction: row;
@@ -2595,10 +2550,8 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
   .thread-header, .thread-messages { padding: 10px 13px; }
   .msg-bubble { max-width: 100%; }
   .compose-bar { margin: 0 9px 9px; }
-  .device-label { display: none; }
   .checks-drawer { margin: 0 10px 5px; }
   .checks-title { font-size: 11.5px; }
-  .device-bar { padding: 5px 9px; }
   .files-app .toolbar-row { padding: 8px 10px; gap: 6px; }
   .files-app .tabs { order: 2; }
   .files-app select { flex: 1 1 166px; }

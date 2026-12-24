@@ -96,7 +96,7 @@ Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de c
       <img src="screenshots/tabela-zero/02-comms-portraits-and-dice.png" alt="Mensagens, Celular Emprestado e Dados 2d6" />
       <br />
       <strong>Interrogatórios, Dispositivos Emprestados &amp; Dados 2d6</strong><br />
-      <sub>Alterne entre sua estação, o <em>Celular de Lia</em>, a sessão clonada <em>Plantão-2</em> e um burner do porto. Teste <code>2d6</code> Brancos (repetíveis) e Vermelhos (únicos) enquanto o <em>Fluxo Mental</em> comenta cada detalhe.</sub>
+      <sub>Fale pela sua linha em Mensagens ou abra o <em>Celular de Lia</em>, a estação <em>Plantão-2</em> e o rádio de um capanga no Acesso Remoto. Teste <code>2d6</code> Brancos (repetíveis) e Vermelhos (únicos) enquanto o <em>Fluxo Mental</em> comenta cada detalhe.</sub>
     </td>
     <td width="50%" valign="top">
       <img src="screenshots/tabela-zero/03b-navegador-ais-radar.png" alt="Radar Marítimo AIS e Sites Dinâmicos" />
@@ -156,7 +156,7 @@ Cada ação dispara testes passivos invisíveis das suas habilidades — às vez
 
 ### 2. Dispositivos Emprestados, Servidores & Forense Tátil
 Você não investiga apenas olhando textos:
-- **Identidades trocáveis:** fale como você mesmo, use o **Celular de Lia**, assuma a sessão clonada **Plantão-2** ou opere um **burner** do porto — cada personagem reage de forma diferente ao aparelho usado.
+- **Máquinas dos outros:** o **Acesso Remoto** abre o Celular de Lia, a estação Plantão-2 e o rádio de `@corvo_mar`; o **Correio** forja remetentes. Cada linha tem contatos, histórico e suspeita próprios.
 - **9 servidores interligados** com terminal virtual, busca sem acentos em disco multi-servidor, logs reais e pivôs de rede.
 - **Forense manual:** nenhuma ferramenta "aperta um botão e resolve sozinha" — você ajusta frequência, offset de relógio, escolhe a linha adulterada no diff e monta dicionários OSINT com o que descobriu.
 

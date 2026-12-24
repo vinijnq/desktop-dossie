@@ -438,7 +438,7 @@ export function collectAudioScriptEntries(): AudioScriptEntry[] {
   for (const char of charactersCatalog) {
     for (const msg of char.initialMessages) {
       if (!msg.audioId) continue;
-      const isLiaPast = msg.from === "lia_past";
+      const isLiaPast = msg.from === "owner";
       const profile = isLiaPast ? characterVoiceMap.lia : characterVoiceMap[char.id];
       const cue =
         isLiaPast

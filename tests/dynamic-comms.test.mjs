@@ -13,7 +13,7 @@ test("Staggered Day 1 arrivals unlock only Helena and Joana immediately, randomi
   // Only Helena and Joana start unlocked with full opening messages
   assert.deepEqual([...gLow.unlockedNpcs].sort(), ["helena", "joana"]);
   assert.equal(gLow.npcs.helena.unread, true);
-  assert.equal(gLow.npcs.joana.unread, true);
+  assert.equal(gLow.thread("lia_phone", "joana").unread, true);
   assert.equal(gLow.npcs.nina.messages.length, 0);
   assert.equal(gLow.npcs.mauro.messages.length, 0);
   assert.equal(gLow.npcs.rui.messages.length, 0);
@@ -171,7 +171,7 @@ test("Two-step reply flows emit notifications when unsuppressed, stay silent whe
   // 3. Dialogue check
   const g3 = new Game("camaleao");
   g3.startCampaign("camaleao");
-  const chkStart = g3.startDialogueCheck("chk_joana_honest", false, () => 0.99);
+  const chkStart = g3.startDialogueCheck("chk_joana_honest", "lia_phone", () => 0.99);
   assert.equal(chkStart.ok, true);
   const chkDone = g3.finishDialogueCheck(chkStart.pending, { suppressNotification: false });
   assert.equal(chkDone.ok, true);
@@ -199,8 +199,8 @@ test("Reactive & ambient pings respect cooldowns, busy postponement, and single-
   assert.ok(pingItem, "Expected a reactive ping to be scheduled");
 
   // If the target character is busy, ping is postponed rather than dropped
-  const busySet = new Set([pingItem.character]);
-  g.tickDynamicComms(pingItem.remainingMs + 100, { busyCharacters: busySet, rng: () => 0.0 });
+  const busySet = new Set([`detetive/${pingItem.character}`]);
+  g.tickDynamicComms(pingItem.remainingMs + 100, { busyThreads: busySet, rng: () => 0.0 });
   assert.equal(g.triggeredPings.has(pingItem.pingId), false);
   const postponed = g.scheduledComms.find((i) => i.kind === "proactive_ping" && i.pingId === pingItem.pingId);
   assert.ok(postponed && postponed.remainingMs > 0);

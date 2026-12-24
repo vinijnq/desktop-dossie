@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import type { DeviceId, Game, ServerId } from "../../kernel";
+import type { Game, ServerId } from "../../kernel";
 import type { App } from "../icons";
 import { RichText } from "../RichText";
 
@@ -23,17 +23,17 @@ const TARGETS: readonly CloneTarget[] = [
     file: "sessao-plantao2.tok",
     tokenValue: "SB-PLT2-9941-MAURO",
     protocol: "JWT / Sessão Operacional",
-    summary: "Permite enviar protocolos e confrontar operadores se passando pelo turno Plantão-2 da Linha Clara.",
+    summary: "Abre a estação de trabalho de Mauro: as conversas dele com a prefeitura, o posto e a diretoria.",
   },
   {
     id: "corvo_burner",
-    label: "Burner @corvo_mar (Dário Braga)",
+    label: "Rádio de @corvo_mar (Dário Braga)",
     identity: "@corvo_mar · Relay Cais",
     server: "srv-draga-09.sb",
     file: "burner-corvo.key",
     tokenValue: "CORVO-MAR-7731",
     protocol: "Relay Key / Radio-SMS",
-    summary: "Clona o aparelho descartável do operador da draga para desviar rotas e interceptar despachos.",
+    summary: "Abre o rádio descartável de Dário: as ordens de Viana e o canal da ponte da draga.",
   },
 ];
 
@@ -85,10 +85,12 @@ export function ClonadorApp({
   game,
   update,
   openApp,
+  openDevice,
 }: {
   game: Game;
   update: () => void;
   openApp: (app: App) => void;
+  openDevice: (id: CloneTarget["id"]) => void;
 }) {
   const [selectedId, setSelectedId] = useState<"mauro_session" | "corvo_burner">("mauro_session");
   const [statusOut, setStatusOut] = useState("");
@@ -113,13 +115,12 @@ export function ClonadorApp({
           </span>
         </div>
         <div className="tool-topbar-group">
-          <span className="tool-meta">{game.unlockedDevices.size} dispositivos ativos</span>
           <button
             type="button"
             className="cln-link-btn"
-            onClick={() => openApp("Mensagens")}
+            onClick={() => openApp("Acesso Remoto")}
           >
-            Abrir Mensagens
+            Abrir Acesso Remoto
           </button>
         </div>
       </div>
@@ -144,7 +145,7 @@ export function ClonadorApp({
                 <div className="cln-target-foot">
                   <small>{item.file}</small>
                   <span className={isCloned ? "t-ok" : hasHost ? "t-sea" : "t-muted"}>
-                    {isCloned ? "Ativo" : hasHost ? "Pronto" : "Bloqueado"}
+                    {isCloned ? "Gravada" : hasHost ? "Pronto" : "Bloqueado"}
                   </span>
                 </div>
               </button>
@@ -175,7 +176,7 @@ export function ClonadorApp({
               </li>
               <li className={cloned ? "done" : ""}>
                 <span>{cloned ? "✓" : "3"}</span>
-                Disponível em Mensagens
+                Disponível no Acesso Remoto
               </li>
             </ol>
             {!serverOpen && <p>Abra o servidor no NetMap para liberar a gravação.</p>}
@@ -184,13 +185,9 @@ export function ClonadorApp({
                 <button
                   type="button"
                   className="btn-accent"
-                  onClick={() => {
-                    game.activeDevice = target.id as DeviceId;
-                    update();
-                    openApp("Mensagens");
-                  }}
+                  onClick={() => openDevice(target.id)}
                 >
-                  Usar em Mensagens
+                  Conectar agora
                 </button>
               ) : (
                 <button
@@ -199,7 +196,7 @@ export function ClonadorApp({
                   disabled={!serverOpen}
                   onClick={doClone}
                 >
-                  Clonar Sessão
+                  Gravar sessão
                 </button>
               )}
               {!serverOpen && (

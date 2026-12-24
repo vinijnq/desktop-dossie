@@ -60,6 +60,7 @@ export default {
       "src/view/browser.css": "views/desktop/browser.css",
       "src/view/board.css": "views/desktop/board.css",
       "src/view/tools.css": "views/desktop/tools.css",
+      "src/view/remote.css": "views/desktop/remote.css",
       ...Object.fromEntries(
         assets.map((name) => [
           `src/view/assets/${name}`,

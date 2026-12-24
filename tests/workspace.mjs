@@ -174,21 +174,19 @@ export async function checkWorkspace(page) {
   assert.equal(await draft.inputValue(), "");
   await button(/Helena Prado/).click();
   assert.equal(await draft.inputValue(), "Rascunho de Helena");
-  await button(/Celular de Lia/).click();
-  assert.equal(await draft.inputValue(), "");
-  await button(/Sua Estação/).click();
-  assert.equal(await draft.inputValue(), "Rascunho de Helena");
   await draft.fill("");
 
-  await button(/Celular de Lia/).click();
-  await button(/Joana Reis/).click();
+  await dock("Acesso Remoto");
+  await button("Conectar a Celular de Lia").click();
+  await fits();
+  await snap("acesso-remoto-pequeno");
   const checks = button(/Manobras de habilidade/);
   assert.equal(await checks.getAttribute("aria-expanded"), "false");
   await checks.click();
   await button(/Responder como se fosse Lia/).waitFor();
   await checks.click();
-  await button(/Sua Estação/).click();
-  await button(/Helena Prado/).click();
+  await key("Alt+q");
+  assert.equal(await front.getAttribute("aria-label"), "Mensagens");
   await key("Alt+b");
   await key("End");
   assert.ok(await focused(menu.getByRole("menuitemcheckbox", { name: "Layout compacto" })));

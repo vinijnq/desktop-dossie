@@ -1,9 +1,14 @@
 import { HTTPClient, OpenRouter, type Fetcher } from "@openrouter/sdk";
+import { evidence, isEvidence } from "../case/board.ts";
 import { characterMap } from "../case/characters.ts";
+import { lineContact } from "../case/devices.ts";
+import { maxNpcElsewhere, maxNpcHistory } from "../ai/npc-bridge-contract.ts";
+import { eventsFor, newsUntil, npcBriefing } from "../ai/world-context.ts";
 import { archetypeMap, skillMap, type SkillId } from "../rpg/skills.ts";
 import {
   respondOffline,
   type NpcEngine,
+  type NpcHistoryEntry,
   type NpcTurnRequest,
   type NpcTurnResponse,
 } from "../ai/npc-contracts.ts";
@@ -78,9 +83,33 @@ export function createOpenRouterNpcEngine({
         ],
       };
 
+      const contact = lineContact(request.line, request.characterId);
+      // Who the character believes was typing, and how each entry is signed.
+      const senderOn = (line: NpcTurnRequest["line"], revealed?: boolean) => {
+        const who = lineContact(line, request.characterId)?.speakAs;
+        if (!who) return "O investigador, falando pela própria linha";
+        return revealed ? `O investigador, pela linha de ${who} (ele já se identificou)` : who;
+      };
+      const transcript = (
+        history: readonly NpcHistoryEntry[],
+        line: NpcTurnRequest["line"],
+        revealed?: boolean,
+      ) =>
+        history.map((m) => ({
+          de:
+            m.from === "npc"
+              ? firstName
+              : senderOn(line, m.from === "player" && revealed),
+          ...(m.time ? { quando: m.time } : {}),
+          texto: m.text,
+        }));
+      const sender = senderOn(request.line, request.identityRevealed);
+      const inDisguise = Boolean(contact) && !request.identityRevealed;
+      const firstName = npc.name.split(" ")[0];
       const persona = request.archetype ? archetypeMap[request.archetype] : undefined;
       const systemPrompt = [
         npc.aiSystemPrompt,
+        ...npcBriefing(request.characterId, request.day),
         "REGRAS INQUEBRÁVEIS DO MOTOR DE JOGO:",
         "1. Responda em português do Brasil, tom noir literário e conciso (2 a 5 frases).",
         "2. Nunca invente fatos, datas, senhas ou provas fora da verdade fixa do personagem.",
@@ -88,9 +117,31 @@ export function createOpenRouterNpcEngine({
         `4. Segredos (só revele se fortemente pressionado ou enganado): ${npc.hiddenSecrets.join(" | ")}`,
         `5. Ações permitidas (use 'none' na maioria das vezes): ${allowedActions.join(", ")}`,
         "6. Atue apenas na ficção de Santa Bruma. Não dê instruções para acesso a sistemas, contas ou serviços reais.",
+        ...(contact
+          ? [
+              `QUEM ESTÁ ESCREVENDO PARA VOCÊ: ${sender}.`,
+              ...(inDisguise
+                ? [
+                    `Sua relação com essa pessoa: ${contact.relation}`,
+                    "Trate o remetente como essa pessoa. Você NÃO sabe que é um impostor. Pode estranhar a mensagem, mas não adivinha quem está por trás.",
+                    "Compare a mensagem com o histórico: tom errado, fato errado ou pergunta que essa pessoa não faria sobem suspicionDelta (10 a 30). Detalhe certo e jeito de escrever parecido baixam.",
+                    "Com suspeita acima de 60, teste o remetente com uma pergunta que só a pessoa verdadeira saberia.",
+                  ]
+                : ["Você sabe que é o investigador usando uma linha emprestada."]),
+            ]
+          : [
+              "QUEM ESTÁ ESCREVENDO PARA VOCÊ: o investigador da Sala 304, pela própria linha.",
+            ]),
+        "historicoDaConversa é a conversa atual: continue dela, sem repetir o que já disse.",
+        "outrasConversasSuas são conversas que você teve com outras pessoas, ou em outra linha. Lembre delas, note contradições, e só comente com quem faria sentido saber.",
+        "acontecimentos e noticiasPublicas já ocorreram para você. Não cite nada de dias futuros.",
+        "anotacoesDoInvestigador lista o que o jogador descobriu e você NÃO vê. Use só para saber se uma prova que ele citar na mensagem é real ou blefe, e para innerVoiceText.",
         ...(persona
           ? [
               `7. Personalidade absurda do investigador (estilo Disco Elysium): ${persona.epithet} — ${persona.aiPersonaPrompt}`,
+              ...(inDisguise
+                ? ["Essa personalidade só aparece em innerVoiceText. O personagem não a percebe."]
+                : []),
               "8. Em innerVoiceText, escreva um comentário curto, afiado, engraçado ou levemente surtado na voz da habilidade escolhida.",
             ]
           : []),
@@ -100,14 +151,17 @@ export function createOpenRouterNpcEngine({
       const userPayload = {
         dia: request.day,
         turno: request.phase,
-        dispositivoUsadoPeloJogador: request.deviceId,
-        remetenteForjado: request.spoofedSender ?? null,
+        remetente: sender,
         estadoAtual: {
           confianca: request.trust,
           suspeita: request.suspicion,
           medo: request.fear,
         },
-        provasAnexadas: request.attachedClues,
+        noticiasPublicas: newsUntil(request.characterId, request.day),
+        acontecimentos: eventsFor(request.characterId, request.events ?? []),
+        anotacoesDoInvestigador: request.attachedClues
+          .filter(isEvidence)
+          .map((id) => `${evidence[id].title}: ${evidence[id].excerpt}`),
         resultadoRolagem2d6: request.roll
           ? {
               habilidade: request.roll.skill,
@@ -117,7 +171,19 @@ export function createOpenRouterNpcEngine({
               desfecho: request.roll.outcome,
             }
           : null,
-        historicoRecente: request.history.slice(-6),
+        outrasConversasSuas: (request.elsewhere ?? []).map((other) => ({
+          com: senderOn(other.line, other.identityRevealed),
+          mensagens: transcript(
+            other.history.slice(-maxNpcElsewhere),
+            other.line,
+            other.identityRevealed,
+          ),
+        })),
+        historicoDaConversa: transcript(
+          request.history.slice(-maxNpcHistory),
+          request.line,
+          request.identityRevealed,
+        ),
         mensagemDoJogador: request.playerMessage.slice(0, 600),
       };
 
@@ -127,7 +193,7 @@ export function createOpenRouterNpcEngine({
           chatRequest: {
             model,
             stream: false,
-            maxCompletionTokens: 320,
+            maxCompletionTokens: 600,
             provider: {
               requireParameters: true,
               allowFallbacks: false,
@@ -156,7 +222,7 @@ export function createOpenRouterNpcEngine({
         return { ...respondOffline(request), fallback: "unavailable" };
       }
 
-      if (typeof raw !== "string" || raw.length > 2048) {
+      if (typeof raw !== "string" || raw.length > 4096) {
         return { ...respondOffline(request), fallback: "invalid-output" };
       }
 

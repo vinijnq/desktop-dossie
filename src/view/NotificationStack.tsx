@@ -10,7 +10,7 @@ export type ActiveToast = DesktopNotification & {
 function iconForNotification(kind: DesktopNotification["kind"]) {
   switch (kind) {
     case "email":
-      return "Mensagens";
+      return "Correio";
     case "alert":
       return "Terminal";
     case "bico":

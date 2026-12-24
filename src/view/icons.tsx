@@ -11,6 +11,7 @@ export const baseApps = [
   "Loja",
   "Ficha RPG",
   "Mural",
+  "Acesso Remoto",
 ] as const;
 
 export const toolApps = [
@@ -18,6 +19,7 @@ export const toolApps = [
   "Espectro",
   "Traço",
   "Clonador",
+  "Correio",
 ] as const;
 
 export const apps = [...baseApps, ...toolApps] as const;
@@ -58,6 +60,8 @@ const paths = {
   Loja: "M3 7H21L19 19H5ZM7 7V5A5 5 0 0 1 17 5V7",
   "Ficha RPG": "M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8ZM4 20c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5",
   Mural: "M3 4H21V18H3ZM8 21L10 18M16 21L14 18M7 8H11V13H7ZM14.5 8H17M14.5 11H17",
+  "Acesso Remoto": "M2 4H17V9M2 4V16H11M6 20H11M9 16V20M14 9H22V21H14ZM17 18H19",
+  Correio: "M2.5 5H21.5V19H2.5ZM3 6L12 13L21 6M8 16H16",
   busca: "M16.5 10A6.5 6.5 0 1 1 3.5 10A6.5 6.5 0 1 1 16.5 10M15 15L21 21",
   cadeado: "M5 10H19V21H5ZM8 10V7A4 4 0 1 1 16 7V10",
   fluxo: "M4 5H20M4 10H16M4 15H18M4 20H12",

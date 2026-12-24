@@ -37,11 +37,10 @@ test("all 4 absurd archetypes provide distinct starting loadouts, personal dossi
   assert.equal(camaleao.ownedTools.has("correio"), true);
   assert.equal(camaleao.thoughts.mascara_alheia.status, "available");
   assert.equal(camaleao.getEffectivePrice(500), 400);
-  camaleao.activeDevice = "lia_phone";
-  const mods = camaleao.getCheckModifiers("chk_joana_impersonate");
+  const mods = camaleao.getCheckModifiers("chk_joana_impersonate", "lia_phone");
   assert.ok(mods.modifiers.some((m) => m.label.includes("Palco de Mil Rostos")));
   const moraleBeforeFail = camaleao.morale;
-  camaleao.attemptDialogueCheck("chk_joana_impersonate", false, () => 0); // snake eyes -> fail (-1 check + -1 ego flaw)
+  camaleao.attemptDialogueCheck("chk_joana_impersonate", "lia_phone", () => 0); // snake eyes -> fail (-1 check + -1 ego flaw)
   assert.equal(camaleao.morale, moraleBeforeFail - 2);
 
   // Quebrado: starts with quatorze_enchente, uisque_barato, +10% initial heat (15%), community gig bonus
@@ -120,7 +119,7 @@ test("OpenRouter AI adapter injects the player's absurd archetype persona into t
 
   const res = await engine.respond({
     characterId: "helena",
-    deviceId: "detetive",
+    line: "detetive",
     archetype: "camaleao",
     playerMessage: "Deixa comigo, vou entrar no personagem.",
     attachedClues: [],
