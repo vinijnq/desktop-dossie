@@ -292,22 +292,6 @@
 }
 
 .wb-clip-btn svg { width: 13px; height: 13px; }
-.wb-clue-btn {
-  align-self: flex-start;
-  white-space: normal;
-  padding: 3px 0;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-decoration: underline;
-  color: #0c4a6e;
-  justify-content: flex-start;
-  background: transparent;
-}
-.site-light .wb-clue-btn:enabled:hover {
-  color: #072f49;
-  background: transparent;
-}
-.site-dark .wb-clue-btn { color: #7dd3fc; }
 .wb-empty {
   padding: 18px 0;
   font-size: 13px;

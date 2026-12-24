@@ -63,12 +63,12 @@ export const IMMEDIATE_DAY1_NPCS: readonly CharacterId[] = ["helena", "joana"];
 /** Voice-note follow-up window when clue-gated NPCs open their channel. */
 export const CLUE_VOICE_FOLLOWUP_RANGE_MS: readonly [number, number] = [3_500, 7_000];
 
-/** Remaining default-unlocked contacts trickle in with randomized timings (and accelerate on discovery/phase advance). */
+/** Delays start only when a related lead appears. Phase changes introduce one remaining contact. */
 export const STAGGERED_DAY1_ARRIVALS: readonly StaggeredArrivalSpec[] = [
   {
     character: "nina",
-    minDelayMs: 10_000,
-    maxDelayMs: 18_000,
+    minDelayMs: 5_000,
+    maxDelayMs: 9_000,
     autoArriveOnDay: 1,
     autoArriveOnPhase: "Tarde",
     accelerateOnSites: ["chuva.arq.sb"],
@@ -77,8 +77,8 @@ export const STAGGERED_DAY1_ARRIVALS: readonly StaggeredArrivalSpec[] = [
   },
   {
     character: "mauro",
-    minDelayMs: 28_000,
-    maxDelayMs: 44_000,
+    minDelayMs: 5_000,
+    maxDelayMs: 9_000,
     autoArriveOnDay: 1,
     autoArriveOnPhase: "Tarde",
     accelerateOnClues: ["catraca_mauro", "clock_skew", "pub_plantao2"],
@@ -86,8 +86,8 @@ export const STAGGERED_DAY1_ARRIVALS: readonly StaggeredArrivalSpec[] = [
   },
   {
     character: "rui",
-    minDelayMs: 52_000,
-    maxDelayMs: 76_000,
+    minDelayMs: 5_000,
+    maxDelayMs: 9_000,
     autoArriveOnDay: 1,
     autoArriveOnPhase: "Noite",
     accelerateOnSites: ["cais-escuro.onion.sb"],
@@ -95,8 +95,8 @@ export const STAGGERED_DAY1_ARRIVALS: readonly StaggeredArrivalSpec[] = [
   },
   {
     character: "tereza",
-    minDelayMs: 85_000,
-    maxDelayMs: 118_000,
+    minDelayMs: 5_000,
+    maxDelayMs: 9_000,
     autoArriveOnDay: 2,
     autoArriveOnPhase: "Manhã",
     accelerateOnSites: ["webmail.sb", "saude-baixada.sb"],

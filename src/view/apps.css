@@ -2309,9 +2309,36 @@
   .model-preset-list { grid-template-columns: 1fr; }
 }
 
+/* ---- Íris ---- */
+
+.iris-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+.iris-row .iris-open { flex: none; }
+.clue-noted { display: inline-flex; align-items: center; gap: 4px; color: var(--ok); }
+.clue-noted svg { width: 13px; height: 13px; }
+.iris-dialog { width: min(540px, calc(100vw - 16px)); }
+.iris-history {
+  height: min(38vh, 330px);
+  padding: 16px 18px;
+  overflow-y: auto;
+  background: var(--base);
+  border-top: 1px solid var(--line);
+  user-select: text;
+}
+.iris-history p { max-width: 88%; width: fit-content; margin-bottom: 14px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.iris-history b { display: block; font-size: 12px; color: var(--intelecto); }
+.iris-history [data-from=player] { margin-left: auto; padding: 8px 12px; background: var(--wash); border-radius: 6px; }
+.iris-history [data-from=player] b { color: var(--muted); }
+.iris-sources { border-top: 1px solid var(--line); }
+.iris-sources summary { padding: 8px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iris-sources summary:hover { background: var(--wash); }
+.iris-sources div { max-height: 18vh; padding: 0 14px 10px; overflow-y: auto; }
+.iris-sources label { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.iris-form textarea { display: block; width: calc(100% - 24px); margin: 2px 12px 12px; resize: none; }
+.iris-form .dialog-foot { flex-wrap: nowrap; }
+
 /* "Texto grande" enlarges the interface a step and what is read a little more. */
 .font-large .body, .font-large .dialog-frame { font-size: 15px; }
-.font-large :is(.literary, .msg-bubble p, .flux-body, .doc-pre, .record-card p, .letter p, .reel-entry p,
+.font-large :is(.literary, .iris-history p, .iris-form textarea, .msg-bubble p, .flux-body, .doc-pre, .record-card p, .letter p, .reel-entry p,
   .case-story p, .board-inspect p, .journal-page p, .nm-inspector p, .term-scroll, .compose-bar input, .work-editor textarea) {
   font-size: 16.5px;
   line-height: 1.6;

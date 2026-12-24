@@ -27,9 +27,17 @@ test("Full 7-day investigation loop: side-gigs, hacking tools, multi-hop servers
   assert.equal(game.started, true);
   assert.equal(game.cash, 750); // 450 start + 300 retainer
 
+  async function explain(host, name, text) {
+    assert.ok(game.readServerFile(host, name).ok);
+    const key = `file_${host}_${name}`;
+    assert.deepEqual(await game.discuss(text, [key]), [name]);
+  }
+
   // 1. Trigger passive skill checks on local file
   const post = game.readServerFile("estacao-local", "post-despedida-2347.eml");
   assert.equal(post.ok, true);
+  assert.equal(game.discoveredClues.has("post_2347"), false);
+  await explain("estacao-local", post.file.name, "O post de Lia fala de estragar o cadastro");
   assert.ok(game.discoveredClues.has("post_2347"));
   assert.ok(game.flux.length >= 2);
 
@@ -57,8 +65,8 @@ test("Full 7-day investigation loop: side-gigs, hacking tools, multi-hop servers
   assert.ok(game.discoveredServers.has("srv-clara-ops.sb"));
 
   // 6. Read sync-obito.sh & fila-cirurgia-alerta.txt -> unlocks Thought Cabinet thoughts
-  assert.equal(game.readServerFile("srv-saude-sync.sb", "sync-obito.sh").ok, true);
-  assert.equal(game.readServerFile("srv-saude-sync.sb", "fila-cirurgia-alerta.txt").ok, true);
+  await explain("srv-saude-sync.sb", "sync-obito.sh", "O script reclassifica registros de óbito");
+  await explain("srv-saude-sync.sb", "fila-cirurgia-alerta.txt", "A fila de Clara foi suspensa");
   assert.ok(game.thoughts.cadastro_sincronizado.status !== "locked");
   assert.equal(game.startThought("cadastro_sincronizado"), true);
 
@@ -76,7 +84,7 @@ test("Full 7-day investigation loop: side-gigs, hacking tools, multi-hop servers
   // 8. Crack Renato's draga server via Chaveiro ('netuno409') and spoof AIS to save Lia
   assert.equal(game.crackHash("hash_renato_draga", "netuno409").ok, true);
   assert.ok(game.unlockedServers.has("srv-draga-09.sb"));
-  assert.equal(game.readServerFile("srv-draga-09.sb", "scada-comporta-2021.log").ok, true);
+  await explain("srv-draga-09.sb", "scada-comporta-2021.log", "A comporta ficou presa por comando manual");
   assert.ok(game.discoveredClues.has("valvula_2021"));
 
   // 9. Decode Lia's SOS from farol-tx.sb using Espectro
@@ -84,6 +92,7 @@ test("Full 7-day investigation loop: side-gigs, hacking tools, multi-hop servers
   game.unlockedServers.add("farol-tx.sb");
   const sos = game.decodeWithEspectro("farol-tx.sb", "farol-telemetria.bin");
   assert.equal(sos.ok, true);
+  await explain("farol-tx.sb", "farol-telemetria.bin", "O pacote de telemetria tem bytes extras.");
   assert.match(sos.decoded, /LIA_VIVA/);
   assert.match(sos.decoded, /NAO_CONFIE_NA_HELENA/);
   assert.match(sos.decoded, /BAIXADA14/);
@@ -91,11 +100,11 @@ test("Full 7-day investigation loop: side-gigs, hacking tools, multi-hop servers
 
   // 10. Crack Helena's mail server + tabla_zero.db cofre using Lia's salt BAIXADA14
   assert.equal(game.crackHash("hash_helena_mail", "volta2021").ok, true);
-  assert.equal(game.readServerFile("mail.jornaldavolta.sb", "enviado-2158-viana.eml").ok, true);
+  await explain("mail.jornaldavolta.sb", "enviado-2158-viana.eml", "Helena avisou Carlos sobre Lia");
   assert.ok(game.discoveredClues.has("helena_betrayal"));
 
   assert.equal(game.crackHash("hash_clara_ops", "BAIXADA14").ok, true);
-  assert.equal(game.readServerFile("srv-clara-ops.sb", "tabela_zero.db").ok, true);
+  await explain("srv-clara-ops.sb", "tabela_zero.db", "A tabela_zero tem 14 registros expurgados");
 
   // 11. Divert Draga Maré-IX to save Lia
   const rescue = game.spoofAisDivert();
@@ -228,7 +237,7 @@ test("Commercial content scale: 100+ passive voices, 16 random events, 8 multi-s
   assert.ok(g.unpinnedEvidence.includes("lia_sos_decoded"));
 });
 
-test("Mural: free hypotheses, real sources, incomplete chains and a permanent single award", () => {
+test("Mural: free hypotheses, real sources, incomplete chains and a permanent single award", async () => {
   const g = new Game();
   g.startCampaign("forense");
   const chapter = deductionChaptersCatalog[1];
@@ -241,6 +250,8 @@ test("Mural: free hypotheses, real sources, incomplete chains and a permanent si
   };
   const revision = source("revisao.txt");
   const pub = source("publicacao.txt");
+  assert.equal(g.pinEvidenceId(g.pinCards.find(c => c.id === pub)), undefined);
+  assert.equal((await g.discuss("Lia revisou a planilha, mas Plantão-2 publicou a nota", [revision, pub])).length, 2);
   g.pinCard({ id: "note", title: "revisao.txt", category: "nota", source: "estacao-local", excerpt: "revisao_lia" });
   assert.equal(g.addPinLink("note", pub).chapter, null);
   assert.equal(g.matchingWire(first), undefined);
@@ -267,6 +278,7 @@ test("Mural: free hypotheses, real sources, incomplete chains and a permanent si
 test("Mural: earlier saves retain solved chapters, manually placed cards and threads", () => {
   const original = new Game();
   const save = JSON.parse(original.checkpoint());
+  delete save.archivedCards;
   save.pinCards = [
     { id: "card_briefing", x: 24, y: 24, category: "prova", title: "Contrato" },
     { id: "note_1", x: 460, y: 72, category: "nota", title: "Minha ideia" },

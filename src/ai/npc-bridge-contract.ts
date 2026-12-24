@@ -1,4 +1,4 @@
-import type { NpcTurnRequest, NpcTurnResponse } from "./npc-contracts.ts";
+import type { EngineTurn, NpcTurnResponse } from "./npc-contracts.ts";
 
 export const npcBridgeEvent = "dossie:npc-reply";
 export const npcBridgeStatus = "dossie:npc-status";
@@ -103,7 +103,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 export type NativeNpcTurn = {
   type: typeof npcBridgeTurn;
   id: string;
-  request: NpcTurnRequest;
+  request: EngineTurn;
   model?: string;
 };
 

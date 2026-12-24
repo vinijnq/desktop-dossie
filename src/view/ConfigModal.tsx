@@ -259,7 +259,7 @@ export function ConfigModal({
                     <h3>Conversas com personagens</h3>
                     <p className="muted-note">
                       Os personagens respondem mesmo sem internet. Com a OpenRouter, o modelo
-                      improvisa respostas seguindo as regras do caso.
+                      improvisa respostas e confere suas hipóteses com Íris usando o histórico recente e as fontes selecionadas.
                     </p>
                   </div>
                   <button
