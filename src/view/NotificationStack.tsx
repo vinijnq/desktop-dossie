@@ -85,7 +85,7 @@ export function NotificationStack({
             aria-label="Dispensar notificação"
             onClick={() => onDismiss(n.id)}
           >
-            ×
+            <Icon app="fechar" />
           </button>
         </div>
       ))}

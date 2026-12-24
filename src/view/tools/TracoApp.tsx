@@ -41,7 +41,7 @@ export function TracoApp({
   const logsB = game.unlockedServers.has(corrB) ? game.machines[corrB].state.log : [];
 
   return (
-    <div className="noir-app traco-app">
+    <div className="noir-app traco-app dark-surface">
       <div className="trc-topbar">
         <div className="tool-topbar-group">
           <span className="trc-wordmark">TRAÇO · NTP/SIEM</span>

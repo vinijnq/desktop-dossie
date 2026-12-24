@@ -93,7 +93,7 @@ function ClueButton({
    ----------------------------------------------------------- */
 function JanelaSite({ site, game, records, query, setQuery, onPin, onUnlockClue, onToggleArchive }: SiteProps) {
   return (
-    <div className="site-light s-janela">
+    <div className="site-light light-surface s-janela">
       <div className="jan-govbar">
         <span>Prefeitura de Santa Bruma</span>
         <span>Acesso à informação</span>
@@ -182,7 +182,7 @@ function JanelaSite({ site, game, records, query, setQuery, onPin, onUnlockClue,
 function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
   const [lead, ...rest] = [...records].sort((a, b) => (b.minDay ?? 0) - (a.minDay ?? 0));
   return (
-    <div className="site-light s-jornal">
+    <div className="site-light light-surface s-jornal">
       <header className="jrv-masthead">
         <div className="jrv-dateline">
           <span>Santa Bruma, dia {game.day}</span>
@@ -273,7 +273,7 @@ function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue 
    ----------------------------------------------------------- */
 function ChuvaSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
   return (
-    <div className="site-light s-chuva">
+    <div className="site-light light-surface s-chuva">
       <header className="chv-header">
         <div>
           <strong>Arquivo da Chuva</strong>
@@ -387,7 +387,7 @@ function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: 
   }
 
   return (
-    <div className="site-dark s-ais">
+    <div className="site-dark dark-surface s-ais">
       <header className="ais-bar">
         <div className="ais-title">
           <strong>AIS PortoBR</strong>
@@ -518,7 +518,7 @@ function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: 
    ----------------------------------------------------------- */
 function MareVivaSite({ site, game, records, query, setQuery, onPin, onUnlockClue, onOpenDevTools }: SiteProps) {
   return (
-    <div className="site-light s-mareviva">
+    <div className="site-light light-surface s-mareviva">
       <header className="mv-header">
         <div className="mv-logo">
           <svg width="42" height="32" viewBox="0 0 42 32" fill="none" aria-hidden="true">
@@ -583,7 +583,7 @@ function MareVivaSite({ site, game, records, query, setQuery, onPin, onUnlockClu
    ----------------------------------------------------------- */
 function CaisEscuroSite({ site, game, records, query, setQuery, onPin, onUnlockClue, openApp }: SiteProps) {
   return (
-    <div className="site-dark s-cais">
+    <div className="site-dark dark-surface s-cais">
       <header className="bbs-head">
         <h1><span aria-hidden="true">~/</span>cais-escuro</h1>
         <div className="bbs-nav">
@@ -638,7 +638,7 @@ function CaisEscuroSite({ site, game, records, query, setQuery, onPin, onUnlockC
    ----------------------------------------------------------- */
 function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
   return (
-    <div className="site-light s-nautica">
+    <div className="site-light light-surface s-nautica">
       <header className="nau-head">
         <div>
           <h1>Náutica &amp; Pesca</h1>
@@ -704,7 +704,7 @@ function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue
    ----------------------------------------------------------- */
 function SaudeSite({ site, game, records, query, setQuery, onPin, onUnlockClue, onToggleArchive }: SiteProps) {
   return (
-    <div className="site-light s-saude">
+    <div className="site-light light-surface s-saude">
       <div className="sau-topbar">
         <span>Secretaria Municipal de Saúde</span>
         <span>Direção Clínica: Dr. Otávio Lemos</span>
@@ -766,7 +766,7 @@ function SaudeSite({ site, game, records, query, setQuery, onPin, onUnlockClue, 
 function ClimaFarolSite({ site, game, records, onPin, onUnlockClue, openApp }: SiteProps) {
   const hasEspectro = game.ownedTools.has("espectro");
   return (
-    <div className="site-dark s-clima">
+    <div className="site-dark dark-surface s-clima">
       <header className="clm-head">
         <div>
           <strong>Estação meteorológica do Farol Velho</strong>
@@ -842,7 +842,7 @@ function WebmailSite({ site, game, records, query, setQuery, onPin, onUnlockClue
   const active = records.find((r) => r.id === selectedId) ?? records[0];
 
   return (
-    <div className="site-light s-webmail">
+    <div className="site-light light-surface s-webmail">
       <header className="wm-bar">
         <strong><Icon app="Mensagens" /> Correio de Santa Bruma</strong>
         <input

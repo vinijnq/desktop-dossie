@@ -3,6 +3,7 @@ import type { Game } from "../kernel";
 import type { WebsiteRecord } from "../case/types";
 import { websiteMap, websitesCatalog } from "../case/websites";
 import { Icon, type App } from "./icons";
+import { WindowTitle } from "./WindowChrome";
 import { buildFakeHtmlSource, NewTabPage, renderWebsite, SITE_META } from "./BrowserSites";
 
 const norm = (s: string) =>
@@ -184,6 +185,7 @@ export function BrowserApp({
 
   return (
     <div className="noir-app browser-app">
+      <WindowTitle>{siteMeta?.short ?? "Nova aba"}</WindowTitle>
       {/* Multi-Tab Strip */}
       <div className="wb-tabstrip" role="tablist" aria-label="Abas do navegador">
         {tabs.map((tab) => {
@@ -220,7 +222,7 @@ export function BrowserApp({
                 aria-label={`Fechar aba ${meta?.short ?? "Nova aba"}`}
                 onClick={(e) => closeTab(tab.id, e)}
               >
-                ×
+                <Icon app="fechar" />
               </button>
             </div>
           );
@@ -341,7 +343,7 @@ export function BrowserApp({
         <div className="wb-notice" role="status">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice("")} aria-label="Fechar aviso">
-            ×
+            <Icon app="fechar" />
           </button>
         </div>
       )}
@@ -435,7 +437,7 @@ export function BrowserApp({
 
       {/* Real Bottom DevTools Drawer */}
       {devOpen && site && (
-        <section className="wb-devtools" aria-label="DevTools do Navegador">
+        <section className="wb-devtools dark-surface" aria-label="DevTools do Navegador">
           <div className="wb-dt-bar">
             <div className="wb-dt-tabs" role="tablist">
               {(
@@ -463,7 +465,7 @@ export function BrowserApp({
               aria-label="Fechar DevTools"
               onClick={() => setDevOpen(false)}
             >
-              ×
+              <Icon app="fechar" />
             </button>
           </div>
 

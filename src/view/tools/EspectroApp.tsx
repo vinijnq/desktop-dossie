@@ -138,7 +138,7 @@ export function EspectroApp({
   }
 
   return (
-    <div className="noir-app espectro-app">
+    <div className="noir-app espectro-app dark-surface">
       <div className="esp-chassis-bar">
         <div className="tool-topbar-group">
           <span className="esp-stencil">ESPECTRO-4B</span>

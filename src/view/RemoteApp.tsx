@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Icon, type App } from "./icons";
-import { listKeys } from "./Menu";
+import { Item, listKeys } from "./Menu";
+import { AppMenu, WindowTitle } from "./WindowChrome";
 import { RichText } from "./RichText";
 import type { CharacterId } from "../kernel";
 import { characterMap } from "../case/characters";
@@ -330,6 +331,24 @@ export function RemoteApp({
 
   return (
     <div className="noir-app remote-app connected">
+      <WindowTitle>{device.label}</WindowTitle>
+      <AppMenu label="Sessão">
+        {device.contacts.map((c) => (
+          <Item
+            key={c.character}
+            checked={c.character === contactId}
+            onClick={() => {
+              game.thread(device.id, c.character).unread = false;
+              setView({ device: device.id, contact: c.character });
+              update();
+            }}
+          >
+            {c.savedAs ?? characterMap[c.character].name}
+          </Item>
+        ))}
+        <hr />
+        <Item onClick={() => setView({ device: null, contact: null })}>Desconectar</Item>
+      </AppMenu>
       <div className="remote-bar">
         <span className="remote-live" aria-hidden="true" />
         <span className="remote-where">

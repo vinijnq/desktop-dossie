@@ -1,6 +1,7 @@
 import React, { useSyncExternalStore } from "react";
 import { Icon, type App } from "./icons";
-import { listKeys } from "./Menu";
+import { Item, listKeys } from "./Menu";
+import { AppMenu, WindowTitle } from "./WindowChrome";
 import type { CharacterId } from "../kernel";
 import { charactersCatalog } from "../case/characters";
 import { threadKey } from "../case/devices";
@@ -54,6 +55,26 @@ export function CommsApp({
 
   return (
     <div className="noir-app comms-app">
+      <WindowTitle>{npc.name}</WindowTitle>
+      <AppMenu label="Conversa">
+        {contacts.map((c) => (
+          <Item
+            key={c.id}
+            checked={c.id === npc.id}
+            onClick={() => {
+              onSelectContact(c.id);
+              game.npcs[c.id].unread = false;
+              update();
+            }}
+          >
+            {c.name}
+          </Item>
+        ))}
+        <hr />
+        <Item icon={<Icon app="config" />} onClick={openConfig}>
+          Respostas por IA…
+        </Item>
+      </AppMenu>
       <div className="comms-split">
         <div className="contacts-pane">
           <aside className="contact-list" aria-label="Contatos" onKeyDown={listKeys}>

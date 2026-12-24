@@ -17,15 +17,24 @@ import { dayBeats, deductionChaptersCatalog, sideGigsCatalog } from "../case/gig
 import { AudioSettings, FontSizeButton } from "./Preferences";
 import { ProfileArt, ThoughtArt } from "./StationArt";
 import { Icon, type App } from "./icons";
-import { listKeys } from "./Menu";
+import { Item, listKeys } from "./Menu";
+import { AppMenu, WindowTitle } from "./WindowChrome";
 import { isNpcModel } from "../ai/npc-bridge-contract";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { saveStoredOpenRouterPrefs } from "./openrouter-storage";
 import { RichText } from "./RichText";
 import { VoicePlayButton } from "./VoiceControls";
 
+const sheetTabs = {
+  skills: "16 Vozes",
+  thoughts: "Gabinete de Ideias",
+  desk: "Mesa & Consumíveis",
+  lore: "Minha História",
+};
+type SheetTab = keyof typeof sheetTabs;
+
 export function RpgSheetApp({ game, update }: { game: Game; update: () => void }) {
-  const [tab, setTab] = useState<"skills" | "thoughts" | "desk" | "lore">("skills");
+  const [tab, setTab] = useState<SheetTab>("skills");
   const [selectedThoughtId, setSelectedThoughtId] = useState<ThoughtId | null>(null);
   const [notice, setNotice] = useState("");
   const profile = archetypeMap[game.archetype];
@@ -43,41 +52,25 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
 
   return (
     <div className="noir-app rpg-app">
-      <div className="panel-bar">
-        <span>
-          Nível <strong>{game.level}</strong> · XP <strong>{game.xp}/{game.level * 100}</strong> · Pontos:{" "}
-          <strong className="accent-num">{game.skillPoints}</strong>
-        </span>
-        <div className="subtabs">
+      <WindowTitle>{sheetTabs[tab]}</WindowTitle>
+      <AppMenu label="Ir">
+        {(Object.keys(sheetTabs) as SheetTab[]).map((id) => (
+          <Item key={id} checked={tab === id} onClick={() => setTab(id)}>
+            {sheetTabs[id]}
+          </Item>
+        ))}
+      </AppMenu>
+      <div className="subtabs">
+        {(Object.keys(sheetTabs) as SheetTab[]).map((id) => (
           <button
+            key={id}
             type="button"
-            className={"subtab" + (tab === "skills" ? " active" : "")}
-            onClick={() => setTab("skills")}
+            className={"subtab" + (tab === id ? " active" : "")}
+            onClick={() => setTab(id)}
           >
-            16 Vozes
+            {sheetTabs[id]}
           </button>
-          <button
-            type="button"
-            className={"subtab" + (tab === "thoughts" ? " active" : "")}
-            onClick={() => setTab("thoughts")}
-          >
-            Gabinete de Ideias
-          </button>
-          <button
-            type="button"
-            className={"subtab" + (tab === "desk" ? " active" : "")}
-            onClick={() => setTab("desk")}
-          >
-            Mesa &amp; Consumíveis
-          </button>
-          <button
-            type="button"
-            className={"subtab" + (tab === "lore" ? " active" : "")}
-            onClick={() => setTab("lore")}
-          >
-            Minha História
-          </button>
-        </div>
+        ))}
       </div>
 
       {notice && (
@@ -86,6 +79,7 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
         </div>
       )}
 
+      <div className="app-page">
       {tab === "skills" && (
         <div className="attr-ledger">
           {attributes.map((attr) => (
@@ -473,6 +467,15 @@ export function RpgSheetApp({ game, update }: { game: Game; update: () => void }
           </div>
         </article>
       )}
+      </div>
+      <div className="status-bar">
+        <span>
+          Nível <strong>{game.level}</strong>, XP <strong>{game.xp}/{game.level * 100}</strong>
+        </span>
+        <span>
+          Pontos para distribuir: <strong className="accent-num">{game.skillPoints}</strong>
+        </span>
+      </div>
     </div>
   );
 }
@@ -488,7 +491,7 @@ export function FluxoMental({
 }) {
   const pendingMonologues = game.queuedMonologues.length;
   return (
-    <aside className="flux-sidebar" aria-label="Fluxo Mental">
+    <aside className="flux-sidebar dark-surface" aria-label="Fluxo Mental">
       <div className="flux-head">
         <div>
           <strong>Fluxo Mental</strong>
@@ -562,7 +565,7 @@ export function FluxoMental({
       <div className="flux-stream">
         {game.flux.map((entry) => {
           const sdef = entry.skill ? skillMap[entry.skill] : undefined;
-          const color = sdef ? attributeMap[sdef.attribute].color : "#98a0a8";
+          const color = sdef ? attributeMap[sdef.attribute].color : "var(--muted)";
           const cleanTitle = entry.title.replace(/^\[([^\]]+)\]\s*/, "$1 — ").replace(/ — $/, "");
           return (
             <article key={entry.id} className={"flux-item " + entry.kind}>
@@ -617,6 +620,7 @@ export function ContractApp({
   loadFromSlot,
   resume,
   restart,
+  advance,
   update,
   openApp,
   openConfig,
@@ -632,6 +636,7 @@ export function ContractApp({
   loadFromSlot: (slot: "autosave" | "slot1" | "slot2" | "slot3") => void;
   resume: () => void;
   restart: () => void;
+  advance: () => void;
   update: () => void;
   openApp: (a: App) => void;
   openConfig?: () => void;
@@ -644,7 +649,7 @@ export function ContractApp({
     const profile = archetypes.find((a) => a.id === selectedArch)!;
     return (
       <div className="noir-app contract-intro">
-        <article className="case-brief">
+        <article className="case-brief dark-surface">
           <figure>
             <img src="./assets/evidence_pier4.jpg" alt="Cais 4 sob chuva em Santa Bruma" />
             <figcaption>Cais 4, Santa Bruma <time dateTime="23:47">23h47</time></figcaption>
@@ -734,7 +739,7 @@ export function ContractApp({
               </button>
             )}
             {openConfig && (
-              <button type="button" className="intro-config-btn" onClick={openConfig}>
+              <button type="button" className="btn-ghost" onClick={openConfig}>
                 <Icon app="config" /> Configurar IA (OpenRouter)
               </button>
             )}
@@ -746,6 +751,21 @@ export function ContractApp({
 
   return (
     <div className="noir-app contract-dashboard">
+      <WindowTitle>{`Dia ${game.day}, ${game.phase}`}</WindowTitle>
+      <AppMenu label="Partida">
+        <Item keys="Ctrl+S" onClick={checkpoint}>Salvar no Slot 1</Item>
+        <Item onClick={() => saveToSlot("slot2")}>Salvar no Slot 2</Item>
+        <Item onClick={() => saveToSlot("slot3")}>Salvar no Slot 3</Item>
+        <hr />
+        {(["autosave", "slot1", "slot2", "slot3"] as const).map((id) => (
+          <Item key={id} disabled={!slots[id]} onClick={() => loadFromSlot(id)}>
+            Carregar {id === "autosave" ? "automático" : "Slot " + id.slice(-1)}
+          </Item>
+        ))}
+        <hr />
+        <Item onClick={advance}>Avançar turno</Item>
+        <Item onClick={restart}>Recomeçar caso…</Item>
+      </AppMenu>
       <div className="desk-grid">
         <CaseReport game={game} openApp={openApp} openBills={openBills} />
         <div className="desk-work">
@@ -758,6 +778,7 @@ export function ContractApp({
             </button>
             <FontSizeButton game={game} update={update} />
           </div>
+          <div className="desk-page">
           {preferences ? (
             <StationPreferences game={game} update={update} openConfig={openConfig} restart={restart} />
           ) : (
@@ -781,6 +802,7 @@ export function ContractApp({
               </div>
             </>
           )}
+          </div>
         </div>
       </div>
       <footer className="desk-actions">
@@ -791,10 +813,7 @@ export function ContractApp({
           <button
             type="button"
             className="btn-ghost"
-            onClick={() => {
-              game.advancePhase("Descanso / Avanço manual de turno");
-              update();
-            }}
+            onClick={advance}
           >
             Avançar Turno ({game.phase} →{" "}
             {game.phaseIndex < 2

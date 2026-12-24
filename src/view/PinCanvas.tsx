@@ -5,7 +5,12 @@ import { RichText } from "./RichText";
 
 type Props = {
   game: Game;
-  zoom: number;
+  // The size that fits the window, times what the player asked for.
+  scale: number;
+  onZoom: (factor: number) => void;
+  selected?: string;
+  // Confirmed threads; the others are still guesses.
+  proven: ReadonlySet<string>;
   reveal: { id: string } | null;
   start: PinCard | null;
   trace?: PinLink;
@@ -16,26 +21,29 @@ type Props = {
 };
 
 type Point = { x: number; y: number };
-const pin = (card: PinCard) => ({ x: card.x + 99, y: card.y + 9 });
+// Cards are 210 wide with the pin centred near the top edge.
+const pin = (card: PinCard) => ({ x: card.x + 105, y: card.y + 6 });
+
+export function boardExtent(cards: readonly PinCard[]) {
+  return {
+    width: Math.max(760, ...cards.map((c) => c.x + 240)),
+    height: Math.max(520, ...cards.map((c) => c.y + 260)),
+  };
+}
 
 function thread(a: Point, b: Point) {
-  const sag = Math.min(54, Math.hypot(b.x - a.x, b.y - a.y) * .12);
+  const sag = Math.min(40, Math.hypot(b.x - a.x, b.y - a.y) * .09);
   return `M${a.x} ${a.y} Q${(a.x + b.x) / 2} ${(a.y + b.y) / 2 + sag} ${b.x} ${b.y}`;
 }
 
-function Paper({ card, game }: { card: PinCard; game: Game }) {
+export function cardPhoto(card: PinCard, game: Game) {
+  if (card.id === "card_client") return "portrait_helena";
   const clue = game.pinEvidenceId(card);
-  const photo = clue && (clue !== "briefing_helena" || card.id === "card_briefing") && evidence[clue].photo;
-  if (card.id === "card_client") {
-    return (
-      <div className="press-card">
-        <small>Jornal da Volta</small>
-        <div><img src="./assets/portrait_helena.jpg" alt="" />
-          <span><strong>{card.title}</strong>Editora-chefe</span>
-        </div>
-      </div>
-    );
-  }
+  return clue && (clue !== "briefing_helena" || card.id === "card_briefing") ? evidence[clue].photo : undefined;
+}
+
+function Paper({ card, game }: { card: PinCard; game: Game }) {
+  const photo = cardPhoto(card, game);
   if (photo) {
     return (
       <div className={"pin-photo" + (photo.startsWith("portrait") ? " portrait" : "")}>
@@ -46,7 +54,7 @@ function Paper({ card, game }: { card: PinCard; game: Game }) {
     );
   }
   return (
-    <div className={"pin-slip " + card.category + (card.id === "card_farewell" ? " farewell" : "")}>
+    <div className={"pin-slip " + (card.id === "card_farewell" ? "chat" : card.category)}>
       <small>{card.source}</small>
       <strong>{card.title}</strong>
       <p><RichText text={card.excerpt} /></p>
@@ -54,28 +62,28 @@ function Paper({ card, game }: { card: PinCard; game: Game }) {
   );
 }
 
-export function PinCanvas({ game, zoom, reveal, start, trace, tack, connect, openCard, update }: Props) {
+export function PinCanvas({ game, scale, onZoom, selected, proven, reveal, start, trace, tack, connect, openCard, update }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
-  const [base, setBase] = useState(1);
   const [preview, setPreview] = useState<{ card: PinCard; end: Point } | null>(null);
   const [dragged, setDragged] = useState("");
   const [hover, setHover] = useState("");
-  const scale = base * zoom;
   const cards = game.pinCards;
   const byId = new Map(cards.map((card) => [card.id, card]));
-  const width = Math.max(750, ...cards.map((c) => c.x + 228));
-  const height = Math.max(508, ...cards.map((c) => c.y + 238));
+  const { width, height } = boardExtent(cards);
 
+  // Pinching and Ctrl plus the wheel zoom the board, never the desktop.
+  const zoomBy = useRef(onZoom);
+  zoomBy.current = onZoom;
   useLayoutEffect(() => {
     const el = viewport.current!;
-    const resize = () => {
-      if (el.clientWidth) setBase(Math.min(1, el.clientWidth / 750));
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoomBy.current(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 300));
     };
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(el);
-    return () => observer.disconnect();
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
   }, []);
 
   useLayoutEffect(() => {
@@ -86,7 +94,7 @@ export function PinCanvas({ game, zoom, reveal, start, trace, tack, connect, ope
     target?.scrollIntoView({ block: "center", inline: "center" });
   }, [reveal]);
 
-  // The cork scrolls as a single plane. A zoom change keeps the same point
+  // The board scrolls as a single plane. A zoom change keeps the same point
   // under the center of the viewport instead of jumping back to the top.
   const previousScale = useRef(scale);
   useLayoutEffect(() => {
@@ -155,18 +163,17 @@ export function PinCanvas({ game, zoom, reveal, start, trace, tack, connect, ope
               if (!a || !b) return null;
               const d = thread(pin(a), pin(b));
               return (
-                <g key={link.id}>
+                <g key={link.id} className={proven.has(link.id) ? "proven" : ""}>
                   <path d={d} className="yarn-shadow" />
                   <path d={d} className="yarn" />
-                  <path d={d} className="yarn-twist" />
                 </g>
               );
             })}
           </svg>
           {cards.map((card, i) => (
-            <div className={"pin-card" + (start === card ? " wiring-source" : "") + (dragged === card.id ? " moving" : "")}
+            <div className={"pin-card" + (start === card ? " wiring-source" : "") + (selected === card.id ? " selected" : "") + (dragged === card.id ? " moving" : "")}
               key={card.id} data-pin={card.id} role="group" aria-label={card.title} tabIndex={0}
-              style={{ left: card.x, top: card.y, transform: `rotate(${[-2, -4, 3.5, 2, -2.5, 1][i % 6]}deg)` }}
+              style={{ left: card.x, top: card.y, transform: `rotate(${[-1.2, 0.8, 1.4, -0.7, 1, -1.5][i % 6]}deg)` }}
               onPointerDown={(e) => drag(e, card)}
               onPointerEnter={() => setHover(card.id)}
               onPointerLeave={() => setHover("")}
@@ -206,9 +213,8 @@ export function PinCanvas({ game, zoom, reveal, start, trace, tack, connect, ope
               if (!a || !b) return null;
               const d = thread(pin(a), pin(b));
               return (
-                <g key={link.id}>
+                <g key={link.id} className={proven.has(link.id) ? "proven" : ""}>
                   <path d={d} className="yarn" />
-                  <path d={d} className="yarn-twist" />
                 </g>
               );
             })}

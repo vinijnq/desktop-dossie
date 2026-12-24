@@ -118,19 +118,22 @@ export function DiceOverlay({
 
   return (
     <div
-      className="dice-toast"
+      className="dice-toast dark-surface"
       role="status"
       aria-live="polite"
       style={{ ["--roll-ink" as string]: color }}
     >
-      <div className="dice-spine" aria-hidden="true" />
-      <div className="dice-body">
-        <div className="dice-toast-head">
-          <strong style={{ color }}>{sdef.name} · Teste 2d6</strong>
-          <button type="button" className="btn-mini" onClick={onClose} aria-label="Fechar rolagem">
-            ×
+      <div className="title">
+        <span className="title-text" style={{ color }}>{sdef.name}: teste 2d6</span>
+        <div className="controls">
+          <button type="button" className="close" onClick={onClose} aria-label="Fechar rolagem">
+            <svg width="10" height="10" viewBox="0 0 10 10">
+              <path d="M.5 .5l9 9M9.5 .5l-9 9" stroke="currentColor" />
+            </svg>
           </button>
         </div>
+      </div>
+      <div className="dice-body">
         <div className="dice-row">
           <DieFace value={shown[0]} rolling={!done} />
           <span className="dice-op">+</span>

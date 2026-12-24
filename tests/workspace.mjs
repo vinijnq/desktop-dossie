@@ -31,7 +31,7 @@ export async function checkWorkspace(page) {
     const frame = await front.boundingBox();
     const dockBox = await page.locator(".dock-bar").boundingBox();
     assert.ok(frame.x >= 0 && frame.x + frame.width <= page.viewportSize().width);
-    assert.ok(frame.y >= 36 && frame.y + frame.height <= dockBox.y);
+    assert.ok(frame.y >= 0 && frame.y + frame.height <= dockBox.y);
   }
 
   await page.setViewportSize({ width: 1380, height: 840 });
@@ -82,7 +82,7 @@ export async function checkWorkspace(page) {
   assert.ok(await focused(rows.nth(1)));
   await key("Home");
   await key("Enter");
-  await rows.first().click({ button: "right", position: { x: 185, y: 28 } });
+  await rows.first().click({ button: "right", position: { x: 185, y: 12 } });
   await key("ArrowDown");
   const fix = menu.getByRole("menuitem", { name: "Fixar no Mural" });
   assert.ok(await focused(fix));
@@ -126,7 +126,7 @@ export async function checkWorkspace(page) {
   await key("Alt+2");
   await key("Alt+[");
   const left = await front.boundingBox();
-  assert.ok(left.x + left.width < right.x);
+  assert.ok(left.x + left.width <= right.x);
   const selected = page.locator('.win[aria-label="Arquivos"] .file-row[aria-pressed="true"]');
   assert.match(await selected.textContent(), /contrato-helena/);
   await fits();
@@ -188,8 +188,7 @@ export async function checkWorkspace(page) {
   await key("Alt+q");
   assert.equal(await front.getAttribute("aria-label"), "Mensagens");
   await key("Alt+b");
-  await key("End");
-  assert.ok(await focused(menu.getByRole("menuitemcheckbox", { name: "Layout compacto" })));
+  await page.keyboard.type("layout");
   await key("Enter");
   await page.locator(".desktop.compact").waitFor();
   await dock("Contrato");
@@ -198,8 +197,69 @@ export async function checkWorkspace(page) {
     await dock(app);
     await fits();
     await snap("fonte-grande-" + app);
+    if (app === "Arquivos") {
+      const size = await front.locator(".doc-pre").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      assert.ok(size >= 16, "The large font reaches the text being read");
+    }
   }
   await page.reload();
   await page.locator(".desktop.compact").waitFor();
+
+  // The desktop itself: icons, start menu, menu bar, snapping and appearance.
+  await page.setViewportSize({ width: 1380, height: 840 });
+  await front.getByRole("button", { name: /Aceitar Contrato/ }).click();
+  await front.locator(".thread-pane").waitFor();
+  await page.locator(".flux-sidebar").waitFor();
+  await key("Alt+f");
+  await key("F10");
+  assert.ok(await focused(menu.getByRole("menuitemradio").or(menu.getByRole("menuitemcheckbox")).first()));
+  await key("ArrowRight");
+  await page.getByRole("menu", { name: "Exibir" }).waitFor();
+  await key("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
+
+  const bar = await front.locator(".title").boundingBox();
+  await page.mouse.move(bar.x + 250, bar.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(700, 300, { steps: 3 });
+  await page.mouse.move(1379, 300, { steps: 3 });
+  await page.locator(".snap-ghost").waitFor();
+  await page.mouse.up();
+  const snapped = await front.boundingBox();
+  assert.ok(Math.abs(snapped.x - 690) < 2 && Math.abs(snapped.width - 690) < 2, "Snapped to the right half");
+
+  await page.getByRole("button", { name: "Mostrar área de trabalho" }).click();
+  assert.equal(await front.count(), 0);
+  await snap("area-de-trabalho");
+  await page.locator(".desk-icons").getByRole("button", { name: "Terminal" }).dblclick();
+  await front.getByLabel("Comando do terminal").waitFor();
+
+  await key("Alt+b");
+  await page.keyboard.type("contrato-helena");
+  await snap("iniciar-busca");
+  await key("Enter");
+  await front.locator(".inspector-head h3").getByText("contrato-helena.txt").waitFor();
+
+  await key("Alt+b");
+  await page.keyboard.type("configura");
+  await key("Enter");
+  const settings = page.getByRole("dialog", { name: "Configurações e OpenRouter" });
+  await settings.getByRole("button", { name: "Aparência" }).click();
+  await settings.getByLabel("Escura", { exact: true }).check();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.appearance), "escuro");
+  await snap("aparencia");
+  await settings.getByRole("button", { name: "Concluir" }).click();
+
+  // Starting over erases the case, so it asks first.
+  await dock("Contrato");
+  await front.getByRole("button", { name: "Partida", exact: true }).click();
+  await menu.getByRole("menuitem", { name: /Recomeçar caso/ }).click();
+  const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+  await confirm.getByRole("button", { name: "Cancelar" }).click();
+  await front.locator(".case-report").waitFor();
+  await front.getByRole("button", { name: "Partida", exact: true }).click();
+  await menu.getByRole("menuitem", { name: /Recomeçar caso/ }).click();
+  await confirm.getByRole("button", { name: "Apagar e recomeçar" }).click();
+  await front.getByText("O Arquivo que Sumiu").waitFor();
   console.log("Janelas, teclado, menus, fixação no Mural e layout compacto: OK.");
 }

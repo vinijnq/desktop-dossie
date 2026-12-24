@@ -97,7 +97,7 @@ export function ComparadorApp({
   const changedCount = current.lines.filter((l) => l.changed).length;
 
   return (
-    <div className="noir-app comparador-app">
+    <div className="noir-app comparador-app light-surface">
       <div className="cmp-topbar">
         <div className="tool-topbar-group">
           <span className="cmp-wordmark">Comparador Forense</span>
