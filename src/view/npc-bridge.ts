@@ -1,4 +1,4 @@
-import type { NpcEngine, NpcHistoryEntry, NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
+import type { NpcEngine, NpcHistoryEntry, EngineTurn, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
   defaultOpenRouterModel,
   isNpcModel,
@@ -53,7 +53,8 @@ export function subscribeNativeNpcBridge(listener: () => void) {
 const trimHistory = (history: readonly NpcHistoryEntry[], limit: number) =>
   history.slice(-limit).map(({ from, text, time }) => ({ from, text: text.slice(0, 600), time }));
 
-function sanitizeRequest(request: NpcTurnRequest): NpcTurnRequest {
+function sanitizeRequest(request: EngineTurn): EngineTurn {
+  if ("kind" in request) return request;
   return {
     ...request,
     playerMessage: request.playerMessage.slice(0, 600),
@@ -83,7 +84,7 @@ function initLocalHttpBridge() {
       hasEnvKey,
       configurable: true,
       engineFor: (modelOverride, apiKeyOverride) => ({
-        async respond(request: NpcTurnRequest): Promise<NpcTurnResponse> {
+        async respond(request: EngineTurn): Promise<NpcTurnResponse> {
           const key = (apiKeyOverride ?? loadStoredOpenRouterKey()).trim();
           const model =
             modelOverride && isNpcModel(modelOverride) ? modelOverride : currentModel;
@@ -178,7 +179,7 @@ export function initNativeNpcBridge() {
   let nextId = 0;
   let syncedInitialKey = false;
 
-  function respond(request: NpcTurnRequest, model?: string): Promise<NpcTurnResponse> {
+  function respond(request: EngineTurn, model?: string): Promise<NpcTurnResponse> {
     return new Promise((resolve, reject) => {
       const id = `${sessionId}-${++nextId}`;
       const timeout = setTimeout(() => pendingTurns.get(id)?.(null), 12_000);

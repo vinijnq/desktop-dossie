@@ -345,7 +345,7 @@ function Desktop() {
       const deltaMs = Math.min(1_500, Math.max(0, now - lastTick));
       lastTick = now;
       const g = gameRef.current;
-      if (!g.started || g.ending || modalOpenRef.current) return;
+      if (!g.started || g.ending || modalOpenRef.current || document.querySelector(".iris-dialog[open]")) return;
 
       const busy = new Set(Object.keys(pendingRepliesRef.current));
       const scheduledBefore = g.scheduledComms.length;

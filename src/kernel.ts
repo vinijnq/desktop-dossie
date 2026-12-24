@@ -1,3 +1,4 @@
+import { sources, type InvestigatorTurn } from "./ai/investigator.ts";
 import { evidence, isEvidence, type Finding } from "./case/board.ts";
 import {
   archetypeMap,
@@ -217,6 +218,7 @@ export type NpcRuntime = {
 export type ScheduledCommsItem =
   | {
       kind: "unlock_contact";
+      triggered?: boolean;
       id: string;
       character: CharacterId;
       remainingMs: number;
@@ -566,6 +568,10 @@ export class Game {
 
   // Evidence board
   pinCards: PinCard[] = [];
+  archivedCards: PinCard[] = [];
+  examined = new Set<string>();
+  investigatorHistory: NpcHistoryEntry[] = [];
+  investigating = false;
   pinLinks: PinLink[] = [];
   solvedChapters = new Set<string>();
   finalDelivery: {
@@ -886,18 +892,12 @@ export class Game {
       kind: "passive",
       skill: def.signatureSkill,
       title: `${def.epithet} · Expediente Aberto`,
-      text: `Helena pagou R$ 300 adiantado e jogou o celular de Lia Vidal na sua mesa. Leia 'sobre-mim-sala-304.txt' em Arquivos ou abra o monólogo interno acima quando quiser discutir com sua própria cabeça.`,
-    });
-    this.pushFlux({
-      kind: "passive",
-      skill: "paranoia",
-      title: "Retainer recebido (R$ 300)",
-      text: "Helena Prado pagou adiantado e colocou o celular de uma mulher desaparecida na sua mesa. Abra os arquivos locais, o Navegador e o Celular de Lia no Acesso Remoto.",
+      text: `Helena pagou R$ 300 adiantado e jogou o celular de Lia Vidal na sua mesa. Comece em Arquivos. Converse com Íris no Mural sobre o que descobriu.`,
     });
     this.queueMonologue(`mono_awake_${this.archetype}`);
     this.queueMonologue("mono_dinheiro_dignidade");
     this.scheduleInitialDay1Arrivals(rng);
-    this.pingCooldownMs = 14_000;
+    this.pingCooldownMs = 60_000;
   }
 
   private scheduleInitialDay1Arrivals(rng: () => number = Math.random) {
@@ -1032,9 +1032,15 @@ export class Game {
     }
   }
 
-  private accelerateStaggeredContacts(
+  private deliverPhaseContact() {
+    const due = STAGGERED_DAY1_ARRIVALS.find(spec =>
+      !this.unlockedNpcs.has(spec.character) && (this.day > spec.autoArriveOnDay ||
+        (this.day === spec.autoArriveOnDay && this.phaseIndex >= phases.indexOf(spec.autoArriveOnPhase))));
+    if (due) this.deliverContactOpening(due.character, { immediateAllInitial: true });
+  }
+
+  private triggerIntroductions(
     ctx: { clueId?: string; site?: string; server?: ServerId },
-    rng: () => number = Math.random,
   ) {
     for (const item of this.scheduledComms) {
       if (item.kind !== "unlock_contact") continue;
@@ -1044,8 +1050,9 @@ export class Game {
         (ctx.clueId && spec.accelerateOnClues?.includes(ctx.clueId)) ||
         (ctx.site && spec.accelerateOnSites?.includes(ctx.site)) ||
         (ctx.server && spec.accelerateOnServers?.includes(ctx.server));
-      if (matched && item.remainingMs > 3_200) {
-        item.remainingMs = randomIntRange(1_500, 3_200, rng);
+      if (matched && !item.triggered) {
+        item.triggered = true;
+        item.remainingMs = Math.min(item.remainingMs, 9_000);
       }
     }
   }
@@ -1088,7 +1095,16 @@ export class Game {
     this.scheduledComms = [];
     const dueItems: ScheduledCommsItem[] = [];
 
+    // Only one new conversation at a time. A phase change remains a fallback.
+    let waiting = [...this.unlockedNpcs].some(id => id !== "helena" && id !== "joana" && this.npcs[id].unread);
     for (const item of queue) {
+      if (item.kind === "unlock_contact") {
+        if (!item.triggered || waiting || opts?.viewing || opts?.busyThreads?.size) {
+          this.scheduledComms.push(item);
+          continue;
+        }
+        waiting = true;
+      }
       item.remainingMs -= deltaMs;
       if (item.remainingMs <= 0) {
         dueItems.push(item);
@@ -1100,7 +1116,7 @@ export class Game {
     for (const item of dueItems) {
       if (item.kind === "unlock_contact") {
         if (!this.unlockedNpcs.has(item.character)) {
-          this.deliverContactOpening(item.character, { rng });
+          this.deliverContactOpening(item.character, { immediateAllInitial: true });
         }
         continue;
       }
@@ -1136,7 +1152,8 @@ export class Game {
         const ping = proactivePingsCatalog.find((p) => p.id === item.pingId);
         if (!ping) continue;
         const line = this.pingLine(item.character);
-        if (opts?.busyThreads?.has(threadKey(line, item.character))) {
+        if (opts?.busyThreads?.has(threadKey(line, item.character)) ||
+            (!ping.urgent && (waiting || opts?.viewing || this.thread(line, item.character).unread))) {
           item.remainingMs = 4_000;
           this.scheduledComms.push(item);
           continue;
@@ -1191,7 +1208,7 @@ export class Game {
             urgent: ping.urgent,
           });
         }
-        this.pingCooldownMs = randomIntRange(14_000, 24_000, rng);
+        this.pingCooldownMs = randomIntRange(60_000, 90_000, rng);
       }
     }
 
@@ -1210,6 +1227,7 @@ export class Game {
       };
       const eligible = proactivePingsCatalog.filter(
         (p) =>
+          (p.urgent || (!waiting && !opts?.viewing && !this.thread(this.pingLine(p.character), p.character).unread)) &&
           !this.triggeredPings.has(p.id) &&
           this.unlockedNpcs.has(p.character) &&
           !this.thread(this.pingLine(p.character), p.character).blocked &&
@@ -1563,11 +1581,12 @@ export class Game {
     for (const npc of charactersCatalog) {
       if (npc.unlockedByClue === clueId && !this.unlockedNpcs.has(npc.id)) {
         this.deliverContactOpening(npc.id, {
+          immediateAllInitial: npc.id !== "lia",
           urgent: npc.id === "lia" || npc.id === "viana" || npc.id === "dario",
         });
       }
     }
-    this.accelerateStaggeredContacts({ clueId });
+    this.triggerIntroductions({ clueId });
 
     // Unlock servers / sites naturally from clues
     if (clueId === "staging_hint" || clueId === "diff_r4_r5") {
@@ -1613,6 +1632,7 @@ export class Game {
       this.unlockedServers.add("term-mares.sb");
     }
     this.triggerPassiveChecks(`clue:${clueId}`);
+    if (this.pinLinks.length) this.checkChapters();
   }
 
   triggerRandomEvent(rng: () => number = Math.random): RandomEventDef | null {
@@ -1739,31 +1759,7 @@ export class Game {
 
     if (this.phaseIndex < 2) {
       this.phaseIndex += 1;
-      if (this.day === 1) {
-        if (this.phase === "Tarde") {
-          if (!this.unlockedNpcs.has("nina")) {
-            this.deliverContactOpening("nina", { immediateAllInitial: true });
-          }
-          const mauroItem = this.scheduledComms.find(
-            (i) => i.kind === "unlock_contact" && i.character === "mauro",
-          );
-          if (mauroItem && mauroItem.remainingMs > 2_200) {
-            mauroItem.remainingMs = randomIntRange(1_200, 2_200);
-          }
-        } else if (this.phase === "Noite") {
-          for (const cid of ["nina", "mauro"] as const) {
-            if (!this.unlockedNpcs.has(cid)) {
-              this.deliverContactOpening(cid, { immediateAllInitial: true });
-            }
-          }
-          const ruiItem = this.scheduledComms.find(
-            (i) => i.kind === "unlock_contact" && i.character === "rui",
-          );
-          if (ruiItem && ruiItem.remainingMs > 2_200) {
-            ruiItem.remainingMs = randomIntRange(1_200, 2_200);
-          }
-        }
-      }
+      this.deliverPhaseContact();
       // Nighttime perks & upgrades
       if (this.phase === "Noite") {
         this.queueMonologue("mono_cafe_madrugada");
@@ -1852,30 +1848,7 @@ export class Game {
 
     this.day += 1;
     this.phaseIndex = 0;
-    for (const cid of ["nina", "mauro", "rui"] as const) {
-      if (!this.unlockedNpcs.has(cid)) {
-        this.deliverContactOpening(cid, { immediateAllInitial: true });
-      }
-    }
-    if (this.day === 2 && !this.unlockedNpcs.has("tereza")) {
-      const terezaItem = this.scheduledComms.find(
-        (i) => i.kind === "unlock_contact" && i.character === "tereza",
-      );
-      if (terezaItem) {
-        if (terezaItem.remainingMs > 4_500) {
-          terezaItem.remainingMs = randomIntRange(2_500, 4_500);
-        }
-      } else {
-        this.scheduledComms.push({
-          kind: "unlock_contact",
-          id: "unlock-tereza",
-          character: "tereza",
-          remainingMs: randomIntRange(2_500, 4_500),
-        });
-      }
-    } else if (this.day >= 3 && !this.unlockedNpcs.has("tereza")) {
-      this.deliverContactOpening("tereza", { immediateAllInitial: true });
-    }
+    this.deliverPhaseContact();
     // Sleep recovers +1 Health (+1 extra if Cafeteira Elétrica installed)
     const morningHealth = this.officeUpgrades.has("cafeteira_mesa") ? 2 : 1;
     this.health = Math.min(this.maxHealth, this.health + morningHealth);
@@ -2351,11 +2324,11 @@ export class Game {
       if (id === "mail.jornaldavolta.sb") this.unlockClue("helena_mail_creds");
       if (id === "srv-clara-ops.sb") this.unlockClue("clara_ops_access");
       if (id === "term-mares.sb") this.unlockClue("mares_access");
-      this.accelerateStaggeredContacts({ server: id });
+      this.triggerIntroductions({ server: id });
       return { ok: true, message: `Conectado com sucesso em ${id} (${def.ip}).` };
     }
 
-    this.accelerateStaggeredContacts({ server: id });
+    this.triggerIntroductions({ server: id });
     return { ok: true, message: `Sessão ativa em ${id}.` };
   }
 
@@ -2372,10 +2345,58 @@ export class Game {
         error: `Arquivo cifrado! Use a ferramenta Chaveiro no alvo '${f.lockedByHash}' (dica: salt de Lia ou código 2FA).`,
       };
     }
-    if (f.clueId) this.unlockClue(f.clueId);
-    this.accelerateStaggeredContacts({ server: host });
-    this.triggerPassiveChecks(`file:${f.name}`);
+    this.examine(`file_${host}_${f.name}`);
+    if (!f.clueId) this.triggerPassiveChecks(`file:${f.name}`);
     return { ok: true, file: f };
+  }
+
+  examine(key: string) {
+    const source = sources.get(key);
+    if (!source || (source.day ?? 1) > this.day) return;
+    if (source.file && source.host) {
+      const host = source.host;
+      if (!this.unlockedServers.has(host)) return;
+      const file = this.machines[host].state.disk.find(f => f.name === source.file);
+      if (!file || (file.lockedByHash && !this.crackedHashes.has(file.lockedByHash))) return;
+    }
+    this.examined.delete(key);
+    this.examined.add(key);
+  }
+
+  async discuss(text: string, keys: string[], engine?: NpcEngine) {
+    const playerMessage = text.trim().slice(0, 600);
+    if (this.investigating || !playerMessage || this.ending) return;
+    const turn: InvestigatorTurn = {
+      kind: "investigator", playerMessage,
+      history: this.investigatorHistory.slice(-8),
+      sources: keys.filter(key => this.examined.has(key) && sources.has(key)).slice(0, 12),
+    };
+    this.investigating = true;
+    this.investigatorHistory.push({ from: "player", text: playerMessage });
+    try {
+      let result: NpcTurnResponse;
+      try {
+        result = engine ? await engine.respond(turn) : respondOffline(turn);
+      } catch {
+        result = respondOffline(turn);
+      }
+      const registered: string[] = [];
+      for (const key of turn.sources) {
+        if (this.ending || !result.accepted?.includes(key)) continue;
+        const source = sources.get(key)!;
+        if (!source.clue || this.discoveredClues.has(source.clue)) continue;
+        this.unlockClue(source.clue);
+        if (source.host) this.triggerIntroductions({ server: source.host });
+        if (source.file) this.triggerPassiveChecks(`file:${source.file}`);
+        registered.push(source.title);
+      }
+      const message = registered.length ? result.reply + "\nRegistrei no caso · " + registered.join(" · ") : result.reply;
+      this.investigatorHistory.push({ from: "npc", text: (engine && result.source === "offline" ? "Modo local · " : "") + message });
+      this.investigatorHistory = this.investigatorHistory.slice(-80);
+      return registered;
+    } finally {
+      this.investigating = false;
+    }
   }
 
   private awardForensicXp(finding: string, xp: number) {
@@ -2440,9 +2461,6 @@ export class Game {
     if (target.unlocksServer) {
       this.discoveredServers.add(target.unlocksServer);
       this.unlockedServers.add(target.unlocksServer);
-    }
-    if (targetId === "hash_clara_ops") {
-      this.unlockClue("tabela_zero_master");
     }
     this.gainXp(40);
     this.pushFlux({
@@ -2704,8 +2722,7 @@ export class Game {
     if (!site) return null;
     this.discoveredWebsites.add(domain);
     this.visitedWebsites.add(domain);
-    if (site.clueOnVisit) this.unlockClue(site.clueOnVisit);
-    this.accelerateStaggeredContacts({ site: domain });
+    this.triggerIntroductions({ site: domain });
     this.triggerPassiveChecks(`site:${domain}`);
     return site;
   }
@@ -2962,7 +2979,8 @@ export class Game {
         return m.working.find((f) => fold(f.name) === fold(arg))?.body ?? "Arquivo ausente";
       }
       const res = this.readServerFile(host, arg);
-      return res.ok ? res.file!.body : res.error!;
+      if (!res.ok || !res.file) return res.error!;
+      return res.file.body;
     }
     if (cmd === "buscar" || cmd === "grep") {
       const q = norm([arg, ...rest].join(" ").trim());
@@ -3716,6 +3734,7 @@ export class Game {
 
   pinCard(card: Omit<PinCard, "x" | "y"> & { x?: number; y?: number }) {
     if (this.pinCards.some((c) => c.id === card.id)) return;
+    this.archivedCards = this.archivedCards.filter(c => c.id !== card.id);
     let x = card.x;
     let y = card.y;
     if (x == null || y == null) {
@@ -3729,6 +3748,14 @@ export class Game {
       } while (this.pinCards.some((c) => Math.abs(c.x - x!) < 218 && Math.abs(c.y - y!) < 226));
     }
     this.pinCards.push({ ...card, x, y });
+  }
+
+  unpinCard(id: string) {
+    const card = this.pinCards.find(c => c.id === id);
+    if (!card) return;
+    this.archivedCards.push(card);
+    this.pinCards = this.pinCards.filter(c => c.id !== id);
+    this.pinLinks = this.pinLinks.filter(link => link.from !== id && link.to !== id);
   }
 
   moveCard(id: string, x: number, y: number) {
@@ -3756,11 +3783,14 @@ export class Game {
     if (this.pinLinks.some((l) => (l.from === from && l.to === to) || (l.to === from && l.from === to))) return;
     const link = { id: `lnk-${Date.now()}-${Math.random()}`, from, to, relation };
     this.pinLinks.push(link);
+    return this.checkChapters(link);
+  }
 
+  private checkChapters(link?: PinLink) {
     for (const ch of deductionChaptersCatalog) {
       if (this.solvedChapters.has(ch.id) || !this.isChapterUnlocked(ch.id)) continue;
-      const finding = ch.findings.find((f) => this.matchingWire(f) === link);
-      if (!finding) continue;
+      const finding = link && ch.findings.find((f) => this.matchingWire(f) === link);
+      if (link && !finding) continue;
       if (ch.findings.every((f) => this.matchingWire(f))) {
         this.solvedChapters.add(ch.id);
         this.gainXp(ch.xpReward);
@@ -3774,7 +3804,7 @@ export class Game {
           text: ch.title,
         });
       }
-      return { chapter: ch, finding };
+      if (finding) return { chapter: ch, finding };
     }
     return { chapter: null, finding: null };
   }
@@ -3890,6 +3920,9 @@ export class Game {
       failedRedChecks: [...this.failedRedChecks],
       whiteCheckLocks: this.whiteCheckLocks,
       pinCards: this.pinCards,
+      archivedCards: this.archivedCards,
+      examined: [...this.examined],
+      investigatorHistory: this.investigatorHistory,
       pinLinks: this.pinLinks,
       solvedChapters: [...this.solvedChapters],
       finalDelivery: this.finalDelivery,
@@ -4050,7 +4083,10 @@ export class Game {
       g.whiteCheckLocks = data.whiteCheckLocks ?? {};
       g.pinCards = Array.isArray(data.pinCards) ? data.pinCards : g.pinCards;
       g.pinLinks = Array.isArray(data.pinLinks) ? data.pinLinks : [];
-      g.seedBoard(true);
+      if (Array.isArray(data.archivedCards)) g.archivedCards = data.archivedCards;
+      else g.seedBoard(true);
+      if (Array.isArray(data.examined)) for (const key of data.examined) g.examine(key);
+      if (Array.isArray(data.investigatorHistory)) g.investigatorHistory = data.investigatorHistory.slice(-80);
       g.solvedChapters = new Set(data.solvedChapters ?? []);
       g.finalDelivery = data.finalDelivery ?? null;
       if (data.workFiles) {

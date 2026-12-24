@@ -1,3 +1,4 @@
+import { Investigator } from "./Investigator";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import type { Game, PinCard } from "../kernel";
 import { deductionChaptersCatalog as chapters } from "../case/gigs_and_deduction";
@@ -59,7 +60,8 @@ export function EvidenceBoard({ game, request, onReveal, update, deliver }: Prop
   const solved = game.solvedChapters.has(chapter.id);
   const wires = chapter.findings.map((f) => game.matchingWire(f));
   const trace = hint !== null && unlocked ? wires[hint] : undefined;
-  const pending = game.unpinnedEvidence;
+  const archived = game.archivedCards;
+  const pending = game.unpinnedEvidence.filter(id => !archived.some(c => game.pinEvidenceId(c) === id));
   const terms = searchTerms(search);
   const close = () => setPanel(null);
 
@@ -171,9 +173,10 @@ export function EvidenceBoard({ game, request, onReveal, update, deliver }: Prop
       <main className="board-table">
         <div className="board-toolbar">
           <button onClick={() => { setSearch(""); setPanel("archive"); }}>
-            <Icon app="Arquivos" /> Acervo {pending.length > 0 && <b>{pending.length}</b>}
+            <Icon app="Arquivos" /> Acervo {pending.length + archived.length > 0 && <b>{pending.length + archived.length}</b>}
           </button>
           <button onClick={() => setPanel("note")}><Icon app="nota" /> Nova nota</button>
+          <Investigator game={game} update={update} />
           <div className="board-zoom">
             <button disabled={zoom <= .25} onClick={() => setZoom(zoom - .25)} aria-label="Afastar">−</button>
             <button onClick={() => setZoom(1)} title="Restaurar zoom">{Math.round(zoom * 100)}%</button>
@@ -242,6 +245,17 @@ export function EvidenceBoard({ game, request, onReveal, update, deliver }: Prop
                 </button>
               );
             })}
+            {archived.length > 0 && <h4>Retiradas do mural</h4>}
+            {archived.map(c => matchFile(c.title, c.source + " " + c.excerpt, terms) && (
+              <button key={c.id} onClick={() => {
+                game.pinCard({ ...c, x: undefined, y: undefined });
+                update();
+                locate(c.id);
+              }}>
+                <span>{c.title}<small>{c.source}</small></span>
+                <Icon app="fixar" /> Fixar
+              </button>
+            ))}
             <h4>No mural</h4>
             {game.pinCards.slice().reverse().map((c) => matchFile(c.title, c.source + " " + c.excerpt, terms) && (
               <button key={c.id} onClick={() => locate(c.id)}>
@@ -261,6 +275,15 @@ export function EvidenceBoard({ game, request, onReveal, update, deliver }: Prop
             <button className="btn-accent" onClick={() => { close(); tack(panel); }}>
               <Icon app="fixar" /> Puxar fio
             </button>
+            <button className="btn-ghost" onClick={() => {
+              game.unpinCard(panel.id);
+              setStart(null);
+              setHint(null);
+              setNotice("Cartão guardado no Acervo.");
+              close();
+              update();
+            }}>Desafixar do Mural</button>
+            <small>O cartão fica no Acervo. Desafixar corta os fios ligados a ele.</small>
             {game.pinLinks.map((wire) => {
               if (wire.from !== panel.id && wire.to !== panel.id) return null;
               const other = game.pinCards.find((c) => c.id === (wire.from === panel.id ? wire.to : wire.from));

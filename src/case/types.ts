@@ -154,7 +154,6 @@ export type WebsiteDef = Readonly<{
   liveBody: string;
   records: readonly WebsiteRecord[];
   archivedSnapshot?: WebsiteSnapshot;
-  clueOnVisit?: string;
   clueOnInspect?: string;
   clueOnDiff?: string;
   discoveredByDefault?: boolean;

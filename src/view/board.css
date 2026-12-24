@@ -83,7 +83,7 @@
 }
 .mobile-journal { display: none; }
 .board-toolbar, .board-zoom, .board-help { display: flex; align-items: center; }
-.board-toolbar { padding: 7px 12px; gap: 4px; }
+.board-toolbar { flex-wrap: wrap; padding: 7px 12px; gap: 4px; }
 .board-toolbar button {
   min-height: 31px;
   padding: 5px 9px;

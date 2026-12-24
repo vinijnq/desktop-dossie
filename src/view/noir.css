@@ -4489,3 +4489,48 @@ nav.dock-bar button.current-app::after { width: 72%; background: var(--accent); 
 }
 
 
+
+button.iris-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: #23394a;
+  color: #f4dfad;
+  font: 650 13px "Manrope Variable", sans-serif;
+}
+.iris-open svg, .iris-dialog svg { width: 16px; height: 16px; }
+.iris-dialog {
+  width: min(510px, 94vw);
+  padding: 0;
+  margin: auto;
+  max-height: 94dvh;
+  background: #14212e;
+  color: #eee8da;
+  border: 1px solid #546576;
+  border-radius: 9px;
+  font: 500 14px/1.55 "Manrope Variable", sans-serif;
+  box-shadow: 0 24px 80px #0009;
+  color-scheme: dark;
+}
+.iris-dialog::backdrop { background: #050a1480; }
+.iris-dialog header, .iris-dialog footer { display: flex; align-items: center; gap: 12px; }
+.iris-dialog header, .iris-dialog form { padding: 14px 18px; background: #1c2c3d; }
+.iris-dialog strong { font: 600 22px "Lora Variable", serif; }
+.iris-dialog header span, .iris-dialog small { font-size: 12px; color: #b9c6ca; }
+.iris-dialog button { margin-left: auto; padding: 7px 10px; background: transparent; color: inherit; border-radius: 5px; cursor: pointer; }
+.iris-history { height: min(32dvh, 290px); overflow: auto; padding: 16px 20px; user-select: text; }
+.iris-history p { max-width: 90%; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 14px; }
+.iris-history b { display: block; color: #efc481; font-size: 12px; }
+.iris-history [data-from=player] { margin-left: auto; background: #294052; padding: 9px 13px; border-radius: 8px; }
+.iris-history [data-from=player] b { color: #accde1; }
+.iris-dialog details { border-top: 1px solid #394955; font-size: 13px; }
+.iris-dialog summary { cursor: pointer; padding: 10px 18px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.iris-dialog details div { max-height: 16dvh; overflow: auto; padding: 0 18px 10px; }
+.iris-dialog label { display: flex; gap: 8px; padding-block: 4px; }
+.iris-dialog textarea { width: 100%; resize: vertical; border: 1px solid #607486; border-radius: 5px; padding: 10px; background: #101b26; color: white; font: inherit; }
+.iris-dialog footer { margin-top: 8px; }
+.iris-dialog footer button { background: #edbf78; color: #14212e; padding-inline: 18px; font-weight: 700; }
+.iris-dialog button:disabled { opacity: .55; }
+.iris-dialog :focus-visible, .iris-open:focus-visible { outline: 2px solid #edbf78; outline-offset: 2px; }

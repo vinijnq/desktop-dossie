@@ -65,6 +65,17 @@ try {
   await page.locator(".flux-sidebar").getByText("Dia 1 · Manhã em Santa Bruma").waitFor();
   await page.locator(".cash-chip").getByText("R$ 750").waitFor();
 
+  await dock("Arquivos");
+  await front.locator(".file-row").filter({ hasText: "revisao.txt" }).first().click();
+  await front.getByRole("button", { name: "Conversar com Íris" }).click();
+  const iris = page.getByRole("dialog", { name: "Íris" });
+  const theory = iris.getByRole("textbox");
+  await theory.fill("Lia só revisou a planilha às 22h36.");
+  await theory.press("Enter");
+  await iris.getByText(/Registrei no caso/).waitFor();
+  await snap("01a-revisao");
+  await iris.getByRole("button", { name: "Fechar" }).click();
+
   // 1b. Only the first two investigations are known on day one.
   await dock("Mural");
   await front.locator(".board-viewport").waitFor();
@@ -84,6 +95,13 @@ try {
   await scenePin.press("Enter");
   await postPin.press("Enter");
   await front.locator(".journal-progress").getByText("1 / 4").waitFor();
+
+  await front.locator('[data-pin="card_client"]').click();
+  await page.getByRole("button", { name: "Desafixar do Mural" }).click();
+  assert.equal(await front.locator('[data-pin="card_client"]').count(), 0);
+  await front.getByRole("button", { name: /Acervo/ }).click();
+  await page.getByRole("button", { name: /Helena Prado.*Fixar/ }).click();
+  await front.locator('[data-pin="card_client"]').waitFor();
 
   // 2. Mensagens and Acesso Remoto: portraits load, connect to Lia's phone, chat & trigger 2d6 dice roll!
   await dock("Mensagens");
@@ -152,6 +170,15 @@ try {
   await front.getByRole("searchbox").fill("Lote 14-B");
   await front.getByText("Maré Viva Serviços Ltda.").first().waitFor();
   await front.getByRole("button", { name: "Fixar no Mural" }).first().click();
+
+  await front.getByRole("button", { name: "Conversar com Íris" }).first().click();
+  await theory.fill("Quem é o dono?");
+  await theory.press("Enter");
+  await iris.getByText(/Não vou antecipar/).waitFor();
+  await theory.fill("O lote 14-B pertence à Maré Viva.");
+  await theory.press("Enter");
+  await iris.getByText(/Registrei no caso/).nth(1).waitFor();
+  await iris.getByRole("button", { name: "Fechar" }).click();
 
   // 4. Bicos: complete Day 1 2-stage Side-Gig (Fatura Fantasma) with Stage 2 choice -> triggers interactive Random Event modal!
   await dock("Bicos");

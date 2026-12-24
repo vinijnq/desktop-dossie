@@ -1,3 +1,4 @@
+import { Investigator } from "./Investigator";
 import React, { useState } from "react";
 import type { Game } from "../kernel";
 import type { WebsiteDef, WebsiteRecord } from "../case/types";
@@ -12,7 +13,7 @@ export type SiteProps = {
   query: string;
   setQuery: (q: string) => void;
   onPin: (rec: WebsiteRecord) => void;
-  onUnlockClue: (clueId: string) => void;
+  update: () => void;
   onNavigate: (domain: string) => void;
   openApp: (app: App) => void;
   onToggleArchive: () => void;
@@ -71,27 +72,17 @@ function ClipButton({
   );
 }
 
-function ClueButton({
-  rec,
-  game,
-  onUnlockClue,
-}: {
-  rec: WebsiteRecord;
-  game: Game;
-  onUnlockClue: (id: string) => void;
-}) {
-  if (!rec.clueId || game.discoveredClues.has(rec.clueId)) return null;
-  return (
-    <button type="button" className="wb-clue-btn" onClick={() => onUnlockClue(rec.clueId!)}>
-      Registrar pista relevante
-    </button>
-  );
+function RecordObservation({ site, rec, game, update }: Pick<SiteProps, "site" | "game" | "update"> & { rec: WebsiteRecord }) {
+  return <>
+    <Investigator game={game} source={`site_${site.domain}_${rec.id}`} update={update} />
+    {rec.clueId && game.discoveredClues.has(rec.clueId) && <small> Pista registrada</small>}
+  </>;
 }
 
 /* -----------------------------------------------------------
    1. janela.santabruma.sb — Brazilian gov.br Municipal Portal
    ----------------------------------------------------------- */
-function JanelaSite({ site, game, records, query, setQuery, onPin, onUnlockClue, onToggleArchive }: SiteProps) {
+function JanelaSite({ site, game, records, query, setQuery, onPin, update, onToggleArchive }: SiteProps) {
   return (
     <div className="site-light s-janela">
       <div className="jan-govbar">
@@ -149,7 +140,7 @@ function JanelaSite({ site, game, records, query, setQuery, onPin, onUnlockClue,
               <p>
                 <RichText text={rec.body} />
               </p>
-              <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+              <RecordObservation rec={rec} game={game} site={site} update={update} />
             </article>
           ))}
           {!records.length && <p className="wb-empty">Nenhum registro corresponde a "{query}".</p>}
@@ -179,7 +170,7 @@ function JanelaSite({ site, game, records, query, setQuery, onPin, onUnlockClue,
 /* -----------------------------------------------------------
    2. jornaldavolta.sb — Warm Newsprint Broadsheet
    ----------------------------------------------------------- */
-function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
+function JornalSite({ site, game, records, query, setQuery, onPin, update }: SiteProps) {
   const [lead, ...rest] = [...records].sort((a, b) => (b.minDay ?? 0) - (a.minDay ?? 0));
   return (
     <div className="site-light s-jornal">
@@ -228,7 +219,7 @@ function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue 
               <p className="jrv-copy">
                 <RichText text={lead.body} />
               </p>
-              <ClueButton rec={lead} game={game} onUnlockClue={onUnlockClue} />
+              <RecordObservation rec={lead} game={game} site={site} update={update} />
             </article>
           )}
 
@@ -243,7 +234,7 @@ function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue 
                 <p>
                   <RichText text={rec.body} />
                 </p>
-                <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+                <RecordObservation rec={rec} game={game} site={site} update={update} />
               </article>
             ))}
           </div>
@@ -271,7 +262,7 @@ function JornalSite({ site, game, records, query, setQuery, onPin, onUnlockClue 
 /* -----------------------------------------------------------
    3. chuva.arq.sb — Wayback / Civic Preservation Archive
    ----------------------------------------------------------- */
-function ChuvaSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
+function ChuvaSite({ site, game, records, query, setQuery, onPin, update }: SiteProps) {
   return (
     <div className="site-light s-chuva">
       <header className="chv-header">
@@ -320,7 +311,7 @@ function ChuvaSite({ site, game, records, query, setQuery, onPin, onUnlockClue }
               <p>
                 <RichText text={rec.body} />
               </p>
-              <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+              <RecordObservation rec={rec} game={game} site={site} update={update} />
             </article>
           ))}
           {!records.length && <p className="wb-empty">Nenhuma captura encontrada para "{query}".</p>}
@@ -333,7 +324,7 @@ function ChuvaSite({ site, game, records, query, setQuery, onPin, onUnlockClue }
 /* -----------------------------------------------------------
    4. ais.portobr.sb — Marine ECDIS / MarineTraffic Console
    ----------------------------------------------------------- */
-function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
+function AisSite({ site, game, records, query, setQuery, onPin, update }: SiteProps) {
   const [selectedVessel, setSelectedVessel] = useState("mare9");
   const diverted = game.flags.has("lia_saved") || game.discoveredClues.has("lia_rescued");
   const vessels: Record<string, { name: string; mmsi: string; status: string; pos: string; note: string }> = {
@@ -499,7 +490,7 @@ function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: 
                 </td>
                 <td>
                   <p><RichText text={rec.body} /></p>
-                  <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+                  <RecordObservation rec={rec} game={game} site={site} update={update} />
                 </td>
                 <td className="ais-act">
                   <ClipButton site={site} rec={rec} game={game} onPin={onPin} />
@@ -516,7 +507,7 @@ function AisSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: 
 /* -----------------------------------------------------------
    5. mareviva-log.sb — Corporate Marine Engineering Website
    ----------------------------------------------------------- */
-function MareVivaSite({ site, game, records, query, setQuery, onPin, onUnlockClue, onOpenDevTools }: SiteProps) {
+function MareVivaSite({ site, game, records, query, setQuery, onPin, update, onOpenDevTools }: SiteProps) {
   return (
     <div className="site-light s-mareviva">
       <header className="mv-header">
@@ -564,7 +555,7 @@ function MareVivaSite({ site, game, records, query, setQuery, onPin, onUnlockClu
                 <ClipButton site={site} rec={rec} game={game} onPin={onPin} />
               </div>
               <p><RichText text={rec.body} /></p>
-              <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+              <RecordObservation rec={rec} game={game} site={site} update={update} />
             </article>
           ))}
         </div>
@@ -581,7 +572,7 @@ function MareVivaSite({ site, game, records, query, setQuery, onPin, onUnlockClu
 /* -----------------------------------------------------------
    6. cais-escuro.onion.sb — Authentic Darknet .onion BBS Forum
    ----------------------------------------------------------- */
-function CaisEscuroSite({ site, game, records, query, setQuery, onPin, onUnlockClue, openApp }: SiteProps) {
+function CaisEscuroSite({ site, game, records, query, setQuery, onPin, update, openApp }: SiteProps) {
   return (
     <div className="site-dark s-cais">
       <header className="bbs-head">
@@ -624,7 +615,7 @@ function CaisEscuroSite({ site, game, records, query, setQuery, onPin, onUnlockC
               <ClipButton site={site} rec={rec} game={game} onPin={onPin} />
             </div>
             <p className="bbs-body"><RichText text={rec.body} /></p>
-            <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+            <RecordObservation rec={rec} game={game} site={site} update={update} />
           </article>
         ))}
         {!records.length && <p className="wb-empty">0 tópicos para "{query}".</p>}
@@ -636,7 +627,7 @@ function CaisEscuroSite({ site, game, records, query, setQuery, onPin, onUnlockC
 /* -----------------------------------------------------------
    7. nautica-dantas.sb — Warm Coastal Yachting Blog
    ----------------------------------------------------------- */
-function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
+function NauticaSite({ site, game, records, query, setQuery, onPin, update }: SiteProps) {
   return (
     <div className="site-light s-nautica">
       <header className="nau-head">
@@ -679,7 +670,7 @@ function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue
                   <button type="button" key={t} onClick={() => setQuery(t)}>#{t}</button>
                 ))}
               </div>
-              <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+              <RecordObservation rec={rec} game={game} site={site} update={update} />
             </article>
           ))}
         </main>
@@ -702,7 +693,7 @@ function NauticaSite({ site, game, records, query, setQuery, onPin, onUnlockClue
 /* -----------------------------------------------------------
    8. saude-baixada.sb — Brazilian SUS Municipal Health Portal
    ----------------------------------------------------------- */
-function SaudeSite({ site, game, records, query, setQuery, onPin, onUnlockClue, onToggleArchive }: SiteProps) {
+function SaudeSite({ site, game, records, query, setQuery, onPin, update, onToggleArchive }: SiteProps) {
   return (
     <div className="site-light s-saude">
       <div className="sau-topbar">
@@ -751,7 +742,7 @@ function SaudeSite({ site, game, records, query, setQuery, onPin, onUnlockClue, 
                 <ClipButton site={site} rec={rec} game={game} onPin={onPin} />
               </div>
               <p><RichText text={rec.body} /></p>
-              <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+              <RecordObservation rec={rec} game={game} site={site} update={update} />
             </article>
           ))}
         </div>
@@ -763,7 +754,7 @@ function SaudeSite({ site, game, records, query, setQuery, onPin, onUnlockClue, 
 /* -----------------------------------------------------------
    9. clima-farol.sb — Coastal Buoy Telemetry Dashboard
    ----------------------------------------------------------- */
-function ClimaFarolSite({ site, game, records, onPin, onUnlockClue, openApp }: SiteProps) {
+function ClimaFarolSite({ site, game, records, onPin, update, openApp }: SiteProps) {
   const hasEspectro = game.ownedTools.has("espectro");
   return (
     <div className="site-dark s-clima">
@@ -824,7 +815,7 @@ function ClimaFarolSite({ site, game, records, onPin, onUnlockClue, openApp }: S
               <h3>{rec.title}</h3>
               <small><RichText text={rec.meta} /></small>
               <p><RichText text={rec.body} /></p>
-              <ClueButton rec={rec} game={game} onUnlockClue={onUnlockClue} />
+              <RecordObservation rec={rec} game={game} site={site} update={update} />
             </div>
             <ClipButton site={site} rec={rec} game={game} onPin={onPin} />
           </article>
@@ -837,7 +828,7 @@ function ClimaFarolSite({ site, game, records, onPin, onUnlockClue, openApp }: S
 /* -----------------------------------------------------------
    10. webmail.sb — 3-Pane Roundcube-Style Corporate Webmail
    ----------------------------------------------------------- */
-function WebmailSite({ site, game, records, query, setQuery, onPin, onUnlockClue }: SiteProps) {
+function WebmailSite({ site, game, records, query, setQuery, onPin, update }: SiteProps) {
   const [selectedId, setSelectedId] = useState(records[0]?.id ?? "");
   const active = records.find((r) => r.id === selectedId) ?? records[0];
 
@@ -883,7 +874,7 @@ function WebmailSite({ site, game, records, query, setQuery, onPin, onUnlockClue
               </div>
               <div className="wm-reader-body">
                 <p><RichText text={active.body} /></p>
-                <ClueButton rec={active} game={game} onUnlockClue={onUnlockClue} />
+                <RecordObservation rec={active} game={game} site={site} update={update} />
               </div>
             </>
           ) : (
