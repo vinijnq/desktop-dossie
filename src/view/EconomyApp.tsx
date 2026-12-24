@@ -9,7 +9,9 @@ import {
   toolUpgradesCatalog,
 } from "../case/economy";
 import { consumablesCatalog, gearCatalog, skillMap, type SkillId } from "../rpg/skills";
+import { Item } from "./Menu";
 import { RichText } from "./RichText";
+import { AppMenu, WindowTitle } from "./WindowChrome";
 import type { App } from "./icons";
 
 export function GigsApp({ game, update }: { game: Game; update: () => void }) {
@@ -238,6 +240,14 @@ export function ShopApp({
 
   return (
     <div className="noir-app shop-app">
+      <WindowTitle>{navItems.find(([id]) => id === tab)![1]}</WindowTitle>
+      <AppMenu label="Ir">
+        {navItems.map(([id, label]) => (
+          <Item key={id} checked={tab === id} onClick={() => setTab(id)}>
+            {label}
+          </Item>
+        ))}
+      </AppMenu>
       <div className="shop-shell">
         <aside className="shop-rail" aria-label="Categorias da Loja">
           <div className="shop-rail-brand">

@@ -42,10 +42,12 @@ npm install
 npm run play
 ```
 
-Compila em menos de 1 segundo, sobe a estação localmente em **`http://127.0.0.1:4173`** e abre direto no seu navegador.
+Compila em menos de 1 segundo, sobe a estação localmente em **`http://127.0.0.1:4173`** e abre em janela própria, sem abas nem barra de endereço, se houver um navegador Chromium (Chrome, Edge, Brave). Sem ele, abre uma aba comum.
+
+- **Já jogava em outro navegador?** Os saves ficam no navegador em que foram criados. Use `OPEN_TAB=1 npm run play` para abrir uma aba no seu navegador padrão.
 
 - **100% jogável offline** desde o primeiro segundo — sem conta, sem cartão, sem chave de API.
-- **IA ao vivo integrada** — basta clicar em **`Config IA`** no topo da tela e colar sua chave da OpenRouter (sem mexer em `.env`).
+- **IA ao vivo integrada** — basta abrir **Configurações** no menu iniciar (`Alt+B`) e colar sua chave da OpenRouter (sem mexer em `.env`).
 - **Porta ocupada?** O launcher escolhe a próxima porta livre automaticamente. Também aceita `PORT=5000 npm run play` e `NO_OPEN=1 npm run play`.
 
 ### Opção 2 — Aplicativo Desktop Nativo (Electrobun)
@@ -184,7 +186,7 @@ As 12 personagens têm motor offline completo e determinístico. Quando você at
 O jogo já é **100% completo offline**. Se quiser ativar respostas improvisadas por LLM nos diálogos livres:
 
 1. Rode o jogo (`npm run play` ou `npm run dev`).
-2. Clique em **`Config IA`** no topo da tela (ou **`Configurar IA (OpenRouter)`** na tela inicial).
+2. Abra **Configurações** no menu iniciar (`Alt+B`) (ou **`Configurar IA (OpenRouter)`** na tela inicial).
 3. Cole sua chave gerada em [openrouter.ai/keys](https://openrouter.ai/keys) e clique em **`Salvar chave`**.
 4. Abra **`Modelos`**. Use o modelo padrão **`mistralai/mistral-5-nano`** ou escolha outro preset com 1 clique (`openai/gpt-4o-mini`, `google/gemini-2.5-flash`, `anthropic/claude-3.5-haiku`, `anthropic/claude-sonnet-4`, `meta-llama/llama-3.3-70b-instruct`) — ou digite qualquer `provedor/modelo` da OpenRouter.
 5. Clique em **`Testar conexão`** e pronto.

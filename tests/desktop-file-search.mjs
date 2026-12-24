@@ -71,7 +71,7 @@ try {
   await activeFiles.getByRole("status").getByText(/Conecte-se primeiro/).waitFor();
   assert.equal(await activeFiles.getByRole("searchbox").count(), 0);
   assert.equal(await activeFiles.locator(".file-row, .doc-pre").count(), 0);
-  await activeFiles.getByLabel("Servidor ativo").selectOption("estacao-local");
+  await activeFiles.getByRole("button", { name: "estacao-local", exact: true }).click();
   await activeFiles.getByLabel("Buscar arquivos").waitFor();
 
   await checkWorkspace(page);

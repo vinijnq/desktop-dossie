@@ -153,13 +153,13 @@ export const Harbor = React.memo(function Harbor() {
     >
       <defs>
         <linearGradient id="water" x2=".85" y2="1">
-          <stop stopColor="#0c213c" />
-          <stop offset=".52" stopColor="#112c4f" />
-          <stop offset="1" stopColor="#101e38" />
+          <stop stopColor="var(--water-1)" />
+          <stop offset=".52" stopColor="var(--water-2)" />
+          <stop offset="1" stopColor="var(--water-3)" />
         </linearGradient>
         <linearGradient id="land" x2=".9" y2=".4">
-          <stop stopColor="#254464" />
-          <stop offset="1" stopColor="#345679" />
+          <stop stopColor="var(--land-1)" />
+          <stop offset="1" stopColor="var(--land-2)" />
         </linearGradient>
         <pattern
           id="grid"
@@ -170,12 +170,12 @@ export const Harbor = React.memo(function Harbor() {
           <path
             d="M150 0H0V150"
             fill="none"
-            stroke="#d8e8de"
+            stroke="var(--chart)"
             strokeOpacity=".19"
           />
           <path
             d="M0 6V0H6M144 0H150V6M0 144V150H6M144 150H150V144"
-            stroke="#aec8ba"
+            stroke="var(--chart)"
             strokeOpacity=".48"
             fill="none"
           />
@@ -190,12 +190,12 @@ export const Harbor = React.memo(function Harbor() {
         >
           <path
             fill="none"
-            stroke="#9cbddd"
+            stroke="var(--chart)"
             strokeOpacity=".3"
             d="M0 0H114V96H0ZM4 0V96M0 4H114M45 0V96M0 37H114M0 70H114M76 37V96M28 4V37"
           />
           <path
-            fill="#a4c5e5"
+            fill="var(--chart)"
             opacity=".16"
             d="M8 9h15v22H8zM50 10h51v15H50zM51 42h20v23H51zM10 43h29v12H10zM81 76h27v15H81z"
           />
@@ -209,30 +209,21 @@ export const Harbor = React.memo(function Harbor() {
         <g key={v}>
           <use
             href="#coast"
-            stroke="#77bee5"
+            stroke="var(--coast)"
             strokeWidth={v + 1.5}
             opacity=".28"
           />
           <use
             href="#coast"
-            stroke={
-              [
-                "#112e51",
-                "#143457",
-                "#153a5d",
-                "#184061",
-                "#1b4569",
-                "#205179",
-                "#2c5a7e",
-              ][i]
-            }
+            // Depth contours lighten towards the shore.
+            stroke={`color-mix(in srgb, var(--shoal) ${10 + i * 12}%, var(--water-2))`}
             strokeWidth={v}
           />
         </g>
       ))}
       <use
         href="#coast"
-        stroke="#92c8ed"
+        stroke="var(--coast)"
         strokeWidth="1.25"
         fill="url(#land)"
       />
@@ -243,14 +234,14 @@ export const Harbor = React.memo(function Harbor() {
         />
         <path
           d="M-14 218Q38 226 116 331T271 519L468 570M-5 551L183 457 251 325 447 92M822 971Q885 822 1034 748T1512 528"
-          stroke="#adcec3"
+          stroke="var(--chart)"
           fill="none"
           strokeWidth="3"
           opacity=".35"
         />
       </g>
       <rect width="1440" height="900" fill="url(#grid)" />
-      <g fill="none" stroke="#c5dcd2" opacity=".49">
+      <g fill="none" stroke="var(--chart)" opacity=".49">
         <path
           strokeDasharray="9 6"
           d="M389 551L529 465 880 367 1168 480 1450 411M529 465L646 371 916 55M880 367L951 551 829 684 495 828 368 958"
@@ -258,10 +249,10 @@ export const Harbor = React.memo(function Harbor() {
         <circle cx="1070" cy="376" r="75" />
         <circle cx="1070" cy="376" r="68" strokeDasharray="1 4.34" />
         <path d="M1070 289V463M983 376H1157M1063 383L1070 328 1077 383 1070 415Z" />
-        <path fill="#c5dcd2" d="M1070 328V376L1063 383Z" />
+        <path fill="var(--chart)" d="M1070 328V376L1063 383Z" />
       </g>
       <g
-        fill="#d6e1d7"
+        fill="var(--chart)"
         opacity=".79"
         textAnchor="middle"
         fontFamily="Lora,serif"
@@ -303,10 +294,10 @@ export const Harbor = React.memo(function Harbor() {
         [1047, 645],
         [831, 294],
       ].map(([x, y]) => (
-        <g key={x} transform={"translate(" + x + " " + y + ")"} fill="#f1c387">
+        <g key={x} transform={"translate(" + x + " " + y + ")"} fill="var(--light)">
           <circle r="3" />
-          <circle r="10" stroke="#f1c387" fill="none" />
-          <path d="M0 -15V15M-15 0H15" stroke="#f1c387" strokeWidth=".7" />
+          <circle r="10" stroke="var(--light)" fill="none" />
+          <path d="M0 -15V15M-15 0H15" stroke="var(--light)" strokeWidth=".7" />
         </g>
       ))}
     </svg>

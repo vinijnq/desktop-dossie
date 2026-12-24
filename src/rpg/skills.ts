@@ -21,6 +21,7 @@ export type SkillId =
 export type AttributeDef = Readonly<{
   id: AttributeId;
   name: string;
+  // A theme token: the light and dark palettes each define the four.
   color: string;
   tagline: string;
 }>;
@@ -37,25 +38,25 @@ export const attributes: readonly AttributeDef[] = [
   {
     id: "intelecto",
     name: "Intelecto",
-    color: "#6cb4d8",
+    color: "var(--intelecto)",
     tagline: "Razão fria, metadados, leis e contradições temporais.",
   },
   {
     id: "psique",
     name: "Psiquê",
-    color: "#b88ce0",
+    color: "var(--psique)",
     tagline: "Empatia, suspeita, nervo moral e o pulso úmido de Santa Bruma.",
   },
   {
     id: "tecnica",
     name: "Técnica",
-    color: "#d96b6b",
+    color: "var(--tecnica)",
     tagline: "Intrusão de rede, sangue-frio, madrugadas e vícios de mesa.",
   },
   {
     id: "mascara",
     name: "Máscara",
-    color: "#d9a84e",
+    color: "var(--mascara)",
     tagline: "Impersonação, blefe, rua portuária e detalhes fora do lugar.",
   },
 ] as const;

@@ -102,6 +102,7 @@ try {
   await front.getByRole("button", { name: /Acervo/ }).click();
   await page.getByRole("button", { name: /Helena Prado.*Fixar/ }).click();
   await front.locator('[data-pin="card_client"]').waitFor();
+  await front.getByRole("button", { name: "Fechar painel" }).click();
 
   // 2. Mensagens and Acesso Remoto: portraits load, connect to Lia's phone, chat & trigger 2d6 dice roll!
   await dock("Mensagens");
@@ -226,8 +227,18 @@ try {
 
   // 6b. Standalone NetMap app (SVG topology + scan)
   await dock("NetMap");
-  await front.locator(".netmap-svg").waitFor();
-  await front.getByRole("button", { name: /Varrer|Scan/i }).first().click();
+  await front.locator(".nm-map").waitFor();
+  await front.getByRole("button", { name: "Varrer rede" }).click();
+  await front.getByRole("button", { name: /^srv-jan-stage\.sb,/ }).click();
+  if (await front.getByLabel("Senha, token ou código 2FA").isVisible()) {
+    await front.getByLabel("Senha, token ou código 2FA").fill("janela2021");
+    await front.getByRole("button", { name: "Conectar" }).click();
+  }
+  await front.getByRole("button", { name: "Varrer daqui" }).click();
+  await front.getByRole("button", { name: /^srv-clara-ops\.sb,.*Trancada/ }).waitFor();
+  await front.getByRole("button", { name: "Lista", exact: true }).click();
+  await front.getByRole("cell", { name: "10.14.99.9" }).waitFor();
+  await front.getByRole("button", { name: "Mapa", exact: true }).click();
   await snap("04a-netmap-topology");
 
   // 6c. Standalone Espectro app (notch filter at 140Hz)
@@ -291,7 +302,7 @@ try {
   await front.getByRole("heading", { name: "Operação Tabela Zero" }).waitFor();
   await snap("06-mural-progressivo");
   await front.getByRole("button", { name: /Acervo/ }).click();
-  const archive = page.getByRole("dialog", { name: "Acervo do caso" });
+  const archive = front.getByRole("complementary", { name: "Acervo do caso" });
   await archive.getByRole("searchbox").fill("linha");
   await archive.getByRole("searchbox").fill("");
   await archive.getByRole("button", { name: /Fixar/ }).first().click();

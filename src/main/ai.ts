@@ -3,7 +3,7 @@ import { HTTPClient, OpenRouter, type Fetcher } from "@openrouter/sdk";
 import { evidence, isEvidence } from "../case/board.ts";
 import { characterMap } from "../case/characters.ts";
 import { lineContact } from "../case/devices.ts";
-import { maxNpcElsewhere, maxNpcHistory } from "../ai/npc-bridge-contract.ts";
+import { maxNpcElsewhere, maxNpcHistory, maxNpcReplyTokens, npcReplyTimeoutMs } from "../ai/npc-bridge-contract.ts";
 import { eventsFor, newsUntil, npcBriefing } from "../ai/world-context.ts";
 import { archetypeMap, skillMap, type SkillId } from "../rpg/skills.ts";
 import {
@@ -46,7 +46,7 @@ export function createOpenRouterNpcEngine({
   const client = new OpenRouter({
     apiKey,
     appTitle: "Desktop Dossie - Operacao Tabela Zero",
-    timeoutMs: 10_000,
+    timeoutMs: npcReplyTimeoutMs,
     retryConfig: { strategy: "none" },
     ...(fetcher ? { httpClient: new HTTPClient({ fetcher }) } : {}),
   });
@@ -57,7 +57,7 @@ export function createOpenRouterNpcEngine({
         // No case bible, NPC secrets or undiscovered evidence enter this conversation.
         try {
           const result = await client.chat.send({ chatRequest: {
-            model, stream: false, maxCompletionTokens: 500,
+            model, stream: false, maxCompletionTokens: maxNpcReplyTokens,
             provider: { requireParameters: true, allowFallbacks: false, dataCollection: "deny" },
             responseFormat: { type: "json_schema", jsonSchema: {
               name: "investigation", strict: true, schema: {
@@ -237,7 +237,7 @@ export function createOpenRouterNpcEngine({
           chatRequest: {
             model,
             stream: false,
-            maxCompletionTokens: 600,
+            maxCompletionTokens: maxNpcReplyTokens,
             provider: {
               requireParameters: true,
               allowFallbacks: false,
@@ -266,7 +266,7 @@ export function createOpenRouterNpcEngine({
         return { ...respondOffline(request), fallback: "unavailable" };
       }
 
-      if (typeof raw !== "string" || raw.length > 4096) {
+      if (typeof raw !== "string") {
         return { ...respondOffline(request), fallback: "invalid-output" };
       }
 

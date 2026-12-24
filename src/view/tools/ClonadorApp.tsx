@@ -106,7 +106,7 @@ export function ClonadorApp({
   }
 
   return (
-    <div className="noir-app clonador-app">
+    <div className="noir-app clonador-app dark-surface">
       <div className="cln-topbar">
         <div className="tool-topbar-group">
           <span className="cln-wordmark">Gravador de sessões</span>

@@ -45,18 +45,18 @@ export default {
     copy: {
       "node_modules/@fontsource-variable/lora/LICENSE":
         "views/desktop/LICENSE-Lora.txt",
-      "node_modules/@fontsource-variable/manrope/LICENSE":
-        "views/desktop/LICENSE-Manrope.txt",
+      "node_modules/@fontsource-variable/noto-sans/LICENSE":
+        "views/desktop/LICENSE-NotoSans.txt",
       "node_modules/react/LICENSE": "views/desktop/LICENSE-React.txt",
       "node_modules/react-dom/LICENSE": "views/desktop/LICENSE-ReactDOM.txt",
       "node_modules/scheduler/LICENSE": "views/desktop/LICENSE-Scheduler.txt",
-      "node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2":
-        "views/desktop/manrope-latin-wght-normal.woff2",
+      "node_modules/@fontsource-variable/noto-sans/files/noto-sans-latin-wght-normal.woff2":
+        "views/desktop/noto-sans-latin-wght-normal.woff2",
       "node_modules/@fontsource-variable/lora/files/lora-latin-wght-normal.woff2":
         "views/desktop/lora-latin-wght-normal.woff2",
       "src/view/index.html": "views/desktop/index.html",
-      "src/view/style.css": "views/desktop/style.css",
-      "src/view/noir.css": "views/desktop/noir.css",
+      "src/view/system.css": "views/desktop/system.css",
+      "src/view/apps.css": "views/desktop/apps.css",
       "src/view/browser.css": "views/desktop/browser.css",
       "src/view/board.css": "views/desktop/board.css",
       "src/view/tools.css": "views/desktop/tools.css",

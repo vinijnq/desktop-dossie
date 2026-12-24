@@ -11,6 +11,7 @@ import {
   npcBridgeStatus,
   npcBridgeTest,
   npcBridgeTurn,
+  npcReplyTimeoutMs,
   type NativeNpcConfigUpdate,
   type NativeNpcTestRequest,
   type NativeNpcTurn,
@@ -182,7 +183,7 @@ export function initNativeNpcBridge() {
   function respond(request: EngineTurn, model?: string): Promise<NpcTurnResponse> {
     return new Promise((resolve, reject) => {
       const id = `${sessionId}-${++nextId}`;
-      const timeout = setTimeout(() => pendingTurns.get(id)?.(null), 12_000);
+      const timeout = setTimeout(() => pendingTurns.get(id)?.(null), npcReplyTimeoutMs + 2_000);
       const message: NativeNpcTurn = {
         type: npcBridgeTurn,
         id,

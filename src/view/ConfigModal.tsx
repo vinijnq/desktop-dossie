@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import type { Game } from "../kernel";
 import {
   defaultOpenRouterModel,
@@ -14,7 +14,18 @@ import {
 } from "./openrouter-storage";
 import { getNativeNpcBridge, subscribeNativeNpcBridge, type BridgeTestResult } from "./npc-bridge";
 import { AudioSettings, FontSizeButton } from "./Preferences";
+import { accents, appearances, setDeskPrefs, useDeskPrefs } from "./desk-prefs";
+import { DialogWindow } from "./Dialog";
 import { Icon } from "./icons";
+import { listKeys } from "./Menu";
+
+const sections = [
+  ["Aparência", "olho"],
+  ["Conexão", "celular"],
+  ["Modelos", "mente"],
+  ["Leitura e áudio", "voz"],
+] as const;
+export type ConfigSection = (typeof sections)[number][0];
 
 function maskApiKey(key: string): string {
   const clean = key.trim();
@@ -24,10 +35,12 @@ function maskApiKey(key: string): string {
 
 export function ConfigModal({
   game,
+  initial,
   onClose,
   update,
 }: {
   game: Game;
+  initial: ConfigSection;
   onClose: () => void;
   update: () => void;
 }) {
@@ -41,13 +54,8 @@ export function ConfigModal({
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<BridgeTestResult | null>(null);
 
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [section, setSection] = useState<"Conexão" | "Modelos" | "Leitura e áudio">("Conexão");
-  useEffect(() => {
-    const node = dialog.current!;
-    node.showModal();
-    return () => node.close();
-  }, []);
+  const prefs = useDeskPrefs();
+  const [section, setSection] = useState<ConfigSection>(initial);
 
   const activeModel = game.aiConfig.model.trim() || bridge?.model || defaultOpenRouterModel;
   const modelValid = isNpcModel(activeModel);
@@ -169,50 +177,83 @@ export function ConfigModal({
   }
 
   return (
-    <dialog
-      ref={dialog}
-      onCancel={onClose}
-      className="modal-backdrop config-backdrop"
-      aria-label="Configurações e OpenRouter"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <DialogWindow
+      title="Configurações"
+      label="Configurações e OpenRouter"
+      icon={<Icon app="config" />}
+      close={onClose}
+      className="config-window"
     >
-      <div className="config-modal">
-        <header className="config-head">
-          <div>
-            <h2>Configurações</h2>
-          </div>
-          <div className="config-head-right">
-            <span className={"status-rule " + (isLive ? "ok" : hasKeyAvailable ? "wait" : "")}>
-              {isLive
-                ? "OpenRouter ativo"
-                : hasKeyAvailable
-                  ? "Chave pronta (Offline)"
-                  : "Modo offline"}
-            </span>
-            <button
-              type="button"
-              className="btn-mini config-close-btn"
-              aria-label="Fechar configurações"
-              onClick={onClose}
-            >
-              ✕
-            </button>
-          </div>
-        </header>
-
-        <nav className="config-nav" aria-label="Preferências">
-          {(["Conexão", "Modelos", "Leitura e áudio"] as const).map((name) => (
+      <div className="config-split">
+        <nav className="config-nav side-list" aria-label="Preferências" onKeyDown={listKeys}>
+          {sections.map(([name, icon]) => (
             <button key={name} aria-pressed={name === section} onClick={() => setSection(name)}>
+              <Icon app={icon} />
               {name}
             </button>
           ))}
         </nav>
         <div className="config-body" key={section}>
+          {section === "Aparência" && (
+            <>
+              <section className="config-section">
+                <h3>Cores do sistema</h3>
+                <div className="appearance-options" role="radiogroup" aria-label="Cores do sistema">
+                  {appearances.map(([id, name]) => (
+                    <label key={id} className={"appearance-option " + id}>
+                      <i aria-hidden="true"><b /><b /></i>
+                      <span>
+                        <input
+                          type="radio"
+                          name="appearance"
+                          checked={prefs.appearance === id}
+                          onChange={() => setDeskPrefs({ appearance: id })}
+                        />
+                        {name}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <p className="muted-note">
+                  Acompanhando o turno, a estação fica clara de manhã e à tarde e escurece à noite.
+                </p>
+              </section>
+              <section className="config-section">
+                <h3>Cor de destaque</h3>
+                <div className="accent-options" role="radiogroup" aria-label="Cor de destaque">
+                  {accents.map(([id, name]) => (
+                    <label key={id} data-accent={id}>
+                      <input
+                        type="radio"
+                        name="accent"
+                        checked={prefs.accent === id}
+                        onChange={() => setDeskPrefs({ accent: id })}
+                      />
+                      <i aria-hidden="true" />
+                      {name}
+                    </label>
+                  ))}
+                </div>
+              </section>
+              <section className="config-section">
+                <h3>Espaçamento</h3>
+                <label className="check-line">
+                  <input
+                    type="checkbox"
+                    checked={prefs.compact}
+                    onChange={(e) => setDeskPrefs({ compact: e.target.checked })}
+                  />
+                  Layout compacto
+                </label>
+              </section>
+            </>
+          )}
           {section === "Conexão" && (
             <>
               <section className="config-section">
+                <span className={"status-rule " + (isLive ? "ok" : hasKeyAvailable ? "wait" : "")}>
+                  {isLive ? "OpenRouter ativo" : hasKeyAvailable ? "Chave pronta (Offline)" : "Modo offline"}
+                </span>
                 <div className="record-top">
                   <div>
                     <h3>Conversas com personagens</h3>
@@ -414,17 +455,17 @@ export function ConfigModal({
           )}
         </div>
 
-        <footer className="config-foot">
+      </div>
+      <footer className="dialog-foot">
           <small className="muted-note">
-            {section === "Leitura e áudio"
+            {section === "Leitura e áudio" || section === "Aparência"
               ? "As mudanças já estão em uso."
               : "Se a conexão cair, a conversa continua no modo offline."}
           </small>
           <button type="button" className="btn-accent" onClick={onClose}>
             Concluir
           </button>
-        </footer>
-      </div>
-    </dialog>
+      </footer>
+    </DialogWindow>
   );
 }

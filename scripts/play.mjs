@@ -301,16 +301,34 @@ function listenOnAvailablePort(server, startPort, maxTries = 20) {
   });
 }
 
+// A Chromium browser can show the station in a window of its own, without tabs
+// or an address bar. Anything else opens a normal tab.
+export function appWindowCommand(url, platform = process.platform, exists = existsSync, env = process.env) {
+  if (platform === "win32") return ["cmd", ["/c", "start", "", "msedge", `--app=${url}`]];
+  if (platform === "darwin") {
+    const app = ["Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium"]
+      .find((name) => exists(`/Applications/${name}.app`));
+    return app ? ["open", ["-na", app, "--args", `--app=${url}`]] : null;
+  }
+  const folders = (env.PATH ?? "").split(":").filter(Boolean);
+  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"]) {
+    const folder = folders.find((dir) => exists(join(dir, name)));
+    if (folder) return [join(folder, name), [`--app=${url}`]];
+  }
+  return null;
+}
+
 function tryOpenBrowser(url) {
   if (process.env.NO_OPEN === "1" || process.env.CI) return;
+  const tab =
+    process.platform === "darwin"
+      ? ["open", [url]]
+      : process.platform === "win32"
+        ? ["cmd", ["/c", "start", "", url]]
+        : ["xdg-open", [url]];
+  const [command, args] = (process.env.OPEN_TAB !== "1" && appWindowCommand(url)) || tab;
   try {
-    const cmd =
-      process.platform === "darwin"
-        ? ["open", [url]]
-        : process.platform === "win32"
-          ? ["cmd", ["/c", "start", "", url]]
-          : ["xdg-open", [url]];
-    const child = spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true });
+    const child = spawn(command, args, { stdio: "ignore", detached: true });
     child.on("error", () => {});
     child.unref();
   } catch {

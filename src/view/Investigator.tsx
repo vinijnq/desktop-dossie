@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { sources } from "../ai/investigator";
 import type { Game } from "../kernel";
 import { getNativeNpcBridge } from "./npc-bridge";
+import { DialogWindow } from "./Dialog";
 import { Icon } from "./icons";
 
 export function Investigator({ game, update, source }: {
@@ -13,18 +14,14 @@ export function Investigator({ game, update, source }: {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const conversation = useRef<HTMLDivElement>(null);
   const bridge = getNativeNpcBridge();
   const online = game.aiConfig.enabled && bridge?.hasApiKey;
   const recent = [...game.examined].reverse();
 
   useLayoutEffect(() => {
-    const node = dialog.current;
-    if (!node) return;
-    node.showModal();
-    node.querySelector("textarea")?.focus();
-    return () => node.close();
+    if (open) input.current?.focus();
   }, [open]);
 
   useLayoutEffect(() => {
@@ -42,7 +39,7 @@ export function Investigator({ game, update, source }: {
   }
 
   return <>
-    <button type="button" className="iris-open" onClick={() => {
+    <button type="button" className="btn-ghost iris-open" onClick={() => {
       if (source) game.examine(source);
       setSelected([...game.examined].reverse().slice(0, 4));
       setOpen(true);
@@ -51,13 +48,8 @@ export function Investigator({ game, update, source }: {
       <Icon app="Mensagens" /> {source ? "Conversar com Íris" : "Íris"}
     </button>
     {open && createPortal(
-      <dialog className="iris-dialog" aria-label="Íris" ref={dialog}
-        onKeyDown={e => e.stopPropagation()} onCancel={() => setOpen(false)}>
-        <header>
-          <strong>Íris</strong>
-          <span>Parceira de investigação · {online ? "OpenRouter" : "Modo local"}</span>
-          <button aria-label="Fechar" onClick={() => setOpen(false)}><Icon app="fechar" /></button>
-        </header>
+      <DialogWindow title={`Íris – ${online ? "OpenRouter" : "Modo local"}`} label="Íris"
+        icon={<Icon app="Mensagens" />} className="iris-dialog" close={() => setOpen(false)}>
         <div className="iris-history" ref={conversation} role="log">
           <p>O que você acha que aconteceu? Vou conferir sua leitura com as fontes que você escolher. Se faltar respaldo, a ideia continua como hipótese.</p>
           {game.investigatorHistory.map((entry, i) => (
@@ -65,7 +57,7 @@ export function Investigator({ game, update, source }: {
           ))}
           {game.investigating && <p>Conferindo as fontes…</p>}
         </div>
-        <details>
+        <details className="iris-sources">
           <summary>Fontes da conversa ({selected.length}) · {selected.length ? sources.get(selected[0])?.title : "Sem anexos"}</summary>
           <div>
             {recent.length === 0 && "Abra um arquivo ou converse comigo a partir de um recorte."}
@@ -80,8 +72,8 @@ export function Investigator({ game, update, source }: {
             })}
           </div>
         </details>
-        <form onSubmit={e => { e.preventDefault(); send(); }}>
-          <textarea rows={3} value={draft} maxLength={600} aria-label="Sua interpretação"
+        <form className="iris-form" onSubmit={e => { e.preventDefault(); send(); }}>
+          <textarea ref={input} rows={3} value={draft} maxLength={600} aria-label="Sua interpretação"
             placeholder="O que você deduziu e por quê?" onChange={e => setDraft(e.target.value)}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -89,11 +81,11 @@ export function Investigator({ game, update, source }: {
                 send();
               }
             }} />
-          <footer>
+          <footer className="dialog-foot">
             <small>{online ? "O histórico recente e as fontes marcadas vão para a OpenRouter." : "Análise local por palavras e relações. Use detalhes concretos."}</small>
-            <button type="submit" disabled={game.investigating || !draft.trim() || !!game.ending}>Enviar</button>
+            <button type="submit" className="btn-accent" disabled={game.investigating || !draft.trim() || !!game.ending}>Enviar</button>
           </footer>
         </form>
-      </dialog>, document.body)}
+      </DialogWindow>, document.querySelector(".desktop")!)}
   </>;
 }

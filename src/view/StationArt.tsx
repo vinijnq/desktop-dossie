@@ -156,6 +156,18 @@ export function AppIcon({ app }: { app: App }) {
   );
 }
 
+// A text note on the desktop.
+export function NoteArt() {
+  return (
+    <svg className="app-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"
+      fill="none" stroke="#122237" strokeLinejoin="round">
+      <path fill="#f7de88" d="M4 2h16v14l-6 6H4z" />
+      <path fill="#d9b44f" d="M14 22v-6h6" />
+      <path stroke="#8d7633" d="M7 7h10M7 10.5h10M7 14h5" />
+    </svg>
+  );
+}
+
 // The waves converge on the eye as the investigator internalizes an idea.
 export function ThoughtArt({ progress }: { progress: number }) {
   return (

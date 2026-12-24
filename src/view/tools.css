@@ -1,4 +1,4 @@
-/* 5 Distinct Real-Software Tool Identities + Real Unix Terminal Emulator */
+/* The hacking tools, each with its own instrument panel, and the Terminal. */
 
 .netmap-app,
 .espectro-app,
@@ -28,7 +28,7 @@
   padding: 3px 8px;
   border: 1px solid #2dd4bf33;
   background: #040b0f;
-  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 11px var(--mono);
   color: #a6cfd1;
 }
 
@@ -38,28 +38,17 @@
 }
 
 .tool-flag {
-  font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 10.5px var(--mono);
   padding: 2px 7px;
   border: 1px solid;
 }
 .tool-flag.ok { color: #6ee7b7; border-color: #2dd4bf66; background: #0f2c27; }
 .tool-flag.warn { color: #f3c46b; border-color: #d4a14a66; background: #261e10; }
 
-.seg-toggle {
-  display: inline-flex;
-  border: 1px solid #ffffff22;
-  background: #00000033;
-}
-.seg-toggle button {
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 650;
-  color: #c1ccda;
-  border-radius: 0;
-}
-.seg-toggle button + button {
-  border-left: 1px solid #ffffff1a;
-}
+.seg-toggle { display: inline-flex; border: 1px solid var(--edge); border-radius: 4px; background: var(--button); overflow: hidden; }
+.seg-toggle button { min-height: 24px; padding: 2px 13px; border-radius: 0; }
+.seg-toggle button + button { border-left: 1px solid var(--edge); }
+.seg-toggle button[aria-pressed="true"] { background: var(--button-down); font-weight: 600; }
 
 .tool-console-pane {
   flex: none;
@@ -68,13 +57,13 @@
   padding: 7px 12px;
   background: #05080b;
   border-top: 1px solid #ffffff1c;
-  font: 400 11.5px/1.48 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 400 11.5px/1.48 var(--mono);
   white-space: pre-wrap;
   word-break: break-word;
 }
 .tool-console-pane pre { margin: 0; font: inherit; white-space: pre-wrap; }
 
-.mono-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.mono-cell { font-family: var(--mono); }
 .t-ok { color: #6ee7b7; }
 .t-warn { color: #f3c46b; }
 .t-err { color: #ef837a; }
@@ -107,162 +96,109 @@
 .tool-table tbody tr:hover { background: #ffffff0a; }
 .tool-table tbody tr.selected { background: #14363c; }
 
-/* ============================================================
-   1. NETMAP — Pelagic Maritime NOC / VLAN Cartographer
-   ============================================================ */
-.netmap-app {
-  background: #061117;
-  color: #d5ecee;
-}
+/* ---- NetMap ---- */
 
-.nm-topbar {
-  flex: none;
-  min-height: 40px;
-  padding: 6px 12px;
-  background: #0a1b24;
-  border-bottom: 1px solid #2dd4bf38;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+.nm-toolbar .seg-toggle { margin-left: auto; }
+.nm-from { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); }
+.nm-from select { min-width: 0; }
+.nm-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
+.nm-map { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--base); overflow: auto; }
+.nm-hops { position: absolute; inset: 0; display: flex; }
+.nm-hops span { flex: 1; padding: 9px 0; text-align: center; color: var(--muted); }
+.nm-plane { position: relative; flex: 1; min-height: 420px; }
+.nm-plane.full { min-height: 530px; }
+.full .nm-node { padding-block: 3px; }
+.full .nm-node .machine-icon { width: 48px; height: 48px; }
+.nm-cables { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nm-cables path {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 2;
+  stroke-dasharray: 3 5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
-
-.nm-wordmark {
-  font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.08em;
-  color: #5eead4;
-}
-
-.nm-nic {
-  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #87c4cc;
-  padding: 2px 7px;
-  background: #040c10;
-  border: 1px solid #2dd4bf28;
-}
-
-.nm-seg button.active {
-  background: #0f3b40;
-  color: #ccfbf1;
-}
-
-.nm-scan-btn {
-  padding: 5px 11px;
-  background: #14b8a6;
-  color: #041316;
-  font: 700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
-  border: 1px solid #2dd4bf;
-  border-radius: 0;
-}
-.nm-scan-btn:enabled:hover {
-  background: #2dd4bf;
-  color: #041316;
-}
-
-.netmap-split {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 306px;
-}
-
-.netmap-canvas-pane {
-  min-width: 0;
-  overflow: auto;
-  background: #061117;
-  display: flex;
+.nm-cables .open { stroke-dasharray: none; }
+.nm-cables .route { stroke: var(--accent); stroke-width: 3; }
+.nm-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 168px;
+  max-width: 32%;
   flex-direction: column;
-}
-
-.netmap-svg {
-  width: 100%;
-  height: 100%;
-  min-height: 300px;
-  display: block;
-}
-
-.nm-node { cursor: pointer; outline: none; }
-.nm-node:focus-visible rect:first-of-type { stroke: #5eead4; stroke-width: 2; }
-.nm-table-wrap { overflow: auto; flex: 1; }
-
-.netmap-inspector {
-  border-left: 1px solid #2dd4bf2a;
-  background: #08161e;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-  min-width: 0;
-}
-
-.nm-insp-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #2dd4bf22;
-}
-.nm-insp-head h3 {
-  margin: 0 0 2px;
-  font: 700 13.5px ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #e6fffb;
-}
-.nm-insp-desc {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #b5ced2;
-}
-.nm-section-label {
-  font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #5ea0a8;
-  margin-bottom: 5px;
-}
-.nm-heat-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid #2dd4bf1c;
-  border-bottom: 1px solid #2dd4bf1c;
-  font-size: 12px;
-  color: #9ec0c4;
-}
-.nm-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-.nm-actions button {
+  gap: 1px;
+  padding: 9px 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--base);
   white-space: normal;
-  font-size: 11.5px;
-  padding: 6px 8px;
-  border-radius: 0;
+  overflow-wrap: anywhere;
 }
-.nm-auth-form { display: flex; flex-direction: column; gap: 7px; }
-.nm-auth-form label { font-size: 11.5px; color: #9fc2c7; }
-.nm-auth-row { display: flex; gap: 6px; }
-.nm-auth-row input { flex: 1; min-width: 0; border-radius: 0; }
-.nm-hint { font-size: 11.5px; color: #8daeb3; line-height: 1.45; }
-.nm-cli-callout {
-  padding: 8px 10px;
-  background: #040b0f;
-  border-left: 2px solid #f5b951;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 11.5px;
-  color: #d6e4e6;
+.nm-node:hover { background: color-mix(in srgb, var(--shade) 6%, var(--base)); }
+.nm-node[aria-pressed="true"] { background: var(--select); border-color: var(--accent); }
+.nm-node strong { font-weight: 600; line-height: 1.3; }
+.nm-node small { color: var(--muted); font-size: 12px; }
+.machine-icon { width: 64px; height: 64px; }
+.nm-machine { position: relative; margin-bottom: 4px; }
+.nm-node.shut .machine-icon { filter: saturate(.25); opacity: .72; }
+.nm-machine i {
+  position: absolute;
+  right: -7px;
+  bottom: -3px;
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--base);
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--base);
 }
-.nm-cli-callout code {
-  color: #f5b951;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  word-break: break-all;
+.nm-machine i svg { width: 12px; height: 12px; stroke-width: 2.6; }
+.nm-machine .nm-here { background: var(--accent); color: var(--on-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .nm-node.fresh { animation: found .7s ease-out; }
+  @keyframes found { 0% { box-shadow: 0 0 0 0 var(--accent); } 100% { box-shadow: 0 0 0 26px transparent; } }
 }
+.nm-list { overflow: auto; background: var(--base); }
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th {
+  position: sticky;
+  top: 0;
+  height: 25px;
+  padding: 0 10px;
+  text-align: left;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--win);
+  box-shadow: inset 0 -1px var(--line);
+}
+.data-table td { padding: 3px 10px; white-space: nowrap; }
+.data-table tr:hover td { background: var(--wash); }
+.data-table .selected td { background: var(--selection); }
+.data-table .machine-icon { width: 24px; height: 24px; }
+.nm-inspector {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 16px;
+  background: var(--side);
+  border-left: 1px solid var(--line);
+}
+.nm-inspector header { display: flex; align-items: center; gap: 12px; }
+.nm-inspector header .machine-icon { width: 48px; height: 48px; }
+.nm-inspector h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.nm-inspector h4 { margin: 18px 0 0; font-size: 13px; }
+.nm-inspector small { color: var(--muted); font-size: 12px; }
+.nm-inspector p { margin: 13px 0 15px; line-height: 1.5; }
+.nm-inspector dl { margin: 6px 0 0; }
+.nm-inspector dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.nm-inspector dt { color: var(--muted); }
+.nm-inspector dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.nm-actions, .nm-access { display: grid; gap: 6px; margin-bottom: 14px; }
+.nm-actions button { justify-content: flex-start; min-height: 30px; }
+.nm-access div { display: flex; gap: 6px; }
+.nm-access input { flex: 1; min-width: 0; }
 
 /* ============================================================
    2. ESPECTRO — Rack-Mount Lab Oscilloscope & ImHex Workbench
@@ -286,13 +222,13 @@
 }
 
 .esp-stencil {
-  font: 800 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 800 13px var(--mono);
   letter-spacing: 0.04em;
   color: #e6e8dc;
 }
 
 .esp-led-badge {
-  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 10px var(--mono);
   letter-spacing: 0.06em;
   padding: 2px 7px;
   background: #0a0c09;
@@ -342,12 +278,12 @@
   gap: 2px;
 }
 .esp-led-screen span {
-  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 11px var(--mono);
   letter-spacing: 0.08em;
   color: #b8c8ae;
 }
 .esp-led-screen strong {
-  font: 700 18px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 18px/1.15 var(--mono);
   color: #ecefe4;
 }
 .esp-led-screen strong.esp-small-strong {
@@ -387,7 +323,7 @@
   background: #22261e;
   border: 1px solid #3f4739;
   color: #e4e8db;
-  font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 11.5px var(--mono);
   border-radius: 0;
 }
 .esp-step-btn:enabled:hover { background: #31382c; color: #fff; }
@@ -397,7 +333,7 @@
   background: #f5a623;
   border: 1px solid #ffbd4a;
   color: #14120c;
-  font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 12px var(--mono);
   border-radius: 0;
 }
 .esp-apply-btn:enabled:hover { background: #ffbc47; color: #14120c; }
@@ -416,7 +352,7 @@
 .esp-decoded {
   display: block;
   margin-top: 4px;
-  font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 12px var(--mono);
   color: #a6f4bc;
   word-break: break-all;
 }
@@ -437,7 +373,7 @@
 .hex-table {
   width: 100%;
   border-collapse: collapse;
-  font: 400 11.5px/1.62 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 400 11.5px/1.62 var(--mono);
 }
 .hex-table th {
   position: sticky;
@@ -498,7 +434,7 @@
 }
 
 .cmp-stamp {
-  font: 800 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 800 10px var(--mono);
   letter-spacing: 0.08em;
   padding: 3px 8px;
   border: 1.5px solid;
@@ -575,7 +511,7 @@
 }
 .comp-rev-col {
   padding: 7px 11px;
-  font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 10.5px var(--mono);
   color: #3f464e;
 }
 .comp-rev-col strong { display: block; font: 650 14px/1.6 system-ui, sans-serif; }
@@ -606,7 +542,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 11px 12px;
-  font: 400 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 400 12px/1.55 var(--mono);
   min-width: 0;
   word-break: break-word;
 }
@@ -666,7 +602,7 @@
   flex-wrap: wrap;
 }
 .trc-wordmark {
-  font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 12.5px var(--mono);
   letter-spacing: 0.08em;
   color: #93c5fd;
 }
@@ -700,12 +636,12 @@
   border-left: 1px solid #252e45;
 }
 .trc-clock-box span {
-  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 11px var(--mono);
   letter-spacing: 0.08em;
   color: #abbad4;
 }
 .trc-clock-box strong {
-  font: 700 22px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 22px/1.15 var(--mono);
   letter-spacing: 0.03em;
 }
 .trc-blue { color: #60a5fa; }
@@ -726,7 +662,7 @@
   position: relative;
   height: 20px;
   border-bottom: 1px solid #35415e;
-  font: 500 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 500 10px var(--mono);
   color: #8493b5;
 }
 .traco-ruler span {
@@ -758,7 +694,7 @@
 
 .traco-track { display: flex; flex-direction: column; gap: 6px; }
 .traco-track-label {
-  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 11px var(--mono);
   color: #a9b6d4;
 }
 .traco-rail {
@@ -829,7 +765,7 @@
   flex-wrap: wrap;
 }
 .cln-wordmark {
-  font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 12.5px var(--mono);
   letter-spacing: 0.08em;
   color: #e6b970;
 }
@@ -930,35 +866,23 @@
 /* ============================================================
    6. REAL UNIX TERMINAL EMULATOR
    ============================================================ */
-.terminal-app {
-  background: #090c10;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
 
 .term-tabs {
   flex: none;
-  height: 34px;
-  padding: 0 10px;
-  background: var(--side);
-  border-bottom: 1px solid #ffffff1a;
+  padding: 5px 10px;
+  background: var(--win);
+  border-bottom: 1px solid var(--line);
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
 }
 .term-tab-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.term-tabs select {
-  background: #090c10;
-  border: 1px solid #ffffff20;
-  border-radius: 0;
-  padding: 2px 6px;
-  font-size: 11.5px;
-  color: #c5ced6;
-  max-width: 195px;
-}
-.term-tab-stats { display: flex; align-items: center; gap: 10px; font-size: 11px; white-space: nowrap; }
+.term-tab-stats { display: flex; align-items: center; gap: 12px; font-size: 12px; white-space: nowrap; }
 
 .term-scroll {
+  background: #0a0c0d;
+  font-family: var(--mono);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -979,7 +903,7 @@
 .term-cmd-echo { font-size: 12.5px; color: #eef2f5; word-break: break-word; }
 .term-out {
   margin: 0;
-  font: 400 13px/1.56 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 400 13px/1.56 var(--mono);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1001,31 +925,22 @@
   border: 0 !important;
   outline: none !important;
   padding: 0 0 0 6px !important;
-  font: 400 12.5px ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font: 400 12.5px var(--mono) !important;
   color: #f0f6fc !important;
   caret-color: #7ee787;
 }
 
-.term-statusbar {
-  flex: none;
-  padding: 4px 10px;
-  background: var(--side);
-  border-top: 1px solid #2dd4bf28;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  font-size: 11.5px;
-  color: #c4d3e6;
-  overflow: hidden;
-  white-space: nowrap;
-}
 
 /* Container responsiveness */
 @container (max-width: 720px) {
-  .netmap-split, .comp-split { grid-template-columns: minmax(0, 1fr); }
-  .netmap-split { grid-template-rows: 51% 49%; }
-  .netmap-svg { min-width: 570px; }
+  .comp-split { grid-template-columns: minmax(0, 1fr); }
+  .nm-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 56%) minmax(0, 1fr); }
+  .nm-inspector { border-left: 0; border-top: 1px solid var(--line); }
+  .nm-toolbar { flex-wrap: wrap; }
+  .nm-from span { display: none; }
+  .nm-node .machine-icon { width: 46px; height: 46px; }
+  .nm-node small { display: none; }
+  .nm-plane { min-height: 300px; }
   .comp-split { grid-template-rows: auto minmax(0, 1fr); }
   .seg-toggle { max-width: 100%; overflow-x: auto; }
   .seg-toggle button { flex: none; }
@@ -1035,8 +950,6 @@
   .term-inline-form { flex-wrap: wrap; }
   .term-ps1 { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
   .term-inline-input { flex-basis: 110px; }
-  .term-statusbar { flex-wrap: wrap; gap: 4px; white-space: normal; overflow-wrap: anywhere; }
-  .netmap-inspector { border-left: 0; border-top: 1px solid #2dd4bf2a; }
   .comparador-app .comp-rail {
     border-right: 0;
     border-bottom: 1px solid #ffffff1a;
@@ -1073,7 +986,7 @@
   background: #1f271c;
   border: 1px solid #485b40;
   color: #a8f0b8;
-  font: 700 11.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 700 11.5px/1.2 var(--mono);
   letter-spacing: 0.03em;
   border-radius: 0;
   cursor: pointer;

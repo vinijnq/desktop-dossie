@@ -1,14 +1,20 @@
 import { Investigator } from "./Investigator";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { folders, terminalCommands, type Game, type ServerId } from "../kernel";
 import { hashTargets, serversCatalog, toolsCatalog } from "../case/servers";
 import { apps, Icon, toolApps, type App } from "./icons";
-import { below, contextAt, listKeys, Menu, type Anchor } from "./Menu";
+import { below, contextAt, Item, listKeys, Menu, type Anchor } from "./Menu";
+import { AppMenu, WindowTitle } from "./WindowChrome";
 import { matchFile, searchStation, searchTerms } from "./file-search";
 import { RichText } from "./RichText";
 import { AudioMessageCard } from "./VoiceControls";
 
+// Another part of the station asking for a file, or for a blank note.
+export type FileRequest = { id: number; host: ServerId; key?: string; create?: boolean };
+
 type FilesProps = {
+  request: FileRequest | null;
+  onRequest: () => void;
   showPin: (id: string) => void;
   openApp: (a: App) => void;
   game: Game;
@@ -17,31 +23,54 @@ type FilesProps = {
   update: () => void;
 };
 
-function FileHostSelector({
-  game,
-  host,
-  setHost,
-}: Omit<FilesProps, "update" | "showPin" | "openApp">) {
-  const canAccessHost = game.unlockedServers.has(host);
+const fileTypes: Record<string, string> = {
+  txt: "Texto",
+  eml: "E-mail",
+  ods: "Planilha",
+  csv: "Tabela",
+  log: "Registro",
+  pdf: "Documento",
+  aud: "Áudio",
+  sh: "Script",
+  cfg: "Configuração",
+  conf: "Configuração",
+  db: "Banco de dados",
+  key: "Chave",
+  tok: "Chave",
+  enc: "Cifrado",
+  meta: "Metadados",
+  bin: "Binário",
+};
+const typeOf = (name: string) => {
+  const ending = name.split(".").pop()!;
+  return fileTypes[ending] ?? ending.toUpperCase();
+};
+const bytes = (body: string) => new TextEncoder().encode(body).length;
+const sizeOf = (n: number) =>
+  n < 1000 ? `${n} B` : `${(n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} KB`;
+
+function Places({ game, host, setHost, children }: Pick<FilesProps, "game" | "host" | "setHost"> & {
+  children?: React.ReactNode;
+}) {
   return (
-    <select
-      aria-label="Servidor ativo"
-      value={host}
-      onChange={(e) => setHost(e.target.value as ServerId)}
-    >
-      {!canAccessHost && (
-        <option value={host} disabled>
-          {host} (bloqueado)
-        </option>
-      )}
+    <nav className="file-places side-list" aria-label="Locais" onKeyDown={listKeys}>
+      {children}
+      <h3>Servidores</h3>
       {serversCatalog
-        .filter((srv) => game.unlockedServers.has(srv.id))
+        .filter((srv) => game.unlockedServers.has(srv.id) || srv.id === host)
         .map((srv) => (
-          <option key={srv.id} value={srv.id}>
-            {srv.id} ({srv.zone})
-          </option>
+          <button
+            key={srv.id}
+            type="button"
+            aria-pressed={srv.id === host}
+            title={`${srv.id} (${srv.zone})`}
+            onClick={() => setHost(srv.id)}
+          >
+            <Icon app={game.unlockedServers.has(srv.id) ? "disco" : "cadeado"} />
+            <span>{srv.id}</span>
+          </button>
         ))}
-    </select>
+    </nav>
   );
 }
 
@@ -52,19 +81,24 @@ export function FilesApp(props: FilesProps) {
   if (!game.unlockedServers.has(host)) {
     return (
       <div className="noir-app files-app">
-        <div className="toolbar-row">
-          <FileHostSelector game={game} host={host} setHost={setHost} />
+        <WindowTitle>{host}</WindowTitle>
+        <div className="file-panes locked">
+          <Places game={game} host={host} setHost={setHost} />
+          <p className="inline-banner" role="status">
+            Conecte-se primeiro em {host}.
+          </p>
         </div>
-        <p className="inline-banner" role="status">
-          Conecte-se primeiro em {host}.
-        </p>
       </div>
     );
   }
   return <AccessibleFilesApp key={host} {...props} />;
 }
 
-function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: FilesProps) {
+type SortKey = "nome" | "tipo" | "tamanho";
+
+function AccessibleFilesApp({
+  game, host, setHost, update, showPin, openApp, request, onRequest,
+}: FilesProps) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<"pasta" | "disco">("pasta");
   const [selected, setSelected] = useState("");
@@ -77,6 +111,8 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
   const [extraOut, setExtraOut] = useState("");
 
   const [menu, setMenu] = useState<Anchor | null>(null);
+  const [sort, setSort] = useState<{ by: SortKey; down: boolean } | null>(null);
+  const [split, setSplit] = useState(46);
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const m = game.machines[host];
@@ -105,6 +141,17 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
       : f.folder === s.folder &&
         (!terms.length || matchFile(f.name, f.locked ? undefined : f.body, terms)),
   );
+  if (sort) {
+    visible.sort((a, b) => {
+      const order =
+        sort.by === "tamanho"
+          ? bytes(a.body) - bytes(b.body)
+          : sort.by === "tipo"
+            ? typeOf(a.name).localeCompare(typeOf(b.name))
+            : 0;
+      return (order || a.name.localeCompare(b.name)) * (sort.down ? -1 : 1);
+    });
+  }
   const current = visible.find((f) => f.key === selected) ?? visible[0];
   const source = current && "access" in current ? current : undefined;
   const pinId =
@@ -128,6 +175,43 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
       if (!res.ok) setNotice(res.error ?? "");
     }
     update();
+  }
+
+  function go(folder: (typeof folders)[number]) {
+    m.navigate(folder);
+    setSelected("");
+    setScope("pasta");
+    clearPreview();
+    update();
+  }
+
+  function newNote() {
+    if (s.folder === "Fontes") go("Trabalho");
+    else clearPreview();
+    setEditing({ mode: "criar", name: "nota.txt", body: "" });
+  }
+
+  useLayoutEffect(() => {
+    if (!request || request.host !== host) return;
+    setQuery("");
+    const wanted = items.find((f) => f.key === request.key);
+    if (wanted) open(wanted);
+    else if (request.create) {
+      go("Trabalho");
+      newNote();
+    }
+    onRequest();
+  }, [request]);
+
+  function resizePanes(e: React.PointerEvent<HTMLElement>) {
+    const handle = e.currentTarget;
+    const box = handle.parentElement!.getBoundingClientRect();
+    handle.setPointerCapture(e.pointerId);
+    handle.onpointermove = (ev) =>
+      setSplit(Math.max(28, Math.min(((ev.clientX - box.left) / box.width) * 100, 72)));
+    handle.onpointerup = handle.onpointercancel = () => {
+      handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+    };
   }
 
   function pin() {
@@ -165,28 +249,108 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
     }
   }
 
-  return (
-    <div className="noir-app files-app" onKeyDown={keys}>
-      <div className="toolbar-row">
-        <FileHostSelector game={game} host={host} setHost={setHost} />
-        <div className="tabs">
-          {folders.map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={s.folder === f && !acrossDisk}
+  const fileCommands = current && (
+    <>
+          <Item icon={<Icon app="Arquivos" />} keys="Enter" onClick={() => open(current)}>
+            {acrossDisk ? "Mostrar na pasta" : "Abrir"}
+          </Item>
+          {!source && (
+            <Item
               onClick={() => {
-                m.navigate(f);
-                setSelected("");
-                setScope("pasta");
-                clearPreview();
+                open(current);
+                setEditing({ mode: "editar", name: current.name, body: current.body });
+              }}
+            icon={<Icon app="nota" />}
+            >
+              Editar
+            </Item>
+          )}
+          <Item icon={<Icon app={pinned ? "Mural" : "fixar"} />} disabled={current.locked} onClick={pin}>
+            {pinned ? "Ver no Mural" : "Fixar no Mural"}
+          </Item>
+          {source && !source.locked && (source.exif || source.diffAgainst || source.hexPayload) && (
+            <hr />
+          )}
+          {source?.exif && !source.locked && (
+            <Item
+              onClick={() => {
+                const res = game.inspectFileExif(host, source.name);
+                setExtraOut(
+                  res.ok
+                    ? Object.entries(res.exif!)
+                        .map(([k, v]) => `${k}: ${v}`)
+                        .join("\n")
+                    : res.message,
+                );
                 update();
               }}
+            icon={<Icon app="busca" />}
             >
-              {f}
-            </button>
+              ExifScope
+            </Item>
+          )}
+          {source?.diffAgainst && !source.locked && (
+            <Item
+              onClick={() => {
+                const res = game.runDiff(host, source.name);
+                setExtraOut(
+                  res.ok
+                    ? `${res.diff!.label}\n--- ARQUIVADO ---\n${res.diff!.original}\n--- AO VIVO ---\n${res.diff!.altered}`
+                    : res.message,
+                );
+                update();
+              }}
+            icon={<Icon app="Comparador" />}
+            >
+              Comparador
+            </Item>
+          )}
+          {source?.hexPayload && !source.locked && (
+            <Item
+              onClick={() => {
+                const res = game.decodeWithEspectro(host, source.name);
+                setExtraOut(res.ok ? `SINAL DECODIFICADO:\n${res.decoded}` : res.message);
+                update();
+              }}
+            icon={<Icon app="Espectro" />}
+            >
+              Espectro Hex
+            </Item>
+          )}
+    </>
+  );
+
+  return (
+    <div className="noir-app files-app" onKeyDown={keys}>
+      <WindowTitle>{current && !editing ? current.name : s.folder}</WindowTitle>
+      <AppMenu label="Arquivo">
+        <Item icon={<Icon app="nota" />} onClick={newNote}>Nova nota</Item>
+        <hr />
+        {current ? fileCommands : <Item disabled>Nenhum arquivo selecionado</Item>}
+      </AppMenu>
+      <AppMenu label="Ir">
+        {folders.map((f) => (
+          <Item key={f} checked={s.folder === f} onClick={() => go(f)}>{f}</Item>
+        ))}
+        <hr />
+        {serversCatalog
+          .filter((srv) => game.unlockedServers.has(srv.id))
+          .map((srv) => (
+            <Item key={srv.id} checked={srv.id === host} onClick={() => setHost(srv.id)}>{srv.id}</Item>
           ))}
+      </AppMenu>
+      <div className="toolbar">
+        <div className="path-bar" aria-label="Caminho">
+          <Icon app="disco" />
+          <span>{host}</span>
+          <Icon app="avancar" />
+          <span>{acrossDisk ? "Resultados da busca" : s.folder}</span>
         </div>
+        {!acrossDisk && s.folder !== "Fontes" && (
+          <button type="button" className="btn-ghost" aria-label="+ Nova nota" onClick={newNote}>
+            <Icon app="nota" /> Nova nota
+          </button>
+        )}
         <label className="file-search">
           <Icon app="busca" />
           <input
@@ -201,22 +365,10 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
               setNotice("");
               if (!e.target.value.trim()) setScope("pasta");
             }}
-            placeholder="Buscar arquivos"
+            placeholder="Buscar"
             title="Buscar arquivos (Ctrl+F)"
           />
         </label>
-        {s.folder !== "Fontes" && !acrossDisk && (
-          <button
-            type="button"
-            className="btn-mini"
-            onClick={() => {
-              clearPreview();
-              setEditing({ mode: "criar", name: "nota.txt", body: "" });
-            }}
-          >
-            + Nova nota
-          </button>
-        )}
       </div>
       {terms.length > 0 && (
         <div className="search-scope">
@@ -229,7 +381,38 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
           </button>
         </div>
       )}
-      <div className="split-pane">
+      <div className="file-panes">
+        <Places game={game} host={host} setHost={setHost}>
+          <h3>Pastas</h3>
+          {folders.map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={s.folder === f && !acrossDisk}
+              onClick={() => go(f)}
+            >
+              <Icon app="pasta" />
+              <span>{f}</span>
+            </button>
+          ))}
+        </Places>
+        <div className="file-split" style={{ ["--split" as string]: `${split}%` }}>
+        <div className="file-table">
+        <div className="file-columns">
+          {(["nome", "tipo", "tamanho"] as const).map((by) => (
+            <button
+              key={by}
+              type="button"
+              aria-label={`Ordenar por ${by}`}
+              onClick={() =>
+                setSort(sort?.by !== by ? { by, down: false } : sort.down ? null : { by, down: true })
+              }
+            >
+              {by[0].toUpperCase() + by.slice(1)}
+              {sort?.by === by && <Icon app={sort.down ? "seta" : "sobe"} />}
+            </button>
+          ))}
+        </div>
         <div className="file-list-pane" ref={list} onKeyDown={listKeys} aria-label="Lista de arquivos">
           {visible.map((item) => {
             const active = current.key === item.key;
@@ -247,6 +430,9 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
                 aria-pressed={active}
                 aria-haspopup="menu"
                 onClick={() => open(item)}
+                onDoubleClick={() =>
+                  "id" in item && setEditing({ mode: "editar", name: item.name, body: item.body })
+                }
                 onContextMenu={(e) => actions(contextAt(e))}
                 onKeyDown={(e) => {
                   if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
@@ -266,15 +452,16 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
                           : "Contrato"
                   }
                 />
-                <span>
+                <span className="file-name">
                   {item.name}
-                  {item.locked && <small>Cifrado</small>}
                   {acrossDisk && (
                     <small>
                       {item.folder} · {matches.find((r) => r.key === item.key)?.match}
                     </small>
                   )}
                 </span>
+                <span className="file-kind">{item.locked ? "Cifrado" : typeOf(item.name)}</span>
+                <span className="file-size">{sizeOf(bytes(item.body))}</span>
               </button>
             );
           })}
@@ -282,6 +469,8 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
             <p className="muted-note">{terms.length ? "Nenhum resultado." : "Pasta vazia."}</p>
           )}
         </div>
+        </div>
+        <i className="splitter" onPointerDown={resizePanes} />
         <div className="file-inspector-pane" key={current?.key ?? "empty"}>
           {editing ? (
             <form
@@ -388,12 +577,16 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
                     />
                   )}
                   <pre className="doc-pre">{current.body || "(vazio)"}</pre>
-                  {source && <Investigator key={pinId} game={game} source={pinId} update={update} />}
-                  {source?.clueId && game.discoveredClues.has(source.clueId) && (
-                    <small role="status"> Pista registrada</small>
+                  {source && (
+                    <div className="iris-row">
+                      <Investigator key={pinId} game={game} source={pinId} update={update} />
+                      {source.clueId && game.discoveredClues.has(source.clueId) && (
+                        <small className="clue-noted" role="status"><Icon app="marca" /> Pista registrada</small>
+                      )}
+                    </div>
                   )}
                   {source?.clueId === "briefing_helena" && (
-                    <p>Abra os documentos e conte a Íris o que você deduziu. Fixar no Mural guarda uma cópia para consultar depois.</p>
+                    <p className="muted-note">Abra os documentos e conte a Íris o que você deduziu. Fixar no Mural guarda uma cópia para consultar depois.</p>
                   )}
                 </>
               )}
@@ -407,8 +600,9 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
             </p>
           )}
         </div>
+        </div>
       </div>
-      <div className="file-status" role="status">
+      <div className="status-bar" role="status">
         <span>{notice ? <RichText text={notice} /> : acrossDisk ? host : host + " / " + s.folder}</span>
         <span>
           {visible.length} {visible.length === 1 ? "item" : "itens"}
@@ -416,79 +610,7 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
       </div>
       {menu && current && (
         <Menu label={current.name} anchor={menu} dismiss={() => setMenu(null)}>
-          <button role="menuitem" onClick={() => open(current)}>
-            <Icon app="Arquivos" />
-            {acrossDisk ? "Mostrar na pasta" : "Abrir"}
-            <small>Enter</small>
-          </button>
-          {!source && (
-            <button
-              role="menuitem"
-              onClick={() => {
-                open(current);
-                setEditing({ mode: "editar", name: current.name, body: current.body });
-              }}
-            >
-              <Icon app="nota" />
-              Editar
-            </button>
-          )}
-          <button role="menuitem" disabled={current.locked} onClick={pin}>
-            <Icon app={pinned ? "Mural" : "fixar"} />
-            {pinned ? "Ver no Mural" : "Fixar no Mural"}
-          </button>
-          {source && !source.locked && (source.exif || source.diffAgainst || source.hexPayload) && (
-            <hr />
-          )}
-          {source?.exif && !source.locked && (
-            <button
-              role="menuitem"
-              onClick={() => {
-                const res = game.inspectFileExif(host, source.name);
-                setExtraOut(
-                  res.ok
-                    ? Object.entries(res.exif!)
-                        .map(([k, v]) => `${k}: ${v}`)
-                        .join("\n")
-                    : res.message,
-                );
-                update();
-              }}
-            >
-              <Icon app="busca" />
-              ExifScope
-            </button>
-          )}
-          {source?.diffAgainst && !source.locked && (
-            <button
-              role="menuitem"
-              onClick={() => {
-                const res = game.runDiff(host, source.name);
-                setExtraOut(
-                  res.ok
-                    ? `${res.diff!.label}\n--- ARQUIVADO ---\n${res.diff!.original}\n--- AO VIVO ---\n${res.diff!.altered}`
-                    : res.message,
-                );
-                update();
-              }}
-            >
-              <Icon app="Comparador" />
-              Comparador
-            </button>
-          )}
-          {source?.hexPayload && !source.locked && (
-            <button
-              role="menuitem"
-              onClick={() => {
-                const res = game.decodeWithEspectro(host, source.name);
-                setExtraOut(res.ok ? `SINAL DECODIFICADO:\n${res.decoded}` : res.message);
-                update();
-              }}
-            >
-              <Icon app="Espectro" />
-              Espectro Hex
-            </button>
-          )}
+          {fileCommands}
         </Menu>
       )}
     </div>
@@ -729,9 +851,32 @@ export function TerminalApp({
 
   return (
     <div className="noir-app terminal-app">
+      <WindowTitle>{host}</WindowTitle>
+      <AppMenu label="Shell">
+        {serversCatalog
+          .filter((s) => game.unlockedServers.has(s.id))
+          .map((s) => (
+            <Item
+              key={s.id}
+              checked={s.id === host}
+              onClick={() => {
+                setHost(s.id);
+                update();
+              }}
+            >
+              {s.id}
+            </Item>
+          ))}
+        <hr />
+        <Item onClick={() => run("ajuda")}>Listar comandos</Item>
+        <Item onClick={() => run("tools")}>Listar ferramentas</Item>
+        <Item disabled={!lines.length} onClick={() => setLines([])}>
+          Limpar a tela
+        </Item>
+      </AppMenu>
       <div className="term-tabs">
         <div className="term-tab-left">
-          <Icon app="Terminal" />
+          <span>Host</span>
           <select
             aria-label="Host do terminal"
             value={host}
@@ -750,10 +895,10 @@ export function TerminalApp({
           </select>
         </div>
         <div className="term-tab-stats">
-          <span className={game.proxyEnabled ? "t-ok" : "t-muted"}>
+          <span className={game.proxyEnabled ? "ok-text" : "muted-text"}>
             Tormenta {game.proxyEnabled ? "ativa" : "inativa"} ({game.proxyCharges})
           </span>
-          <span className={game.heat >= 60 ? "t-err" : game.heat >= 30 ? "t-warn" : "t-sea"}>
+          <span className={game.heat >= 60 ? "danger-text" : game.heat >= 30 ? "warn-text" : ""}>
             Calor {game.heat}%
           </span>
         </div>
@@ -761,7 +906,7 @@ export function TerminalApp({
 
       <div
         ref={scrollRef}
-        className="term-scroll"
+        className="term-scroll dark-surface"
         onClick={() => {
           if (!window.getSelection()?.toString()) inputRef.current?.focus();
         }}
@@ -843,7 +988,7 @@ export function TerminalApp({
         </form>
       </div>
 
-      <div className="term-statusbar">
+      <div className="status-bar">
         <span>
           {host}:~/{activeFolder.toLowerCase()}
         </span>

@@ -1,41 +1,47 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import type { Game, ServerId } from "../../kernel";
 import { hashTargets, serversCatalog, serverMap } from "../../case/servers";
-import type { App } from "../icons";
+import { Icon, type App } from "../icons";
+import { contextAt, Item, listKeys, Menu, type Anchor } from "../Menu";
 import { RichText } from "../RichText";
+import { AppMenu, WindowTitle } from "../WindowChrome";
+import { MachineArt } from "./MachineArt";
 
-type Zone = "Local" | "Público" | "Municipal" | "Corporativo" | "Restrito";
+// Columns are hops away from the investigator's desk. The order inside each
+// one keeps the cables from crossing.
+const hops: readonly (readonly ServerId[])[] = [
+  ["estacao-local"],
+  ["chuva-node.sb", "srv-jan-stage.sb", "term-mares.sb"],
+  ["mail.jornaldavolta.sb", "srv-saude-sync.sb", "srv-clara-ops.sb", "srv-draga-09.sb", "farol-tx.sb"],
+];
+const hopNames = ["Sua mesa", "1 salto", "2 saltos"];
 
-const NODE_COORDS: Record<ServerId, { x: number; y: number }> = {
-  "estacao-local": { x: 108, y: 205 },
-  "chuva-node.sb": { x: 248, y: 92 },
-  "term-mares.sb": { x: 248, y: 318 },
-  "farol-tx.sb": { x: 422, y: 356 },
-  "mail.jornaldavolta.sb": { x: 422, y: 74 },
-  "srv-jan-stage.sb": { x: 422, y: 205 },
-  "srv-saude-sync.sb": { x: 604, y: 122 },
-  "srv-clara-ops.sb": { x: 604, y: 240 },
-  "srv-draga-09.sb": { x: 604, y: 352 },
-};
-
-const TOPOLOGY_EDGES: readonly [ServerId, ServerId, boolean][] = [
-  ["estacao-local", "chuva-node.sb", false],
-  ["estacao-local", "term-mares.sb", false],
-  ["estacao-local", "srv-jan-stage.sb", false],
-  ["chuva-node.sb", "mail.jornaldavolta.sb", false],
-  ["chuva-node.sb", "srv-jan-stage.sb", false],
-  ["term-mares.sb", "farol-tx.sb", false],
-  ["srv-jan-stage.sb", "srv-saude-sync.sb", true],
-  ["srv-jan-stage.sb", "srv-clara-ops.sb", true],
-  ["term-mares.sb", "srv-draga-09.sb", false],
+const cables: readonly (readonly [ServerId, ServerId])[] = [
+  ["estacao-local", "chuva-node.sb"],
+  ["estacao-local", "srv-jan-stage.sb"],
+  ["estacao-local", "term-mares.sb"],
+  ["chuva-node.sb", "srv-jan-stage.sb"],
+  ["chuva-node.sb", "mail.jornaldavolta.sb"],
+  ["srv-jan-stage.sb", "srv-saude-sync.sb"],
+  ["srv-jan-stage.sb", "srv-clara-ops.sb"],
+  ["term-mares.sb", "srv-draga-09.sb"],
+  ["term-mares.sb", "farol-tx.sb"],
 ];
 
-const ZONE_BANDS: readonly { zone: Zone; x: number; w: number; label: string; cidr: string }[] = [
-  { zone: "Local", x: 16, w: 162, label: "LAN · Sala 304", cidr: "127.0.0.0/8" },
-  { zone: "Público", x: 188, w: 146, label: "DMZ / Público", cidr: "198.51.100.0/24" },
-  { zone: "Corporativo", x: 344, w: 164, label: "Homologação", cidr: "172.16.40 · 10.14.0" },
-  { zone: "Restrito", x: 518, w: 166, label: "VLAN / SCADA", cidr: "10.14.99 · 192.0.2" },
-];
+const place = (id: ServerId) => serverMap[id].name.split(" · ")[0];
+
+// The cables that lead from the desk to a host.
+function routeTo(id: ServerId, known: (id: ServerId) => boolean) {
+  const route = new Set<string>();
+  let at: ServerId | undefined = id;
+  while (at && at !== "estacao-local") {
+    const cable: readonly [ServerId, ServerId] | undefined = cables.find(([a, b]) => b === at && known(a));
+    if (!cable) break;
+    route.add(cable.join());
+    at = cable[0];
+  }
+  return route;
+}
 
 export function NetMapApp({
   game,
@@ -50,58 +56,72 @@ export function NetMapApp({
   update: () => void;
   openApp: (app: App) => void;
 }) {
-  const [view, setView] = useState<"topology" | "table">("topology");
+  const [view, setView] = useState<"map" | "list">("map");
   const [selectedId, setSelectedId] = useState<ServerId>(activeHost);
-  const [passInput, setPassInput] = useState<Record<string, string>>({});
-  const [scanLog, setScanLog] = useState<string[]>([
-    `[*] NetMap 4.2 pronto · pivô ativo: ${activeHost} (${serverMap[activeHost].ip})`,
-  ]);
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<{ text: string; tone?: "ok" | "danger" } | null>(null);
+  const [fresh, setFresh] = useState<readonly ServerId[]>([]);
+  const [menu, setMenu] = useState<Anchor | null>(null);
 
-  const discovered = serversCatalog.filter((s) => game.discoveredServers.has(s.id));
+  const known = (id: ServerId) => game.discoveredServers.has(id);
+  const isOpen = (id: ServerId) => game.unlockedServers.has(id);
+  const discovered = serversCatalog.filter((s) => known(s.id));
   const selected = discovered.find((s) => s.id === selectedId) ?? serverMap[activeHost];
-  const selectedUnlocked = game.unlockedServers.has(selected.id);
-  const relatedHash = hashTargets.find((h) => h.server === selected.id);
+  const selectedOpen = isOpen(selected.id);
+  const hash = hashTargets.find((h) => h.server === selected.id && !game.crackedHashes.has(h.id));
 
-  const visibleEdges = useMemo(
-    () =>
-      TOPOLOGY_EDGES.filter(
-        ([a, b]) => game.discoveredServers.has(a) && game.discoveredServers.has(b),
-      ),
-    [game.discoveredServers.size],
+  const columns = hops.map((ids) => ids.filter(known)).filter((ids) => ids.length);
+  const spots = new Map<ServerId, { x: number; y: number }>();
+  columns.forEach((ids, col) =>
+    ids.forEach((id, row) =>
+      spots.set(id, {
+        x: ((col + 0.5) / columns.length) * 100,
+        // The top strip holds the column names.
+        y: 6 + ((row + 0.5) / ids.length) * 94,
+      }),
+    ),
   );
+  const route = routeTo(selected.id, known);
+  // Cables share trunks: draw the closed ones first and the route on top.
+  const rank = ([a, b]: readonly [ServerId, ServerId]) => (route.has([a, b].join()) ? 2 : isOpen(b) ? 1 : 0);
+  const drawn = cables.filter(([a, b]) => known(a) && known(b)).sort((x, y) => rank(x) - rank(y));
 
-  function appendLog(lines: string[]) {
-    setScanLog((prev) => [...prev.slice(-18), ...lines]);
+  function select(id: ServerId) {
+    setSelectedId(id);
+    setNotice(null);
   }
 
-  function runScan(from: ServerId) {
+  function scan(from: ServerId) {
+    const before = new Set(game.discoveredServers);
     const found = game.scanNetwork(from);
-    if (found.length) {
-      appendLog([
-        `$ nmap -sV --pivot ${from}`,
-        `[+] ${found.length} novo(s) host(s) mapeado(s):`,
-        ...found.map((f) => `    ${f}`),
-      ]);
-    } else {
-      appendLog([
-        `$ nmap -sV --pivot ${from}`,
-        `[*] Nenhum novo salto direto a partir de ${from} (${serverMap[from].ports.length} portas locais).`,
-      ]);
-    }
+    setFresh([...game.discoveredServers].filter((id) => !before.has(id)));
+    setNotice(
+      found.length
+        ? { text: `${found.length} ${found.length === 1 ? "máquina nova" : "máquinas novas"} a partir de ${from}.`, tone: "ok" }
+        : { text: `Nada novo ao alcance de ${from}. Tente varrer de outra máquina aberta.` },
+    );
     update();
   }
 
-  function tryConnect(id: ServerId) {
-    const res = game.connectServer(id, passInput[id] ?? "");
-    appendLog([
-      `$ ssh ${id}`,
-      res.ok ? `[+] ${res.message}` : `[-] ${res.message}`,
-    ]);
+  function connect(id: ServerId) {
+    const res = game.connectServer(id, passwords[id] ?? "");
+    setNotice({ text: res.message, tone: res.ok ? "ok" : "danger" });
     if (res.ok) {
       setHost(id);
       setSelectedId(id);
     }
     update();
+  }
+
+  function use(id: ServerId) {
+    setHost(id);
+    setNotice({ text: `As varreduras agora saem de ${id}.` });
+    update();
+  }
+
+  function openIn(app: App) {
+    setHost(selected.id);
+    openApp(app);
   }
 
   const effectiveHeat = (() => {
@@ -117,396 +137,213 @@ export function NetMapApp({
     return Math.max(2, h);
   })();
 
+  const commands = selectedOpen ? (
+    <>
+      <Item icon={<Icon app="Arquivos" />} onClick={() => openIn("Arquivos")}>Abrir em Arquivos</Item>
+      <Item icon={<Icon app="Terminal" />} onClick={() => openIn("Terminal")}>Abrir no Terminal</Item>
+      <hr />
+      <Item icon={<Icon app="recarregar" />} onClick={() => scan(selected.id)}>Varrer daqui</Item>
+      <Item checked={activeHost === selected.id} onClick={() => use(selected.id)}>
+        Ponto de partida
+      </Item>
+    </>
+  ) : (
+    <Item icon={<Icon app="chave" />} onClick={() => document.getElementById("nm-ssh-pass")?.focus()}>
+      Informar credencial…
+    </Item>
+  );
+
+  const machineState = (id: ServerId) =>
+    activeHost === id ? "Ponto de partida" : isOpen(id) ? "Aberta" : "Trancada";
+
   return (
     <div className="noir-app netmap-app">
-      <div className="nm-topbar">
-        <div className="tool-topbar-group">
-          <span className="nm-wordmark">Rede de Santa Bruma</span>
-          <span className="nm-nic">eth0 · {serverMap[activeHost].ip}</span>
-          <span className="tool-meta">
-            {discovered.length}/{serversCatalog.length} nós · {game.unlockedServers.size} abertos
-          </span>
-        </div>
-        <div className="tool-topbar-group">
-          <button
-            type="button"
-            className="tool-status-btn"
-            title="Gerenciar Tormenta ProxyChain no Terminal"
-            onClick={() => openApp("Terminal")}
+      <WindowTitle>{selected.id}</WindowTitle>
+      <AppMenu label="Rede">
+        <Item icon={<Icon app="recarregar" />} onClick={() => scan(activeHost)}>Varrer de {activeHost}</Item>
+        <hr />
+        <Item checked={view === "map"} onClick={() => setView("map")}>Ver como mapa</Item>
+        <Item checked={view === "list"} onClick={() => setView("list")}>Ver como lista</Item>
+      </AppMenu>
+      <AppMenu label="Máquina">{commands}</AppMenu>
+
+      <div className="toolbar nm-toolbar">
+        <button type="button" className="btn-accent" onClick={() => scan(activeHost)}>
+          <Icon app="recarregar" /> Varrer rede
+        </button>
+        <label className="nm-from">
+          <span>a partir de</span>
+          <select
+            aria-label="Ponto de partida da varredura"
+            value={activeHost}
+            onChange={(e) => use(e.target.value as ServerId)}
           >
-            TUN0:{" "}
-            <strong className={game.proxyEnabled ? "t-ok" : "t-muted"}>
-              {game.proxyEnabled ? `UP (${game.proxyCharges})` : "DOWN"}
-            </strong>
-          </button>
-          <div className="seg-toggle nm-seg" role="tablist" aria-label="Modo de visualização">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "topology"}
-              className={view === "topology" ? "active" : ""}
-              onClick={() => setView("topology")}
-            >
-              Topologia
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "table"}
-              className={view === "table" ? "active" : ""}
-              onClick={() => setView("table")}
-            >
-              Tabela
-            </button>
-          </div>
-          <button
-            type="button"
-            className="nm-scan-btn"
-            onClick={() => runScan(activeHost)}
-          >
-            Varrer de {activeHost}
-          </button>
+            {discovered.filter((s) => isOpen(s.id)).map((s) => <option key={s.id}>{s.id}</option>)}
+          </select>
+        </label>
+        <div className="seg-toggle" role="group" aria-label="Modo de visualização">
+          <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}>Mapa</button>
+          <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>Lista</button>
         </div>
       </div>
 
-      <div className="netmap-split">
-        <div className="netmap-canvas-pane">
-          {view === "topology" ? (
-            <svg
-              viewBox="0 0 700 430"
-              className="netmap-svg"
-              role="group"
-              aria-label="Mapa de topologia da rede de Santa Bruma"
-            >
-              <defs>
-                <pattern id="nm-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-                  <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#2dd4bf0d" strokeWidth="1" />
-                </pattern>
-              </defs>
-              <rect width="700" height="430" fill="#061117" />
-              <rect width="700" height="430" fill="url(#nm-grid)" />
-
-              {ZONE_BANDS.map((band) => (
-                <g key={band.zone}>
-                  <rect
-                    x={band.x}
-                    y={24}
-                    width={band.w}
-                    height={382}
-                    fill="#2dd4bf05"
-                    stroke="#2dd4bf22"
-                    strokeDasharray="3 4"
-                  />
-                  <text
-                    x={band.x + 10}
-                    y={41}
-                    fill="#5eead4"
-                    fontSize="10"
-                    fontWeight="700"
-                    fontFamily="ui-monospace, monospace"
-                  >
-                    {band.label}
-                  </text>
-                  <text
-                    x={band.x + 10}
-                    y={54}
-                    fill="#87b4ba"
-                    fontSize="10"
-                    fontFamily="ui-monospace, monospace"
-                  >
-                    {band.cidr}
-                  </text>
-                </g>
-              ))}
-
-              {visibleEdges.map(([a, b, isVlan]) => {
-                const pa = NODE_COORDS[a];
-                const pb = NODE_COORDS[b];
-                const bothOpen = game.unlockedServers.has(a) && game.unlockedServers.has(b);
-                return (
-                  <line
-                    key={`${a}-${b}`}
-                    x1={pa.x}
-                    y1={pa.y}
-                    x2={pb.x}
-                    y2={pb.y}
-                    stroke={bothOpen ? "#63b38d" : isVlan ? "#c99b52" : "#4b6275"}
-                    strokeWidth={bothOpen ? 1.8 : 1.2}
-                    strokeDasharray={isVlan ? "5 4" : undefined}
-                    opacity="0.72"
-                  />
-                );
-              })}
-
-              {discovered.map((srv) => {
-                const pos = NODE_COORDS[srv.id];
-                const open = game.unlockedServers.has(srv.id);
-                const isSel = selected.id === srv.id;
-                const isPivot = activeHost === srv.id;
-                const shortLabel = srv.id.replace(/\.sb$/, "");
-                return (
-                  <g
-                    key={srv.id}
-                    className={"nm-node" + (isSel ? " selected" : "")}
-                    tabIndex={0}
-                    role="button"
-                    aria-pressed={isSel}
-                    aria-label={`${srv.id} (${open ? "aberto" : "trancado"})`}
-                    onClick={() => setSelectedId(srv.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedId(srv.id);
-                      }
-                    }}
-                  >
-                    {isSel && (
-                      <rect
-                        x={pos.x - 66}
-                        y={pos.y - 30}
-                        width={132}
-                        height={60}
-                        fill="none"
-                        stroke="#91d5cd"
-                        strokeWidth="1.5"
-                      />
-                    )}
-                    <rect
-                      x={pos.x - 62}
-                      y={pos.y - 26}
-                      width={124}
-                      height={52}
-                      fill={open ? "#132024" : "#1d1814"}
-                      stroke={open ? (isPivot ? "#83c99e" : "#4c756b") : "#9a743b"}
-                      strokeWidth={isPivot ? 2 : 1.1}
-                    />
-                    <circle
-                      cx={pos.x - 50}
-                      cy={pos.y - 12}
-                      r={3.5}
-                      fill={open ? "#83c99e" : "#e3a951"}
-                    />
-                    <text
-                      x={pos.x - 41}
-                      y={pos.y - 9}
-                      fill="#eef1f3"
-                      fontSize="11"
-                      fontWeight="700"
-                      fontFamily="ui-monospace, monospace"
-                    >
-                      {shortLabel}
-                    </text>
-                    <text
-                      x={pos.x - 52}
-                      y={pos.y + 6}
-                      fill="#95a4b3"
-                      fontSize="10"
-                      fontFamily="ui-monospace, monospace"
-                    >
-                      {srv.ip}
-                    </text>
-                    <text
-                      x={pos.x - 52}
-                      y={pos.y + 19}
-                      fill={open ? "#83c99e" : "#e3b86d"}
-                      fontSize="10"
-                      fontFamily="ui-monospace, monospace"
-                    >
-                      {isPivot ? "Pivô ativo" : open ? "Sessão aberta" : `Bloqueado +${srv.heatCost}%`}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          ) : (
-            <div className="nm-table-wrap">
-              <table className="tool-table">
-                <thead>
-                  <tr>
-                    <th>Host</th>
-                    <th>IP</th>
-                    <th>Zona</th>
-                    <th>Portas</th>
-                    <th>Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {discovered.map((srv) => {
-                    const open = game.unlockedServers.has(srv.id);
-                    return (
-                      <tr
-                        key={srv.id}
-                        className={selected.id === srv.id ? "selected" : ""}
-                        onClick={() => setSelectedId(srv.id)}
-                      >
-                        <td className="mono-cell">
-                          <button type="button" aria-pressed={selected.id === srv.id}>
-                            {activeHost === srv.id ? "* " : ""}{srv.id}
-                          </button>
-                        </td>
-                        <td className="mono-cell">{srv.ip}</td>
-                        <td>{srv.zone}</td>
-                        <td className="mono-cell">{srv.ports.join("  ")}</td>
-                        <td>
-                          <span className={open ? "t-ok" : "t-warn"}>
-                            {open ? "Aberto" : "Trancado"}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <aside className="netmap-inspector" aria-label="Detalhes do host">
-          <div className="nm-insp-head">
-            <div>
-              <h3>{selected.id}</h3>
-              <span className="mono-cell t-muted">
-                {selected.ip} · {selected.zone}
-              </span>
-            </div>
-            <span className={"tool-flag " + (selectedUnlocked ? "ok" : "warn")}>
-              {selectedUnlocked ? "Aberto" : "Trancado"}
-            </span>
-          </div>
-
-          <p className="nm-insp-desc">
-            <RichText text={selected.description} />
-          </p>
-
-          <div className="nm-ports">
-            <div className="nm-section-label">Portas e serviços</div>
-            <table className="tool-table compact">
-              <thead>
-                <tr>
-                  <th>Porta</th>
-                  <th>Serviço</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selected.ports.map((p) => {
-                  const [port, svc] = p.split("/");
+      <div className="nm-split">
+        {view === "map" ? (
+          <div className="nm-map" onKeyDown={listKeys} role="group" aria-label="Mapa da rede de Santa Bruma">
+            <div className={"nm-plane" + (discovered.length > 6 ? " full" : "")}>
+              <div className="nm-hops" aria-hidden="true">
+                {columns.map((_, i) => <span key={i}>{hopNames[i]}</span>)}
+              </div>
+              <svg className="nm-cables" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                {drawn.map(([a, b]) => {
+                  const from = spots.get(a)!;
+                  const to = spots.get(b)!;
+                  const mid = (from.x + to.x) / 2;
                   return (
-                    <tr key={p}>
-                      <td className="mono-cell">{port}</td>
-                      <td className="mono-cell">{svc ?? "tcp"}</td>
-                      <td className={selectedUnlocked ? "t-ok" : "t-warn"}>
-                        {selectedUnlocked ? "open" : "filtered"}
-                      </td>
-                    </tr>
+                    <path
+                      key={a + b}
+                      className={(isOpen(b) ? "open" : "") + (route.has([a, b].join()) ? " route" : "")}
+                      d={`M${from.x} ${from.y}H${mid}V${to.y}H${to.x}`}
+                    />
                   );
                 })}
+              </svg>
+              {discovered.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={"nm-node" + (fresh.includes(s.id) ? " fresh" : "") + (isOpen(s.id) ? "" : " shut")}
+                  style={{ left: spots.get(s.id)!.x + "%", top: spots.get(s.id)!.y + "%" }}
+                  aria-pressed={selected.id === s.id}
+                  aria-label={`${s.id}, ${place(s.id)}, ${machineState(s.id)}`}
+                  onClick={() => select(s.id)}
+                  onDoubleClick={() => isOpen(s.id) && openIn("Arquivos")}
+                  onContextMenu={(e) => {
+                    select(s.id);
+                    setMenu(contextAt(e));
+                  }}
+                >
+                  <span className="nm-machine">
+                    <MachineArt id={s.id} />
+                    {!isOpen(s.id) && <i className="nm-lock"><Icon app="cadeado" /></i>}
+                    {activeHost === s.id && <i className="nm-here" title="Ponto de partida"><Icon app="marca" /></i>}
+                  </span>
+                  <strong>{place(s.id)}</strong>
+                  <small>{s.id}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="nm-list">
+            <table className="data-table">
+              <thead>
+                <tr><th>Máquina</th><th>IP</th><th>Zona</th><th>Portas</th><th>Acesso</th></tr>
+              </thead>
+              <tbody onKeyDown={listKeys}>
+                {discovered.map((s) => (
+                  <tr key={s.id} className={selected.id === s.id ? "selected" : ""} onClick={() => select(s.id)}>
+                    <td>
+                      <button type="button" aria-pressed={selected.id === s.id}>
+                        <MachineArt id={s.id} /> {s.id}
+                      </button>
+                    </td>
+                    <td>{s.ip}</td>
+                    <td>{s.zone}</td>
+                    <td>{s.ports.map((p) => p.split("/")[0]).join(", ")}</td>
+                    <td>{machineState(s.id)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
+        )}
+        {menu && (
+          <Menu label={`Comandos de ${selected.id}`} anchor={menu} dismiss={() => setMenu(null)}>
+            {commands}
+          </Menu>
+        )}
 
-          <div className="nm-heat-row">
-            <span>Calor estimado na invasão</span>
-            <strong className={effectiveHeat >= 20 ? "t-warn" : "t-ok"}>
-              {selected.heatCost === 0 ? "0%" : `+${effectiveHeat}%`}
-            </strong>
-          </div>
+        <aside className="nm-inspector" aria-label="Detalhes da máquina" key={selected.id}>
+          <header>
+            <MachineArt id={selected.id} />
+            <div>
+              <h3>{selected.id}</h3>
+              <small><RichText text={selected.name} /></small>
+            </div>
+          </header>
+          <p><RichText text={selected.description} /></p>
 
-          {selectedUnlocked ? (
+          {selectedOpen ? (
             <div className="nm-actions">
-              <button
-                type="button"
-                className="btn-accent"
-                onClick={() => {
-                  setHost(selected.id);
-                  appendLog([`[*] Host pivô alterado para ${selected.id}.`]);
-                  update();
-                }}
-              >
-                {activeHost === selected.id ? "Pivô ativo" : "Definir como pivô"}
+              <button type="button" className="btn-accent" onClick={() => openIn("Arquivos")}>
+                <Icon app="Arquivos" /> Abrir em Arquivos
               </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => runScan(selected.id)}
-              >
-                Varrer VLAN
+              <button type="button" className="btn-ghost" onClick={() => openIn("Terminal")}>
+                <Icon app="Terminal" /> Abrir no Terminal
               </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => {
-                  setHost(selected.id);
-                  openApp("Arquivos");
-                }}
-              >
-                Abrir em Arquivos
-              </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => {
-                  setHost(selected.id);
-                  openApp("Terminal");
-                }}
-              >
-                Abrir no Terminal
+              <button type="button" className="btn-ghost" onClick={() => scan(selected.id)}>
+                <Icon app="recarregar" /> Varrer daqui
               </button>
             </div>
           ) : (
             <form
-              className="nm-auth-form"
+              className="nm-access"
               onSubmit={(e) => {
                 e.preventDefault();
-                tryConnect(selected.id);
+                connect(selected.id);
               }}
             >
-              <label htmlFor="nm-ssh-pass">Credencial SSH / token</label>
-              <div className="nm-auth-row">
+              <label htmlFor="nm-ssh-pass">Senha, token ou código 2FA</label>
+              <div>
                 <input
                   id="nm-ssh-pass"
                   type="text"
-                  placeholder="Senha, token ou 2FA"
-                  value={passInput[selected.id] ?? ""}
-                  onChange={(e) =>
-                    setPassInput({ ...passInput, [selected.id]: e.target.value })
-                  }
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={passwords[selected.id] ?? ""}
+                  onChange={(e) => setPasswords({ ...passwords, [selected.id]: e.target.value })}
                 />
-                <button type="submit" className="btn-accent">
-                  Conectar
-                </button>
+                <button type="submit" className="btn-accent">Conectar</button>
               </div>
-              <small className="nm-hint">
-                <RichText text={selected.accessHint} />
-              </small>
-              {relatedHash && !game.crackedHashes.has(relatedHash.id) && (
-                <div className="nm-cli-callout">
-                  <span>Hash capturado. Quebre pelo Terminal:</span>
-                  <code>chaveiro {relatedHash.id} &lt;palavra&gt;</code>
-                </div>
+              <small><RichText text={selected.accessHint} /></small>
+              {hash && (
+                <small>
+                  Há um hash capturado. No Terminal: <code className="inline-code">chaveiro {hash.id} palavra</code>
+                </small>
               )}
             </form>
           )}
+
+          <dl>
+            <div><dt>Endereço</dt><dd>{selected.ip}</dd></div>
+            <div><dt>Zona</dt><dd>{selected.zone}</dd></div>
+            <div><dt>Acesso</dt><dd className={selectedOpen ? "ok-text" : "warn-text"}>{machineState(selected.id)}</dd></div>
+            {!selectedOpen && (
+              <div><dt>Calor ao invadir</dt><dd className={effectiveHeat >= 20 ? "danger-text" : ""}>+{effectiveHeat}%</dd></div>
+            )}
+          </dl>
+          <h4>Serviços</h4>
+          <dl>
+            {selected.ports.map((p) => {
+              const [port, service] = p.split("/");
+              return <div key={p}><dt>{port}</dt><dd>{service ?? "tcp"}</dd></div>;
+            })}
+          </dl>
         </aside>
       </div>
 
-      <div className="tool-console-pane" role="status" aria-live="polite">
-        {scanLog.slice(-5).map((line, i) => (
-          <div
-            key={i}
-            className={
-              line.startsWith("[+]")
-                ? "t-ok"
-                : line.startsWith("[-]")
-                  ? "t-err"
-                  : line.startsWith("$ ")
-                    ? "t-cmd"
-                    : "t-muted"
-            }
-          >
-            {line}
-          </div>
-        ))}
+      <div className="status-bar">
+        <span role="status" className={notice?.tone ? notice.tone + "-text" : ""}>
+          {notice?.text ??
+            (route.size
+              ? `${selected.id} fica a ${route.size} ${route.size > 1 ? "saltos" : "salto"} da sua mesa.`
+              : "Esta é a sua máquina.")}
+        </span>
+        <span>
+          Tormenta {game.proxyEnabled ? `ativa (${game.proxyCharges})` : "desligada"}
+        </span>
+        <span>{discovered.length} de {serversCatalog.length} máquinas</span>
       </div>
     </div>
   );
