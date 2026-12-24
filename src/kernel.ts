@@ -581,10 +581,11 @@ export class Game {
     ending: EndingId;
   } | null = null;
 
-  // Optional OpenRouter configuration (stays offline unless explicitly toggled on)
-  aiConfig: { enabled: boolean; model: string } = {
+  // Optional AI provider configuration (stays offline unless explicitly toggled on)
+  aiConfig: { enabled: boolean; model: string; provider: "openrouter" | "mistral" } = {
     enabled: false,
     model: "", // Use the configured native default unless the player overrides it.
+    provider: "openrouter",
   };
 
   // Interactive Random Events, Inner Monologues, Tactile Forensics & QoL Settings

@@ -5,8 +5,9 @@ import { phases } from "../case/types.ts";
 import { worldEvents } from "../ai/world-context.ts";
 import type { EngineTurn, NpcHistoryEntry, NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
+  isAiProvider,
+  isApiKeyForProvider,
   isNpcModel,
-  isOpenRouterApiKey,
   isRecord,
   maxNpcElsewhere,
   maxNpcHistory,
@@ -15,6 +16,7 @@ import {
   npcBridgeStatus,
   npcBridgeTest,
   npcBridgeTurn,
+  type AiProvider,
   type NativeNpcMessage,
 } from "../ai/npc-bridge-contract.ts";
 
@@ -126,16 +128,17 @@ export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
   };
 }
 
-type Respond = (request: EngineTurn, model?: string) => Promise<NpcTurnResponse>;
+type Respond = (request: EngineTurn, model?: string, provider?: AiProvider) => Promise<NpcTurnResponse>;
 
 export type NpcHostOptions = {
-  getStatus: () => { model: string; hasApiKey: boolean; hasEnvKey: boolean };
-  setConfig?: (update: { apiKey?: string | null; model?: string }) => {
+  getStatus: () => { model: string; provider: AiProvider; hasApiKey: boolean; hasEnvKey: boolean };
+  setConfig?: (update: { apiKey?: string | null; model?: string; provider?: AiProvider }) => {
     model: string;
+    provider: AiProvider;
     hasApiKey: boolean;
     hasEnvKey: boolean;
   };
-  testConnection?: (opts: { apiKey?: string; model?: string }) => Promise<{
+  testConnection?: (opts: { apiKey?: string; model?: string; provider?: AiProvider }) => Promise<{
     ok: boolean;
     message: string;
     model?: string;
@@ -150,6 +153,7 @@ export function createNpcHostListener(
   respond: Respond,
   deliver: (message: NativeNpcMessage) => void,
   options?: NpcHostOptions,
+  defaultProvider: AiProvider = "openrouter",
 ) {
   let busy = false;
 
@@ -162,31 +166,36 @@ export function createNpcHostListener(
         deliver({
           type: npcBridgeStatus,
           model: status.model,
+          provider: status.provider,
           hasApiKey: status.hasApiKey,
           hasEnvKey: status.hasEnvKey,
           configurable: Boolean(options.setConfig),
         });
       } else {
-        deliver({ type: npcBridgeStatus, model });
+        deliver({ type: npcBridgeStatus, model, provider: defaultProvider });
       }
       return;
     }
 
     if (data.type === npcBridgeConfig && options?.setConfig) {
+      const provider = isAiProvider(data.provider) ? data.provider : defaultProvider;
       const nextApiKey =
         data.apiKey === null
           ? null
-          : isOpenRouterApiKey(data.apiKey)
+          : isApiKeyForProvider(data.apiKey, provider)
             ? data.apiKey.trim()
             : undefined;
-      const nextModel = isNpcModel(data.model) ? data.model.trim() : undefined;
+      const nextModel = isNpcModel(data.model, provider) ? data.model.trim() : undefined;
+      const nextProvider = isAiProvider(data.provider) ? data.provider : undefined;
       const status = options.setConfig({
         ...(nextApiKey !== undefined ? { apiKey: nextApiKey } : {}),
         ...(nextModel !== undefined ? { model: nextModel } : {}),
+        ...(nextProvider !== undefined ? { provider: nextProvider } : {}),
       });
       deliver({
         type: npcBridgeStatus,
         model: status.model,
+        provider: status.provider,
         hasApiKey: status.hasApiKey,
         hasEnvKey: status.hasEnvKey,
         configurable: true,
@@ -201,12 +210,14 @@ export function createNpcHostListener(
       /^[a-z0-9-]{1,64}$/i.test(data.id)
     ) {
       const id = data.id;
-      const keyOverride = isOpenRouterApiKey(data.apiKey) ? data.apiKey.trim() : undefined;
-      const modelOverride = isNpcModel(data.model) ? data.model.trim() : undefined;
+      const provider = isAiProvider(data.provider) ? data.provider : defaultProvider;
+      const keyOverride = isApiKeyForProvider(data.apiKey, provider) ? data.apiKey.trim() : undefined;
+      const modelOverride = isNpcModel(data.model, provider) ? data.model.trim() : undefined;
       try {
         const result = await options.testConnection({
           apiKey: keyOverride,
           model: modelOverride,
+          provider,
         });
         deliver({
           type: npcBridgeTest,
@@ -221,7 +232,7 @@ export function createNpcHostListener(
           type: npcBridgeTest,
           id,
           ok: false,
-          message: "Falha ao testar conexão com a OpenRouter.",
+          message: "Falha ao testar conexão com a IA.",
         });
       }
       return;
@@ -236,8 +247,9 @@ export function createNpcHostListener(
     }
 
     const id = data.id;
+    const provider = isAiProvider(data.provider) ? data.provider : defaultProvider;
     const request = readNpcTurnRequest(data.request);
-    if (busy || !request || (data.model !== undefined && !isNpcModel(data.model))) {
+    if (busy || !request || (data.model !== undefined && !isNpcModel(data.model, provider))) {
       deliver({ type: npcBridgeTurn, id, response: null });
       return;
     }
@@ -245,7 +257,7 @@ export function createNpcHostListener(
     busy = true;
     let response: NpcTurnResponse | null = null;
     try {
-      response = await respond(request, data.model);
+      response = await respond(request, data.model, provider);
     } catch {
       // The renderer will use the offline engine when native transport or SDK fails.
     } finally {

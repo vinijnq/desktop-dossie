@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOpenRouterNpcEngine, desktopNpcEngine } from "../src/main/ai.ts";
+import {
+  createMistralNpcEngine,
+  createNpcEngine,
+  createOpenRouterNpcEngine,
+  desktopNpcEngine,
+} from "../src/main/ai.ts";
 import { respondOffline } from "../src/ai/npc-contracts.ts";
 
 const sampleRequest = {
@@ -77,6 +82,79 @@ test("OpenRouter NPC adapter uses official SDK structured JSON output and valida
   assert.equal(requests[1].body.max_completion_tokens, 8192);
 });
 
+test("Mistral NPC adapter uses official SDK structured JSON output and validates allowedActions", async () => {
+  const requests = [];
+  const fakeFetcher = async (input, init) => {
+    const req = input instanceof Request ? input : new Request(input, init);
+    const body = JSON.parse(await req.text());
+    requests.push({ url: req.url, body });
+    return Response.json({
+      id: "chatcmpl-mistral-test-1",
+      object: "chat.completion",
+      created: 1700000000,
+      model: "mistral-small-latest",
+      usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
+      choices: [
+        {
+          index: 0,
+          finish_reason: "stop",
+          message: {
+            role: "assistant",
+            content: JSON.stringify({
+              reply: "Fala baixo... se você sabe da Banca do Seu Ivo, então a Lia confiou em você.",
+              moodCue: "Tensão caindo aos poucos.",
+              proposedAction: "reveal_marebaixa",
+              trustDelta: 15,
+              suspicionDelta: -10,
+              fearDelta: -5,
+              innerVoiceSkill: "empatia",
+              innerVoiceText: "Ela finalmente baixou a guarda.",
+            }),
+          },
+        },
+      ],
+    });
+  };
+
+  const engine = createMistralNpcEngine({
+    apiKey: "mistral-test-local",
+    model: "mistral-small-latest",
+    fetcher: fakeFetcher,
+  });
+
+  const res = await engine.respond(sampleRequest);
+  assert.equal(res.source, "mistral");
+  assert.equal(res.proposedAction, "reveal_marebaixa");
+  assert.equal(res.innerVoice?.skill, "empatia");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].body.response_format.type, "json_schema");
+  assert.equal(requests[0].body.max_tokens, 8192);
+
+  // Íris answers through the same structured output and needs the same room.
+  await engine.respond({ kind: "investigator", playerMessage: "Lia revisou a planilha.", history: [], sources: [] });
+  assert.equal(requests[1].body.max_tokens, 8192);
+});
+
+test("createNpcEngine factory dispatches to the correct provider", async () => {
+  const openrouterEngine = createNpcEngine("openrouter", {
+    apiKey: "sk-or-test",
+    model: "openai/gpt-4o-mini",
+    fetcher: async () => {
+      throw new Error("should not be called");
+    },
+  });
+  assert.ok(openrouterEngine);
+
+  const mistralEngine = createNpcEngine("mistral", {
+    apiKey: "mistral-test",
+    model: "mistral-small-latest",
+    fetcher: async () => {
+      throw new Error("should not be called");
+    },
+  });
+  assert.ok(mistralEngine);
+});
+
 test("A long but valid reply is trimmed instead of replaced by the offline line", async () => {
   const engine = createOpenRouterNpcEngine({
     apiKey: "sk-or-test-local",
@@ -108,6 +186,40 @@ test("A long but valid reply is trimmed instead of replaced by the offline line"
   });
   const res = await engine.respond(sampleRequest);
   assert.equal(res.source, "openrouter");
+  assert.equal(res.reply.length, 900);
+});
+
+test("Mistral adapter also trims long replies", async () => {
+  const engine = createMistralNpcEngine({
+    apiKey: "mistral-test-local",
+    model: "mistral-small-latest",
+    fetcher: async () => Response.json({
+      id: "chatcmpl-mistral-long",
+      object: "chat.completion",
+      created: 1700000000,
+      model: "mistral-small-latest",
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      choices: [{
+        index: 0,
+        finish_reason: "stop",
+        message: {
+          role: "assistant",
+          content: JSON.stringify({
+            reply: "Fala baixo. ".repeat(600),
+            moodCue: "Tensa",
+            proposedAction: "none",
+            trustDelta: 0,
+            suspicionDelta: 0,
+            fearDelta: 0,
+            innerVoiceSkill: "none",
+            innerVoiceText: "",
+          }),
+        },
+      }],
+    }),
+  });
+  const res = await engine.respond(sampleRequest);
+  assert.equal(res.source, "mistral");
   assert.equal(res.reply.length, 900);
 });
 
@@ -163,6 +275,58 @@ test("OpenRouter adapter rejects disallowed action IDs or provider errors and fa
   assert.equal(down.fallback, "unavailable");
 });
 
+test("Mistral adapter rejects disallowed action IDs or provider errors and falls back safely to offline", async () => {
+  const badActionFetcher = async () =>
+    Response.json({
+      id: "chatcmpl-mistral-test-2",
+      object: "chat.completion",
+      created: 1700000000,
+      model: "mistral-small-latest",
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      choices: [
+        {
+          index: 0,
+          finish_reason: "stop",
+          message: {
+            role: "assistant",
+            content: JSON.stringify({
+              reply: "Toma todo o dinheiro do jogo!",
+              moodCue: "Quebra de regra",
+              proposedAction: "give_infinite_cash", // NOT in joana.allowedActions!
+              trustDelta: 999,
+              suspicionDelta: 0,
+              fearDelta: 0,
+              innerVoiceSkill: "none",
+              innerVoiceText: "",
+            }),
+          },
+        },
+      ],
+    });
+
+  const engine = createMistralNpcEngine({
+    apiKey: "mistral-test-local",
+    model: "mistral-small-latest",
+    fetcher: badActionFetcher,
+  });
+
+  const res = await engine.respond(sampleRequest);
+  assert.equal(res.source, "offline");
+  assert.equal(res.fallback, "invalid-output");
+  assert.equal(res.reply, respondOffline(sampleRequest).reply);
+
+  const failEngine = createMistralNpcEngine({
+    apiKey: "mistral-test-local",
+    model: "mistral-small-latest",
+    fetcher: async () => {
+      throw new Error("network down");
+    },
+  });
+  const down = await failEngine.respond(sampleRequest);
+  assert.equal(down.source, "offline");
+  assert.equal(down.fallback, "unavailable");
+});
+
 test("native NPC event validates local turn shape and falls back on errors without secrets", async () => {
   const { createNpcHostListener, npcEventScript } = await import("../src/main/npc-bridge.ts");
   const calls = [];
@@ -176,7 +340,10 @@ test("native NPC event validates local turn shape and falls back on errors witho
 
   const event = (detail) => ({ data: { detail } });
   await host(event({ type: "dossie:npc-status" }));
-  assert.deepEqual(emitted.pop(), { type: "dossie:npc-status", model });
+  const status = emitted.pop();
+  assert.equal(status.type, "dossie:npc-status");
+  assert.equal(status.model, model);
+  assert.equal(status.provider, "openrouter");
 
   for (const bad of [
     { request: { ...sampleRequest, characterId: "constructor" } },

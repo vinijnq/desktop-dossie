@@ -18,6 +18,7 @@ export function Investigator({ game, update, source }: {
   const conversation = useRef<HTMLDivElement>(null);
   const bridge = getNativeNpcBridge();
   const online = game.aiConfig.enabled && bridge?.hasApiKey;
+  const providerLabel = game.aiConfig.provider === "mistral" ? "Mistral" : "OpenRouter";
   const recent = [...game.examined].reverse();
 
   useLayoutEffect(() => {
@@ -31,7 +32,7 @@ export function Investigator({ game, update, source }: {
 
   function send() {
     if (!draft.trim() || game.investigating) return;
-    const engine = online ? bridge.engineFor(game.aiConfig.model.trim() || undefined) : undefined;
+    const engine = online ? bridge.engineFor(game.aiConfig.model.trim() || undefined, undefined, game.aiConfig.provider) : undefined;
     const pending = game.discuss(draft, selected, engine);
     setDraft("");
     update();
@@ -48,7 +49,7 @@ export function Investigator({ game, update, source }: {
       <Icon app="Mensagens" /> {source ? "Conversar com Íris" : "Íris"}
     </button>
     {open && createPortal(
-      <DialogWindow title={`Íris – ${online ? "OpenRouter" : "Modo local"}`} label="Íris"
+      <DialogWindow title={`Íris – ${online ? providerLabel : "Modo local"}`} label="Íris"
         icon={<Icon app="Mensagens" />} className="iris-dialog" close={() => setOpen(false)}>
         <div className="iris-history" ref={conversation} role="log">
           <p>O que você acha que aconteceu? Vou conferir sua leitura com as fontes que você escolher. Se faltar respaldo, a ideia continua como hipótese.</p>
@@ -82,7 +83,7 @@ export function Investigator({ game, update, source }: {
               }
             }} />
           <footer className="dialog-foot">
-            <small>{online ? "O histórico recente e as fontes marcadas vão para a OpenRouter." : "Análise local por palavras e relações. Use detalhes concretos."}</small>
+            <small>{online ? `O histórico recente e as fontes marcadas vão para a ${providerLabel}.` : "Análise local por palavras e relações. Use detalhes concretos."}</small>
             <button type="submit" className="btn-accent" disabled={game.investigating || !draft.trim() || !!game.ending}>Enviar</button>
           </footer>
         </form>

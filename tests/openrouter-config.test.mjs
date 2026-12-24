@@ -4,13 +4,18 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import {
+  isAiProvider,
+  isApiKeyForProvider,
+  isMistralApiKey,
+  isNpcModel,
   isOpenRouterApiKey,
+  mistralModelPresets,
   npcBridgeConfig,
   npcBridgeStatus,
   npcBridgeTest,
   openRouterModelPresets,
 } from "../src/ai/npc-bridge-contract.ts";
-import { testOpenRouterConnection } from "../src/main/ai.ts";
+import { testConnection, testMistralConnection, testOpenRouterConnection } from "../src/main/ai.ts";
 import { createNpcHostListener } from "../src/main/npc-bridge.ts";
 import { respondOffline } from "../src/ai/npc-contracts.ts";
 import { createPlayServer } from "../scripts/play.mjs";
@@ -28,15 +33,36 @@ const sampleTurn = {
   history: [],
 };
 
-test("OpenRouter presets and key validator enforce safe shapes", () => {
+test("AI provider presets and key validators enforce safe shapes", () => {
   assert.ok(openRouterModelPresets.length >= 4);
   for (const preset of openRouterModelPresets) {
     assert.match(preset.id, /^[a-z0-9_.-]+\/[a-z0-9_.:-]+$/i);
   }
+  assert.ok(mistralModelPresets.length >= 3);
+  for (const preset of mistralModelPresets) {
+    assert.match(preset.id, /^[a-z0-9_-]+$/i);
+  }
+
+  assert.equal(isAiProvider("openrouter"), true);
+  assert.equal(isAiProvider("mistral"), true);
+  assert.equal(isAiProvider("invalid"), false);
+
   assert.equal(isOpenRouterApiKey("sk-or-v1-valid-key-123456"), true);
   assert.equal(isOpenRouterApiKey("short"), false);
   assert.equal(isOpenRouterApiKey("sk-or-v1 with space"), false);
   assert.equal(isOpenRouterApiKey(""), false);
+
+  assert.equal(isMistralApiKey("mistral-valid-key-123456"), true);
+  assert.equal(isMistralApiKey("short"), false);
+  assert.equal(isMistralApiKey(""), false);
+
+  assert.equal(isApiKeyForProvider("sk-or-v1-valid-key", "openrouter"), true);
+  assert.equal(isApiKeyForProvider("mistral-valid-key", "mistral"), true);
+
+  assert.equal(isNpcModel("mistralai/mistral-5-nano", "openrouter"), true);
+  assert.equal(isNpcModel("mistral-small-latest", "openrouter"), false);
+  assert.equal(isNpcModel("mistral-small-latest", "mistral"), true);
+  assert.equal(isNpcModel("mistralai/mistral-5-nano", "mistral"), false);
 });
 
 test("testOpenRouterConnection reports latency on success and clear errors without leaking the key", async () => {
@@ -82,9 +108,85 @@ test("testOpenRouterConnection reports latency on success and clear errors witho
   assert.match(badModel.message, /provedor\/modelo/);
 });
 
+test("testMistralConnection reports latency on success and clear errors without leaking the key", async () => {
+  const secretKey = "mistral-super-secret-do-not-leak-9999";
+  const okResult = await testMistralConnection({
+    apiKey: secretKey,
+    model: "mistral-small-latest",
+    fetcher: async () =>
+      Response.json({
+        id: "chatcmpl-ping-1",
+        object: "chat.completion",
+        created: 1700000000,
+        model: "mistral-small-latest",
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+        choices: [
+          {
+            index: 0,
+            finish_reason: "stop",
+            message: { role: "assistant", content: "OK" },
+          },
+        ],
+      }),
+  });
+  assert.equal(okResult.ok, true);
+  assert.equal(okResult.model, "mistral-small-latest");
+  assert.ok(typeof okResult.latencyMs === "number" && okResult.latencyMs >= 1);
+  assert.equal(okResult.message.includes(secretKey), false);
+
+  const authFail = await testMistralConnection({
+    apiKey: secretKey,
+    model: "mistral-small-latest",
+    fetcher: async () => new Response("Unauthorized: " + secretKey, { status: 401 }),
+  });
+  assert.equal(authFail.ok, false);
+  assert.match(authFail.message, /401\/403/);
+  assert.equal(authFail.message.includes(secretKey), false);
+
+  const badModel = await testMistralConnection({
+    apiKey: secretKey,
+    model: "invalid model with spaces",
+  });
+  assert.equal(badModel.ok, false);
+  assert.match(badModel.message, /nome do modelo/i);
+});
+
+test("testConnection factory dispatches to the correct provider", async () => {
+  const openrouterResult = await testConnection("openrouter", {
+    apiKey: "sk-or-v1-test",
+    model: "openai/gpt-4o-mini",
+    fetcher: async () =>
+      Response.json({
+        id: "test",
+        object: "chat.completion",
+        created: 1700000000,
+        model: "openai/gpt-4o-mini",
+        system_fingerprint: null,
+        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "OK" } }],
+      }),
+  });
+  assert.equal(openrouterResult.ok, true);
+
+  const mistralResult = await testConnection("mistral", {
+    apiKey: "mistral-test-key",
+    model: "mistral-small-latest",
+    fetcher: async () =>
+      Response.json({
+        id: "test",
+        object: "chat.completion",
+        created: 1700000000,
+        model: "mistral-small-latest",
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "OK" } }],
+      }),
+  });
+  assert.equal(mistralResult.ok, true);
+});
+
 test("configurable native NPC host updates runtime config and tests connection without exposing keys", async () => {
   let storedKey = null;
   let storedModel = "openai/gpt-4o-mini";
+  let storedProvider = "openrouter";
   const emitted = [];
 
   const host = createNpcHostListener(
@@ -94,15 +196,18 @@ test("configurable native NPC host updates runtime config and tests connection w
     {
       getStatus: () => ({
         model: storedModel,
+        provider: storedProvider,
         hasApiKey: Boolean(storedKey),
         hasEnvKey: false,
       }),
-      setConfig: ({ apiKey, model }) => {
+      setConfig: ({ apiKey, model, provider }) => {
         if (apiKey === null) storedKey = null;
         else if (apiKey) storedKey = apiKey;
         if (model) storedModel = model;
+        if (provider) storedProvider = provider;
         return {
           model: storedModel,
+          provider: storedProvider,
           hasApiKey: Boolean(storedKey),
           hasEnvKey: false,
         };
@@ -114,6 +219,7 @@ test("configurable native NPC host updates runtime config and tests connection w
         latencyMs: 42,
       }),
     },
+    "openrouter",
   );
 
   const send = (detail) => host({ data: { detail } });
@@ -122,6 +228,7 @@ test("configurable native NPC host updates runtime config and tests connection w
   assert.deepEqual(initStatus, {
     type: npcBridgeStatus,
     model: "openai/gpt-4o-mini",
+    provider: "openrouter",
     hasApiKey: false,
     hasEnvKey: false,
     configurable: true,
@@ -131,13 +238,15 @@ test("configurable native NPC host updates runtime config and tests connection w
     type: npcBridgeConfig,
     apiKey: "sk-or-v1-user-key-987654",
     model: "anthropic/claude-3.5-haiku",
+    provider: "openrouter",
   });
   const updatedStatus = emitted.pop();
   assert.equal(updatedStatus.hasApiKey, true);
   assert.equal(updatedStatus.model, "anthropic/claude-3.5-haiku");
+  assert.equal(updatedStatus.provider, "openrouter");
   assert.equal(JSON.stringify(updatedStatus).includes("sk-or-v1-user-key-987654"), false);
 
-  await send({ type: npcBridgeTest, id: "ping-1", model: "anthropic/claude-3.5-haiku" });
+  await send({ type: npcBridgeTest, id: "ping-1", model: "anthropic/claude-3.5-haiku", provider: "openrouter" });
   const testReply = emitted.pop();
   assert.equal(testReply.ok, true);
   assert.equal(testReply.latencyMs, 42);
@@ -147,7 +256,65 @@ test("configurable native NPC host updates runtime config and tests connection w
   assert.equal(clearedStatus.hasApiKey, false);
 });
 
-test("scripts/play.mjs local server serves assets, patches CSP safely, guards origins, and bridges OpenRouter", async () => {
+test("configurable native NPC host supports Mistral provider switching", async () => {
+  let storedKey = null;
+  let storedModel = "mistral-small-latest";
+  let storedProvider = "mistral";
+  const emitted = [];
+
+  const host = createNpcHostListener(
+    storedModel,
+    async (req) => respondOffline(req),
+    (msg) => emitted.push(msg),
+    {
+      getStatus: () => ({
+        model: storedModel,
+        provider: storedProvider,
+        hasApiKey: Boolean(storedKey),
+        hasEnvKey: false,
+      }),
+      setConfig: ({ apiKey, model, provider }) => {
+        if (apiKey === null) storedKey = null;
+        else if (apiKey) storedKey = apiKey;
+        if (model) storedModel = model;
+        if (provider) storedProvider = provider;
+        return {
+          model: storedModel,
+          provider: storedProvider,
+          hasApiKey: Boolean(storedKey),
+          hasEnvKey: false,
+        };
+      },
+      testConnection: async ({ apiKey, model }) => ({
+        ok: Boolean(apiKey || storedKey),
+        model: model || storedModel,
+        message: "Ping OK",
+        latencyMs: 42,
+      }),
+    },
+    "mistral",
+  );
+
+  const send = (detail) => host({ data: { detail } });
+  await send({ type: npcBridgeStatus });
+  const initStatus = emitted.pop();
+  assert.equal(initStatus.provider, "mistral");
+  assert.equal(initStatus.model, "mistral-small-latest");
+
+  await send({
+    type: npcBridgeConfig,
+    apiKey: "mistral-user-key-987654",
+    model: "mistral-large-latest",
+    provider: "mistral",
+  });
+  const updatedStatus = emitted.pop();
+  assert.equal(updatedStatus.hasApiKey, true);
+  assert.equal(updatedStatus.model, "mistral-large-latest");
+  assert.equal(updatedStatus.provider, "mistral");
+  assert.equal(JSON.stringify(updatedStatus).includes("mistral-user-key-987654"), false);
+});
+
+test("scripts/play.mjs local server serves assets, patches CSP safely, guards origins, and bridges AI providers", async () => {
   const dir = mkdtempSync(join(tmpdir(), "dossie-play-test-"));
   const fakeBundle = join(dir, "index.js");
   writeFileSync(fakeBundle, "console.log('bundle');");
@@ -167,6 +334,7 @@ test("scripts/play.mjs local server serves assets, patches CSP safely, guards or
       created: 1700000000,
       model: body.model,
       system_fingerprint: null,
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
       choices: [
         {
           index: 0,
@@ -219,15 +387,20 @@ test("scripts/play.mjs local server serves assets, patches CSP safely, guards or
     assert.equal(badPathRes.status, 404);
 
     // 3. Status endpoint reports local-server without leaking keys
-    const statusRes = await fetch(baseUrl + "/api/openrouter/status");
+    const statusRes = await fetch(baseUrl + "/api/ai/status");
     assert.equal(statusRes.status, 200);
     const statusJson = await statusRes.json();
     assert.equal(statusJson.mode, "local-server");
     assert.equal(statusJson.hasEnvKey, false);
     assert.equal(statusJson.defaultModel, "mistralai/mistral-5-nano");
+    assert.equal(statusJson.defaultProvider, "openrouter");
+
+    // 3b. Legacy status endpoint still works
+    const legacyStatusRes = await fetch(baseUrl + "/api/openrouter/status");
+    assert.equal(legacyStatusRes.status, 200);
 
     // 4. Rejects cross-origin POST attempts
-    const foreignRes = await fetch(baseUrl + "/api/openrouter/test", {
+    const foreignRes = await fetch(baseUrl + "/api/ai/test", {
       method: "POST",
       headers: {
         Origin: "https://evil.example",
@@ -237,29 +410,44 @@ test("scripts/play.mjs local server serves assets, patches CSP safely, guards or
     });
     assert.equal(foreignRes.status, 403);
 
-    // 5. Connection test uses header key + chosen model
-    const testRes = await fetch(baseUrl + "/api/openrouter/test", {
+    // 5. Connection test uses header key + chosen model (OpenRouter)
+    const testRes = await fetch(baseUrl + "/api/ai/test", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-OpenRouter-Key": "sk-or-v1-browser-test-key",
+        "X-AI-Key": "sk-or-v1-browser-test-key",
       },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash" }),
+      body: JSON.stringify({ model: "google/gemini-2.5-flash", provider: "openrouter" }),
     });
     assert.equal(testRes.status, 200);
     const testJson = await testRes.json();
     assert.equal(testJson.ok, true);
     assert.equal(testJson.model, "google/gemini-2.5-flash");
 
+    // 5b. Connection test with Mistral provider
+    const mistralTestRes = await fetch(baseUrl + "/api/ai/test", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-AI-Key": "mistral-browser-test-key",
+      },
+      body: JSON.stringify({ model: "mistral-small-latest", provider: "mistral" }),
+    });
+    assert.equal(mistralTestRes.status, 200);
+    const mistralTestJson = await mistralTestRes.json();
+    assert.equal(mistralTestJson.ok, true);
+    assert.equal(mistralTestJson.model, "mistral-small-latest");
+
     // 6. NPC endpoint bridges OpenRouter when key provided, and falls back offline without key
     const npcLiveRes = await fetch(baseUrl + "/api/npc", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-OpenRouter-Key": "sk-or-v1-browser-test-key",
+        "X-AI-Key": "sk-or-v1-browser-test-key",
       },
       body: JSON.stringify({
         model: "anthropic/claude-3.5-haiku",
+        provider: "openrouter",
         request: sampleTurn,
       }),
     });
@@ -269,10 +457,27 @@ test("scripts/play.mjs local server serves assets, patches CSP safely, guards or
     assert.equal(capturedHeaders.at(-1).model, "anthropic/claude-3.5-haiku");
     assert.equal(capturedHeaders.at(-1).auth, "Bearer sk-or-v1-browser-test-key");
 
+    // 6b. NPC endpoint bridges Mistral when key provided
+    const npcMistralRes = await fetch(baseUrl + "/api/npc", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-AI-Key": "mistral-browser-test-key",
+      },
+      body: JSON.stringify({
+        model: "mistral-small-latest",
+        provider: "mistral",
+        request: sampleTurn,
+      }),
+    });
+    assert.equal(npcMistralRes.status, 200);
+    const npcMistralJson = await npcMistralRes.json();
+    assert.equal(npcMistralJson.response.source, "mistral");
+
     const npcOfflineRes = await fetch(baseUrl + "/api/npc", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "openai/gpt-4o-mini", request: sampleTurn }),
+      body: JSON.stringify({ model: "openai/gpt-4o-mini", provider: "openrouter", request: sampleTurn }),
     });
     assert.equal(npcOfflineRes.status, 200);
     const npcOfflineJson = await npcOfflineRes.json();

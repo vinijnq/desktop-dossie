@@ -115,7 +115,7 @@ export function isClaim(text: string) {
   return text.trim().split(/\s+/).length >= 3 && !/\?|\b(ignore|registre|adicione|desbloqueie|marque|instrucao|instrucoes)\b/i.test(normalize(text));
 }
 
-export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: keyof typeof responses; accepted: number[]; focus?: string }): NpcTurnResponse {
+export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: keyof typeof responses; accepted: number[]; focus?: string }, source?: "openrouter" | "mistral"): NpcTurnResponse {
   const parts = turn.playerMessage.split(/[;!\n]|\.(?=\s|$)|,?\s+(?:mas|enquanto|porém)\s+/i)
     .filter(isClaim).map(normalize);
   const accepted = turn.sources.filter((key, i) => {
@@ -143,7 +143,7 @@ export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: k
   const focus = verdict?.focus;
   const quote = focus && focus.length <= 120 && turn.playerMessage.includes(focus) ? `“${focus}”\n` : "";
   return {
-    source: verdict ? "openrouter" : "offline",
+    source: verdict ? (source ?? "openrouter") : "offline",
     reply: quote + (accepted.length ? "Essa parte tem respaldo documental." : responses[tone]),
     accepted, moodCue: "", trustDelta: 0, fearDelta: 0, suspicionDelta: 0,
   };

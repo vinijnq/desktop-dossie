@@ -15,9 +15,17 @@ export const maxNpcElsewhere = 14;
 export const maxNpcReplyTokens = 8_192;
 export const npcReplyTimeoutMs = 60_000;
 
-export const defaultOpenRouterModel = "mistralai/mistral-5-nano";
+export type AiProvider = "openrouter" | "mistral";
 
-export type OpenRouterModelPreset = Readonly<{
+export const defaultAiProvider: AiProvider = "openrouter";
+export const defaultOpenRouterModel = "mistralai/mistral-5-nano";
+export const defaultMistralModel = "mistral-small-latest";
+
+export function defaultModelForProvider(provider: AiProvider): string {
+  return provider === "mistral" ? defaultMistralModel : defaultOpenRouterModel;
+}
+
+export type ModelPreset = Readonly<{
   id: string;
   label: string;
   badge: string;
@@ -25,7 +33,7 @@ export type OpenRouterModelPreset = Readonly<{
   summary: string;
 }>;
 
-export const openRouterModelPresets: readonly OpenRouterModelPreset[] = [
+export const openRouterModelPresets: readonly ModelPreset[] = [
   {
     id: "mistralai/mistral-5-nano",
     label: "Mistral 5 Nano",
@@ -70,10 +78,46 @@ export const openRouterModelPresets: readonly OpenRouterModelPreset[] = [
   },
 ];
 
+export const mistralModelPresets: readonly ModelPreset[] = [
+  {
+    id: "mistral-small-latest",
+    label: "Mistral Small",
+    badge: "Padrão",
+    cost: "$",
+    summary: "Ultrarrápido e econômico, идеал para diálogos ágeis em JSON.",
+  },
+  {
+    id: "mistral-medium-latest",
+    label: "Mistral Medium",
+    badge: "Equilíbrio",
+    cost: "$$",
+    summary: "Bom equilíbrio entre qualidade e custo para narrativas complexas.",
+  },
+  {
+    id: "mistral-large-latest",
+    label: "Mistral Large",
+    badge: "Premium",
+    cost: "$$$",
+    summary: "Máxima capacidade de raciocínio para interrogatórios difíceis.",
+  },
+  {
+    id: "open-mistral-nemo",
+    label: "Mistral Nemo",
+    badge: "Open Weights",
+    cost: "$",
+    summary: "Modelo aberto de 12B, rápido e eficiente para diáodos cotidiano.",
+  },
+];
+
+export function modelPresetsForProvider(provider: AiProvider): readonly ModelPreset[] {
+  return provider === "mistral" ? mistralModelPresets : openRouterModelPresets;
+}
+
 export type NativeNpcMessage =
   | {
       type: typeof npcBridgeStatus;
       model: string;
+      provider?: AiProvider;
       hasApiKey?: boolean;
       hasEnvKey?: boolean;
       configurable?: boolean;
@@ -88,16 +132,28 @@ export type NativeNpcMessage =
       latencyMs?: number;
     };
 
-export function isNpcModel(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length <= 128 &&
-    /^[a-z0-9_.-]+\/[a-z0-9_.:-]+$/iu.test(value)
-  );
+export function isAiProvider(value: unknown): value is AiProvider {
+  return value === "openrouter" || value === "mistral";
+}
+
+export function isNpcModel(value: unknown, provider?: AiProvider): value is string {
+  if (typeof value !== "string" || value.length > 128) return false;
+  if (provider === "mistral") {
+    return /^[a-z0-9_-]+$/iu.test(value);
+  }
+  return /^[a-z0-9_.-]+\/[a-z0-9_.:-]+$/iu.test(value);
 }
 
 export function isOpenRouterApiKey(value: unknown): value is string {
   return typeof value === "string" && /^\S{8,256}$/.test(value.trim());
+}
+
+export function isMistralApiKey(value: unknown): value is string {
+  return typeof value === "string" && /^\S{8,256}$/.test(value.trim());
+}
+
+export function isApiKeyForProvider(value: unknown, provider: AiProvider): value is string {
+  return provider === "mistral" ? isMistralApiKey(value) : isOpenRouterApiKey(value);
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -109,12 +165,14 @@ export type NativeNpcTurn = {
   id: string;
   request: EngineTurn;
   model?: string;
+  provider?: AiProvider;
 };
 
 export type NativeNpcConfigUpdate = {
   type: typeof npcBridgeConfig;
   apiKey?: string | null;
   model?: string;
+  provider?: AiProvider;
 };
 
 export type NativeNpcTestRequest = {
@@ -122,5 +180,6 @@ export type NativeNpcTestRequest = {
   id: string;
   apiKey?: string;
   model?: string;
+  provider?: AiProvider;
 };
 

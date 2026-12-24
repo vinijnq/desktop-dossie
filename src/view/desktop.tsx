@@ -18,7 +18,7 @@ import { respondOffline, type NpcTurnResponse } from "../ai/npc-contracts";
 import { checkMap, quickTopicsCatalog } from "../case/characters";
 import { toolsCatalog } from "../case/servers";
 import { attributeMap, skillMap } from "../rpg/skills";
-import { isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
+import { isApiKeyForProvider, isNpcModel } from "../ai/npc-bridge-contract";
 import { Item } from "./Menu";
 import Frame, { calm, narrowScreen, type Action, type Panel } from "./Frame";
 import { StationContext, type Station } from "./WindowChrome";
@@ -59,7 +59,7 @@ import { DeductionBoard } from "./DeductionBoard";
 import { DiceOverlay } from "./DiceOverlay";
 import { ConfigModal, type ConfigSection } from "./ConfigModal";
 import { NotificationStack, type ActiveToast } from "./NotificationStack";
-import { loadStoredOpenRouterKey, loadStoredOpenRouterPrefs } from "./openrouter-storage";
+import { loadStoredAiKey, loadStoredAiPrefs } from "./openrouter-storage";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { RichText } from "./RichText";
 import { sound } from "./sound";
@@ -95,17 +95,18 @@ function readSlotSummaries(): Record<SaveSlotId, SlotSummary | null> {
   return out;
 }
 
-function applyStoredOpenRouterPrefs(target: Game): Game {
-  const stored = loadStoredOpenRouterPrefs();
+function applyStoredAiPrefs(target: Game): Game {
+  const stored = loadStoredAiPrefs();
   if (stored) {
     target.aiConfig.enabled = stored.enabled;
     target.aiConfig.model = stored.model;
+    target.aiConfig.provider = stored.provider;
   }
   return target;
 }
 
 function Desktop() {
-  const [game, setGame] = useState(() => applyStoredOpenRouterPrefs(new Game("forense")));
+  const [game, setGame] = useState(() => applyStoredAiPrefs(new Game("forense")));
   const [saved, setSaved] = useState<Game | null>(() => {
     try {
       return (
@@ -510,7 +511,7 @@ function Desktop() {
     const prep = g.prepareFreeMessage(characterId, text, { line, subject });
     if (!prep) return;
     const engine = g.aiConfig.enabled
-      ? getNativeNpcBridge()?.engineFor(g.aiConfig.model.trim() || undefined)
+      ? getNativeNpcBridge()?.engineFor(g.aiConfig.model.trim() || undefined, undefined, g.aiConfig.provider)
       : undefined;
     queueReply<NpcTurnResponse>(
       key,
@@ -590,7 +591,7 @@ function Desktop() {
       }
       cancelAllPendingReplies();
       setToasts([]);
-      applyStoredOpenRouterPrefs(loaded);
+      applyStoredAiPrefs(loaded);
       lastAutosavedDay.current = loaded.day;
       lastPhaseKey.current = `${loaded.day}:${loaded.phaseIndex}`;
       sound.setVolumes(loaded.settings.sfxVol, loaded.settings.rainVol);
@@ -616,7 +617,7 @@ function Desktop() {
     if (!saved) return;
     cancelAllPendingReplies();
     setToasts([]);
-    applyStoredOpenRouterPrefs(saved);
+    applyStoredAiPrefs(saved);
     lastAutosavedDay.current = saved.day;
     lastPhaseKey.current = `${saved.day}:${saved.phaseIndex}`;
     sound.setVolumes(saved.settings.sfxVol, saved.settings.rainVol);
@@ -639,7 +640,7 @@ function Desktop() {
     } catch {}
     lastAutosavedDay.current = 1;
     lastPhaseKey.current = "1:0";
-    setGame(applyStoredOpenRouterPrefs(new Game("forense")));
+    setGame(applyStoredAiPrefs(new Game("forense")));
     setSaved(null);
     setSelectedContactId("helena");
     setShopTab("tools");
@@ -798,9 +799,10 @@ function Desktop() {
     toolsCatalog.some((t) => t.appName === appName && game.ownedTools.has(t.id)),
   );
 
-  const aiModelOk = !game.aiConfig.model.trim() || isNpcModel(game.aiConfig.model.trim());
+  const aiProvider = game.aiConfig.provider ?? "openrouter";
+  const aiModelOk = !game.aiConfig.model.trim() || isNpcModel(game.aiConfig.model.trim(), aiProvider);
   const aiKeyReady = Boolean(
-    isOpenRouterApiKey(loadStoredOpenRouterKey()) || bridge?.hasApiKey || bridge?.hasEnvKey,
+    isApiKeyForProvider(loadStoredAiKey(), aiProvider) || bridge?.hasApiKey || bridge?.hasEnvKey,
   );
   const aiLive = Boolean(game.aiConfig.enabled && bridge && aiKeyReady && aiModelOk);
 

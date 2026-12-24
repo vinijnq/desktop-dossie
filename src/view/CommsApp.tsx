@@ -5,9 +5,9 @@ import { AppMenu, WindowTitle } from "./WindowChrome";
 import type { CharacterId } from "../kernel";
 import { charactersCatalog } from "../case/characters";
 import { threadKey } from "../case/devices";
-import { defaultOpenRouterModel, isNpcModel, isOpenRouterApiKey } from "../ai/npc-bridge-contract";
+import { defaultModelForProvider, isApiKeyForProvider, isNpcModel } from "../ai/npc-bridge-contract";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
-import { loadStoredOpenRouterKey } from "./openrouter-storage";
+import { loadStoredAiKey } from "./openrouter-storage";
 import {
   ChecksDrawer,
   Composer,
@@ -47,11 +47,12 @@ export function CommsApp({
   const online = npc.activePhases.includes(game.phase);
   const quickTopics = state.blocked ? [] : game.getQuickTopics(npc.id);
 
-  const model = game.aiConfig.model.trim() || bridge?.model || defaultOpenRouterModel;
+  const provider = game.aiConfig.provider ?? "openrouter";
+  const model = game.aiConfig.model.trim() || bridge?.model || defaultModelForProvider(provider);
   const hasKey = Boolean(
-    isOpenRouterApiKey(loadStoredOpenRouterKey()) || bridge?.hasApiKey || bridge?.hasEnvKey,
+    isApiKeyForProvider(loadStoredAiKey(), provider) || bridge?.hasApiKey || bridge?.hasEnvKey,
   );
-  const aiLive = Boolean(game.aiConfig.enabled && bridge && hasKey && isNpcModel(model));
+  const aiLive = Boolean(game.aiConfig.enabled && bridge && hasKey && isNpcModel(model, provider));
 
   return (
     <div className="noir-app comms-app">
@@ -126,7 +127,7 @@ export function CommsApp({
           <button
             type="button"
             className={"comms-ai-pill" + (aiLive ? " live" : "")}
-            title="Configurar chave e modelo da OpenRouter"
+            title="Configurar chave e modelo da IA"
             onClick={openConfig}
           >
             <Icon app="config" />

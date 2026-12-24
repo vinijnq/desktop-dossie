@@ -6,13 +6,14 @@ import { homedir, tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import config from "../electrobun.config.ts";
 import {
-  defaultOpenRouterModel,
+  defaultModelForProvider,
+  isAiProvider,
+  isApiKeyForProvider,
   isNpcModel,
-  isOpenRouterApiKey,
   isRecord,
 } from "../src/ai/npc-bridge-contract.ts";
 import { respondOffline } from "../src/ai/npc-contracts.ts";
-import { createOpenRouterNpcEngine, testOpenRouterConnection } from "../src/main/ai.ts";
+import { createNpcEngine, testConnection } from "../src/main/ai.ts";
 import { readNpcTurnRequest } from "../src/main/npc-bridge.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -143,17 +144,30 @@ export function createPlayServer({
   }
   staticMap.set("/index.js", bundlePath);
 
-  const envApiKey = env.OPENROUTER_API_KEY?.trim() || "";
-  const envModelRaw = env.DOSSIE_OPENROUTER_MODEL?.trim() || defaultOpenRouterModel;
-  const defaultModel = isNpcModel(envModelRaw) ? envModelRaw : defaultOpenRouterModel;
+  const envOpenRouterKey = env.OPENROUTER_API_KEY?.trim() || "";
+  const envMistralKey = env.MISTRAL_API_KEY?.trim() || "";
+  const envProviderRaw = env.DOSSIE_AI_PROVIDER?.trim() || "openrouter";
+  const defaultProvider = isAiProvider(envProviderRaw) ? envProviderRaw : "openrouter";
+  const envModelRaw = env.DOSSIE_AI_MODEL?.trim() || defaultModelForProvider(defaultProvider);
+  const defaultModel = isNpcModel(envModelRaw, defaultProvider) ? envModelRaw : defaultModelForProvider(defaultProvider);
 
-  function resolveApiKey(req, body) {
-    const headerVal = req.headers["x-openrouter-key"];
+  function envKeyForProvider(provider) {
+    return provider === "mistral" ? envMistralKey : envOpenRouterKey;
+  }
+
+  function resolveApiKey(req, body, provider) {
+    const headerVal = req.headers["x-ai-key"] ?? req.headers["x-openrouter-key"];
     const headerKey = Array.isArray(headerVal) ? headerVal[0] : headerVal;
-    if (isOpenRouterApiKey(headerKey)) return headerKey.trim();
-    if (isRecord(body) && isOpenRouterApiKey(body.apiKey)) return body.apiKey.trim();
-    if (isOpenRouterApiKey(envApiKey)) return envApiKey;
+    if (isApiKeyForProvider(headerKey, provider)) return headerKey.trim();
+    if (isRecord(body) && isApiKeyForProvider(body.apiKey, provider)) return body.apiKey.trim();
+    const envKey = envKeyForProvider(provider);
+    if (isApiKeyForProvider(envKey, provider)) return envKey;
     return "";
+  }
+
+  function resolveProvider(body) {
+    if (isRecord(body) && isAiProvider(body.provider)) return body.provider;
+    return defaultProvider;
   }
 
   return http.createServer(async (req, res) => {
@@ -167,23 +181,25 @@ export function createPlayServer({
         return;
       }
 
-      if (method === "GET" && pathname === "/api/openrouter/status") {
+      if (method === "GET" && (pathname === "/api/ai/status" || pathname === "/api/openrouter/status")) {
         sendJson(res, 200, {
           available: true,
           mode: "local-server",
-          hasEnvKey: isOpenRouterApiKey(envApiKey),
+          hasEnvKey: isApiKeyForProvider(envKeyForProvider(defaultProvider), defaultProvider),
           defaultModel,
+          defaultProvider,
         });
         return;
       }
 
-      if (method === "POST" && pathname === "/api/openrouter/test") {
+      if (method === "POST" && (pathname === "/api/ai/test" || pathname === "/api/openrouter/test")) {
         try {
           const body = await readJsonBody(req);
-          const apiKey = resolveApiKey(req, body);
+          const provider = resolveProvider(body);
+          const apiKey = resolveApiKey(req, body, provider);
           const requestedModel =
             isRecord(body) && typeof body.model === "string" ? body.model.trim() : defaultModel;
-          const result = await testOpenRouterConnection({
+          const result = await testConnection(provider, {
             apiKey,
             model: requestedModel || defaultModel,
             fetcher,
@@ -193,7 +209,7 @@ export function createPlayServer({
           const status = typeof err?.statusCode === "number" ? err.statusCode : 500;
           sendJson(res, status, {
             ok: false,
-            message: err?.message || "Erro interno ao testar OpenRouter.",
+            message: err?.message || "Erro interno ao testar conexão com a IA.",
           });
         }
         return;
@@ -206,23 +222,24 @@ export function createPlayServer({
             sendJson(res, 400, { response: null, error: "Requisição inválida." });
             return;
           }
+          const provider = resolveProvider(body);
           const turnRequest = readNpcTurnRequest(body.request);
           const model =
             typeof body.model === "string" && body.model.trim()
               ? body.model.trim()
               : defaultModel;
-          if (!turnRequest || !isNpcModel(model)) {
+          if (!turnRequest || !isNpcModel(model, provider)) {
             sendJson(res, 400, { response: null, error: "Turno ou modelo inválido." });
             return;
           }
-          const apiKey = resolveApiKey(req, body);
+          const apiKey = resolveApiKey(req, body, provider);
           if (!apiKey) {
             sendJson(res, 200, {
               response: { ...respondOffline(turnRequest), fallback: "unavailable" },
             });
             return;
           }
-          const engine = createOpenRouterNpcEngine({ apiKey, model, fetcher });
+          const engine = createNpcEngine(provider, { apiKey, model, fetcher });
           const response = await engine.respond(turnRequest);
           sendJson(res, 200, { response });
         } catch (err) {
@@ -366,7 +383,7 @@ async function main() {
   console.log("  Desktop Dossiê · Operação Tabela Zero");
   console.log(`  Abra no navegador: ${url}`);
   console.log("  Modo offline pronto! Para IA ao vivo, clique em 'Config IA'");
-  console.log("  no topo da tela e cole sua chave da OpenRouter.");
+  console.log("  no topo da tela e cole sua chave da OpenRouter ou Mistral.");
   console.log("  Pressione Ctrl+C para encerrar.");
   console.log("==============================================================");
   console.log("");

@@ -21,7 +21,7 @@ import { Item, listKeys } from "./Menu";
 import { AppMenu, WindowTitle } from "./WindowChrome";
 import { isNpcModel } from "../ai/npc-bridge-contract";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
-import { saveStoredOpenRouterPrefs } from "./openrouter-storage";
+import { saveStoredAiPrefs } from "./openrouter-storage";
 import { RichText } from "./RichText";
 import { VoicePlayButton } from "./VoiceControls";
 
@@ -740,7 +740,7 @@ export function ContractApp({
             )}
             {openConfig && (
               <button type="button" className="btn-ghost" onClick={openConfig}>
-                <Icon app="config" /> Configurar IA (OpenRouter)
+                <Icon app="config" /> Configurar IA
               </button>
             )}
           </div>
@@ -921,7 +921,7 @@ function StationPreferences({
 }: Pick<ContractProps, "game" | "update" | "openConfig" | "restart">) {
   const nativeBridge = useSyncExternalStore(subscribeNativeNpcBridge, getNativeNpcBridge);
   const modelOverride = game.aiConfig.model.trim();
-  const validModel = !modelOverride || isNpcModel(modelOverride);
+  const validModel = !modelOverride || isNpcModel(modelOverride, game.aiConfig.provider);
 
   return (
     <>
@@ -932,21 +932,21 @@ function StationPreferences({
 
       <section className="desk-section">
         <div className="desk-section-head">
-          <h3>OpenRouter IA</h3>
+          <h3>IA {game.aiConfig.provider === "mistral" ? "Mistral" : "OpenRouter"}</h3>
           <span
             className={
               "status-rule " + (game.aiConfig.enabled && nativeBridge && validModel ? "ok" : "")
             }
           >
             {game.aiConfig.enabled && nativeBridge && validModel
-              ? "OpenRouter Nativo Ativo"
+              ? `${game.aiConfig.provider === "mistral" ? "Mistral" : "OpenRouter"} Nativo Ativo`
               : "Offline Determinístico"}
           </span>
         </div>
         <div className="connect-row">
           <input
             type="text"
-            aria-label="Modelo OpenRouter"
+            aria-label="Modelo de IA"
             placeholder={nativeBridge?.model}
             disabled={!nativeBridge}
             aria-invalid={!validModel}
@@ -954,9 +954,10 @@ function StationPreferences({
             value={game.aiConfig.model}
             onChange={(e) => {
               game.aiConfig.model = e.target.value;
-              saveStoredOpenRouterPrefs({
+              saveStoredAiPrefs({
                 enabled: game.aiConfig.enabled,
                 model: game.aiConfig.model,
+                provider: game.aiConfig.provider,
               });
               update();
             }}
@@ -967,14 +968,15 @@ function StationPreferences({
             disabled={!nativeBridge || (!game.aiConfig.enabled && !validModel)}
             onClick={() => {
               game.aiConfig.enabled = !game.aiConfig.enabled;
-              saveStoredOpenRouterPrefs({
+              saveStoredAiPrefs({
                 enabled: game.aiConfig.enabled,
                 model: game.aiConfig.model,
+                provider: game.aiConfig.provider,
               });
               update();
             }}
           >
-            {game.aiConfig.enabled ? "Desativar ponte OpenRouter" : "Habilitar ponte OpenRouter"}
+            {game.aiConfig.enabled ? "Desativar ponte de IA" : "Habilitar ponte de IA"}
           </button>
           {openConfig && (
             <button type="button" className="btn-mini" onClick={openConfig}>
@@ -982,7 +984,7 @@ function StationPreferences({
             </button>
           )}
         </div>
-        {!validModel && <p className="muted-note">Use um modelo no formato provedor/modelo.</p>}
+        {!validModel && <p className="muted-note">Use um modelo no formato correto para o provedor.</p>}
       </section>
       <button type="button" className="btn-danger" onClick={restart}>
         Recomeçar Caso

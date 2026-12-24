@@ -35,7 +35,7 @@ export type EngineTurn = NpcTurnRequest | InvestigatorTurn;
 
 export type NpcTurnResponse = Readonly<{
   accepted?: string[];
-  source: "offline" | "openrouter";
+  source: "offline" | "openrouter" | "mistral";
   reply: string;
   moodCue: string;
   innerVoice?: Readonly<{ skill: SkillId; text: string }>;
