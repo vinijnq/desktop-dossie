@@ -350,7 +350,7 @@ export const extraServerFiles: Partial<Record<ServerId, readonly ServerFileDef[]
       body:
         "ROTA DE DESVIO · DRAGA MARÉ-IX\n" +
         "Ponto cego atual: Barra do Farol Velho (23h30 Dia 6).\n" +
-        "Coordenada segura de isca: Doca Norte (zona patrulhada pela Capitania). Use `spoof-ais` aqui ou o burner clonado `@corvo_mar` em Mensagens!",
+        "Coordenada segura de isca: Doca Norte (zona patrulhada pela Capitania). Use `spoof-ais` aqui ou o rádio de `@corvo_mar` no Acesso Remoto!",
     },
   ],
   "srv-clara-ops.sb": [
@@ -892,6 +892,8 @@ export const extraDialogueChecks: readonly DialogueCheckDef[] = [
     target: 9,
     label: "Mostrar que você cruzou a tinta vermelha da moto com a van SBX-4091",
     prompt: "Joana, o Seu Ivo viu uma van da Maré Viva com tinta vermelha de moto no parachoque, e o sensor da cancela norte marcou colisão às 23h39. Você tirou a Lia de lá antes do Dário fechar a porta. Eu estou do teu lado.",
+    lines: ["detetive", "lia_phone"],
+    revealsIdentity: true,
     modifiers: [
       { label: "Recado de Seu Ivo / colisão da van", value: 2, clue: "van_cais4_hit" },
       { label: "Desvio do Portão B", value: 1, clue: "clock_skew" },

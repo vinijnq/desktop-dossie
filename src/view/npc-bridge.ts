@@ -1,9 +1,11 @@
-import type { NpcEngine, NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
+import type { NpcEngine, NpcHistoryEntry, NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
   defaultOpenRouterModel,
   isNpcModel,
   isOpenRouterApiKey,
   isRecord,
+  maxNpcElsewhere,
+  maxNpcHistory,
   npcBridgeConfig,
   npcBridgeEvent,
   npcBridgeStatus,
@@ -48,15 +50,18 @@ export function subscribeNativeNpcBridge(listener: () => void) {
   };
 }
 
+const trimHistory = (history: readonly NpcHistoryEntry[], limit: number) =>
+  history.slice(-limit).map(({ from, text, time }) => ({ from, text: text.slice(0, 600), time }));
+
 function sanitizeRequest(request: NpcTurnRequest): NpcTurnRequest {
   return {
     ...request,
     playerMessage: request.playerMessage.slice(0, 600),
-    spoofedSender: request.spoofedSender?.slice(0, 120),
     attachedClues: request.attachedClues.slice(-120),
-    history: request.history.slice(-6).map((item) => ({
-      from: item.from,
-      text: item.text.slice(0, 600),
+    history: trimHistory(request.history, maxNpcHistory),
+    elsewhere: request.elsewhere?.map((other) => ({
+      ...other,
+      history: trimHistory(other.history, maxNpcElsewhere),
     })),
   };
 }

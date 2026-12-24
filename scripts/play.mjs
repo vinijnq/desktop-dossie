@@ -16,7 +16,7 @@ import { createOpenRouterNpcEngine, testOpenRouterConnection } from "../src/main
 import { readNpcTurnRequest } from "../src/main/npc-bridge.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const MAX_BODY_BYTES = 32 * 1024;
+const MAX_BODY_BYTES = 256 * 1024;
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",

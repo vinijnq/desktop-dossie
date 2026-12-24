@@ -85,7 +85,7 @@ try {
   await postPin.press("Enter");
   await front.locator(".journal-progress").getByText("1 / 4").waitFor();
 
-  // 2. Mensagens: verify painterly portraits load, switch to Celular de Lia, chat & trigger 2d6 dice roll!
+  // 2. Mensagens and Acesso Remoto: portraits load, connect to Lia's phone, chat & trigger 2d6 dice roll!
   await dock("Mensagens");
   const portraitWidth = await front.locator("img.hero-portrait").evaluate((img) => img.naturalWidth);
   assert.ok(portraitWidth > 100, "Character portrait should load");
@@ -103,9 +103,12 @@ try {
   assert.equal(await page.locator("section.win[aria-label=Terminal]").count(), 0);
   assert.equal(await draft.inputValue(), "Rascunho a preservar");
 
-  await front.getByRole("button", { name: /Celular de Lia/ }).click();
+  // Joana has never written to the investigator: that history is on Lia's phone.
   await front.getByRole("button", { name: /Joana Reis/ }).click();
-  await front.getByText("Histórico recuperado · Celular de Lia").waitFor();
+  assert.equal(await front.locator("article.msg-bubble").count(), 0);
+  await front.getByRole("button", { name: "Abrir Acesso Remoto" }).click();
+  assert.equal(await front.getByRole("button", { name: /^Conectar a/ }).count(), 1);
+  await front.getByRole("button", { name: "Conectar a Celular de Lia" }).click();
   await front.getByText("Banca do Seu Ivo").first().waitFor();
   const joanaThreadText = await front.locator(".thread-pane").textContent();
   assert.equal(joanaThreadText.includes("[Histórico do Celular de Lia]"), false);
@@ -118,6 +121,14 @@ try {
   await page.locator(".dice-toast").waitFor();
   await snap("02-comms-portraits-and-dice");
   await page.locator(".dice-toast").getByLabel("Fechar rolagem").click();
+  await front.getByRole("button", { name: /Mauro \(plantão\)/ }).click();
+  await front.getByText("Só não manda por e-mail.").waitFor();
+  assert.equal(await front.getByText("Lembra da Banca do Seu Ivo e da Linha 04?").count(), 0);
+  await front.getByRole("button", { name: "Notas", exact: true }).click();
+  await front.getByText("14-B não é galpão.").waitFor();
+  await front.getByRole("button", { name: "Desconectar" }).click();
+  await dock("Mensagens");
+  assert.equal(await front.locator("article.msg-bubble").count(), 0);
 
   // 3. Navegador: verify distinct themed websites & forensic photography
   await dock("Navegador");
@@ -324,7 +335,7 @@ try {
   await bridgeDock("Mensagens");
   await messageInput().fill("Pergunta pela ponte fictícia");
   await send();
-  await bridgeFront.getByText("Resposta nativa de teste.").waitFor();
+  await bridgeFront.locator(".msg-bubble").getByText("Resposta nativa de teste.").waitFor();
   assert.equal(turns.length, 1);
   assert.equal(turns[0].model, "test/escolhido");
   assert.equal(turns[0].request.playerMessage, "Pergunta pela ponte fictícia");

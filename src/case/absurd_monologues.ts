@@ -1576,8 +1576,9 @@ export const archetypeDialogueChecks: readonly DialogueCheckDef[] = [
     label: "[Exclusivo · Camaleão] Fingir ser corretor suíço de iates interessado na lancha SB-409",
     prompt:
       "Monsieur Renato Dantas? Aqui é Laurent Moreau, da Geneva Yacht Brokerage. Um cliente europeu viu a ficha da sua magnífica SB-409 na Marina Sul — mas precisa confirmar se o casco está livre de vínculos com a tal Maré Viva e com seu cunhado Carlos antes do sinal em francos suíços.",
+    lines: ["detetive", "mail:moreau"],
     modifiers: [
-      { label: "Correio Mascarado ativo", value: 2, tool: "correio" },
+      { label: "E-mail forjado da corretora", value: 2, line: "mail:moreau" },
       { label: "Pensamento: Pele Emprestada", value: 2, thought: "mascara_alheia" },
     ],
     onSuccess: {
@@ -1695,10 +1696,11 @@ export const archetypeDialogueChecks: readonly DialogueCheckDef[] = [
     label: "[Exclusivo · Fantasma] Despejar telemetria falsa no rádio da draga pra assustar Dário",
     prompt:
       "Dário, se você der mais meia milha rumo ao Farol Velho, eu injeto um pacote morto no transponder da Maré-IX e transmito sua coordenada crua direto no canal dezesseis da Capitania. Já fiz quatorze semáforos pararem — um barco velho é brinquedo.",
+    lines: ["detetive", "corvo_burner"],
     modifiers: [
       { label: "Executado durante a Noite", value: 2, phase: "Noite" },
       { label: "Tormenta ProxyChain instalado", value: 2, tool: "proxychain" },
-      { label: "Clonou burner @corvo_mar", value: 2, device: "corvo_burner" },
+      { label: "Pelo relay de @corvo_mar", value: 2, line: "corvo_burner" },
     ],
     onSuccess: {
       reply:
@@ -1736,8 +1738,9 @@ export const archetypeDialogueChecks: readonly DialogueCheckDef[] = [
     label: "[Exclusivo · Camaleão] Fingir ser promotor substituto lendo despacho em voz baixa",
     prompt:
       "Dr. Carlos Viana, falo da assessoria provisória do Ministério Público Portuário. Antes da diligência da manhã, precisamos confirmar se o senhor reconhece a assinatura do comando `VALVULA_03_HOLD` e a conta da Maré Viva — ou se prefere se explicar na coletiva.",
+    lines: ["detetive", "mail:promotoria"],
     modifiers: [
-      { label: "Correio Mascarado ativo", value: 2, tool: "correio" },
+      { label: "E-mail forjado da promotoria", value: 2, line: "mail:promotoria" },
       { label: "Pensamento: Pele Emprestada", value: 2, thought: "mascara_alheia" },
       { label: "Contrato MV14 em mãos", value: 2, clue: "contrato_mv14" },
     ],

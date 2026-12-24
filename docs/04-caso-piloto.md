@@ -15,6 +15,6 @@ O jogo foi pivotado para um **único caso profundo e sombrio** ambientado em San
 - **10 Sites Simulados (`Navegador`):** `janela.santabruma.sb`, `chuva.arq.sb`, `jornaldavolta.sb`, `ais.portobr.sb`, `mareviva-log.sb`, `cais-escuro.onion.sb`, `nautica-dantas.sb`, `saude-baixada.sb`, `clima-farol.sb`, `webmail.sb`.
 - **9 Servidores Fictícios (`Terminal` + `Ferramentas`):** `estacao-local`, `chuva-node.sb`, `term-mares.sb`, `farol-tx.sb`, `mail.jornaldavolta.sb`, `srv-jan-stage.sb`, `srv-saude-sync.sb`, `srv-draga-09.sb`, `srv-clara-ops.sb`.
 - **10 Ferramentas Interativas:** `NetMap`, `Comparador`, `ExifScope`, `Chaveiro`, `ProxyChain`, `Traço`, `Espectro`, `Correio Mascarado`, `Clonador`, `GhostTrace`.
-- **4 Dispositivos / Identidades:** `Detetive`, `Lia · Aparelho`, `Mauro · Plantão-2`, `@corvo_mar`.
+- **3 Máquinas no Acesso Remoto:** Celular de Lia, Plantão-2 (Mauro) e rádio de `@corvo_mar` (Dário), além da linha própria e de 5 remetentes forjados no Correio.
 - **7 Bicos Laterais + Economia + Calor (`Expurgo`):** Contas a pagar nos Dias 3, 5 e 6; cada bico rende dinheiro e destrava pistas reais da conspiração principal.
 - **Mural Híbrido:** Quadro visual livre com fios tipados + Reconstrução em 6 capítulos verificados em lote + 6 finais distintos.

@@ -1,12 +1,16 @@
-import type { CharacterId, DeviceId, Phase } from "../case/types.ts";
+import type { CharacterId, LineId, Phase } from "../case/types.ts";
 import { characterMap } from "../case/characters.ts";
+import { respondImpersonated } from "./impersonation-offline.ts";
 import type { ArchetypeId, RollResult, SkillId } from "../rpg/skills.ts";
+
+export type NpcHistoryEntry = Readonly<{ from: string; text: string; time?: string }>;
 
 export type NpcTurnRequest = Readonly<{
   characterId: CharacterId;
-  deviceId: DeviceId;
+  line: LineId;
+  // The contact already knows the investigator is behind a borrowed line.
+  identityRevealed?: boolean;
   archetype?: ArchetypeId;
-  spoofedSender?: string;
   playerMessage: string;
   attachedClues: readonly string[];
   day: number;
@@ -15,7 +19,15 @@ export type NpcTurnRequest = Readonly<{
   suspicion: number;
   fear: number;
   roll?: RollResult;
-  history: readonly Readonly<{ from: string; text: string }>[];
+  history: readonly NpcHistoryEntry[];
+  // The same character's conversations on other lines.
+  elsewhere?: readonly Readonly<{
+    line: LineId;
+    identityRevealed?: boolean;
+    history: readonly NpcHistoryEntry[];
+  }>[];
+  // Flags and won checks that change what the character has lived through.
+  events?: readonly string[];
 }>;
 
 export type NpcTurnResponse = Readonly<{
@@ -49,7 +61,6 @@ export function respondOffline(request: NpcTurnRequest): NpcTurnResponse {
   const q = norm(request.playerMessage);
   const clues = new Set(request.attachedClues);
   const has = (...words: string[]) => words.some((w) => q.includes(norm(w)));
-  const isSpoof = !!request.spoofedSender;
 
   // If a roll was attached, let roll result guide the emotional reaction
   if (request.roll) {
@@ -82,6 +93,11 @@ export function respondOffline(request: NpcTurnRequest): NpcTurnResponse {
         fearDelta: 0,
       };
     }
+  }
+
+  if (!request.identityRevealed) {
+    const impersonated = respondImpersonated(request, has);
+    if (impersonated) return impersonated;
   }
 
   switch (request.characterId) {
@@ -138,7 +154,7 @@ export function respondOffline(request: NpcTurnRequest): NpcTurnResponse {
     }
 
     case "joana": {
-      if (request.deviceId === "lia_phone") {
+      if (request.line === "lia_phone" && !request.identityRevealed) {
         if (has("seu ivo", "linha 04", "jonas", "cafe")) {
           return {
             source: "offline",
@@ -245,16 +261,6 @@ export function respondOffline(request: NpcTurnRequest): NpcTurnResponse {
     }
 
     case "sergio": {
-      if ((isSpoof || request.deviceId === "mauro_session") && has("proc-14b-902", "compliance", "auditoria", "2fa", "ops", "codigo")) {
-        return {
-          source: "offline",
-          reply: "Recebido, pessoal do Compliance! Vi o protocolo `#PROC-14B-902` em ordem — só formalizem o pedido de contingência que eu repasso o código do cofre OPS.",
-          moodCue: "Burocrata fisgado — pronto para entregar o 2FA.",
-          trustDelta: 15,
-          suspicionDelta: -10,
-          fearDelta: 5,
-        };
-      }
       return {
         source: "offline",
         reply: "Senhor, não posso passar dados de contrato nem códigos internos para e-mail particular sem requisição formal do Compliance ou da supervisão citando o número do protocolo.",
@@ -317,16 +323,6 @@ export function respondOffline(request: NpcTurnRequest): NpcTurnResponse {
     }
 
     case "dario": {
-      if (request.deviceId === "corvo_burner" || isSpoof) {
-        return {
-          source: "offline",
-          reply: "Canal autenticado. Se tiver alteração de rota pra Draga Maré-IX antes da varredura na barra, passa a ordem limpa agora.",
-          moodCue: "Atento ao canal de comando — pronto para morder a isca.",
-          trustDelta: 10,
-          suspicionDelta: -10,
-          fearDelta: 0,
-        };
-      }
       return {
         source: "offline",
         reply: "Você tá cutucando o canal errado, rato de teclado. Se aparecer na barra de noite, não volta na barca das seis.",

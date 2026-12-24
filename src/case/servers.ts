@@ -88,23 +88,24 @@ export const toolsCatalog: readonly ToolDef[] = [
   {
     id: "correio",
     name: "Correio Mascarado · SMTP Spoof",
-    subtitle: "Forja remetentes internos para engenharia social por e-mail",
+    subtitle: "Cliente de e-mail com remetente forjado e caixa de respostas própria",
     cost: 400,
-    interfaceMode: "integrated",
+    interfaceMode: "app",
+    appName: "Correio",
     description:
-      "Módulo integrado ao app Mensagens. Permite enviar mensagens se passando por `compliance@linhaclara.sb` ou `helena@jornaldavolta.sb`.",
-    usageHint: "Ative 'Forjar remetente' dentro de Mensagens ao abordar Sérgio, Mauro ou Dário.",
+      "Escreve como `compliance@linhaclara.sb`, `cviana@linhaclara.sb` e outros endereços. Cada remetente tem sua própria conversa com o destinatário.",
+    usageHint: "Abra o app Correio no Dock, escolha quem você finge ser e para quem escreve.",
   },
   {
     id: "clonador",
     name: "Clonador · Sessões & Burners",
-    subtitle: "Importa tokens capturados para o seletor de dispositivos",
+    subtitle: "Grava sessões capturadas para abrir no Acesso Remoto",
     cost: 500,
     interfaceMode: "app",
     appName: "Clonador",
     cliCommand: "clone",
     description:
-      "Converte tokens roubados de servidores em identidades jogáveis (sessão Plantão-2 de Mauro e burner @corvo_mar).",
+      "Converte tokens roubados de servidores em máquinas que você pode controlar (a estação Plantão-2 de Mauro e o rádio de @corvo_mar).",
     usageHint: "Abra o app Clonador no Dock após capturar o token, ou use `clone mauro|corvo` no Terminal.",
   },
   {

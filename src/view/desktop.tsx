@@ -7,11 +7,14 @@ import {
   saveSlotKey,
   type CharacterId,
   type DesktopNotification,
+  type LineId,
+  type ReplyKind,
+  type ReplyTimingResult,
   type RollResult,
   type SaveSlotId,
   type ServerId,
 } from "../kernel";
-import { respondOffline } from "../ai/npc-contracts";
+import { respondOffline, type NpcTurnResponse } from "../ai/npc-contracts";
 import { checkMap, quickTopicsCatalog } from "../case/characters";
 import { toolsCatalog } from "../case/servers";
 import { attributeMap, skillMap } from "../rpg/skills";
@@ -27,7 +30,11 @@ import { EspectroApp } from "./tools/EspectroApp";
 import { TracoApp } from "./tools/TracoApp";
 import { ClonadorApp } from "./tools/ClonadorApp";
 import { FilesApp, TerminalApp } from "./StationTools";
-import { CommsApp, type PendingReplyView } from "./CommsApp";
+import { aliasOf, deviceOf, mailLine, threadKey, type RemoteDeviceId } from "../case/devices";
+import { CommsApp } from "./CommsApp";
+import type { ConversationHost, PendingReplyView } from "./Conversation";
+import { MailApp, type MailView } from "./MailApp";
+import { RemoteApp, type RemoteView } from "./RemoteApp";
 import { GigsApp, ShopApp, type ShopTab } from "./EconomyApp";
 import { ContractApp, FluxoMental, RpgSheetApp, type SlotSummary } from "./RpgSheet";
 import { DeductionBoard } from "./DeductionBoard";
@@ -134,9 +141,9 @@ function Desktop() {
   }
   const [feedback, setFeedback] = useState("");
   const [selectedContactId, setSelectedContactId] = useState<CharacterId>("helena");
-  const [pendingReplies, setPendingReplies] = useState<
-    Partial<Record<CharacterId, PendingReplyView>>
-  >({});
+  const [remoteView, setRemoteView] = useState<RemoteView>({ device: null, contact: null });
+  const [mailView, setMailView] = useState<MailView>({ alias: "compliance", recipient: null });
+  const [pendingReplies, setPendingReplies] = useState<Record<string, PendingReplyView>>({});
   const [toasts, setToasts] = useState<ActiveToast[]>([]);
   const [dockPulse, setDockPulse] = useState(false);
   const [, render] = useState(0);
@@ -149,20 +156,28 @@ function Desktop() {
 
   const gameRef = useRef(game);
   gameRef.current = game;
-  const selectedContactRef = useRef<CharacterId>(selectedContactId);
-  selectedContactRef.current = selectedContactId;
-  const activePanelRef = useRef<App | null>(null);
   const pendingRepliesRef = useRef(pendingReplies);
   pendingRepliesRef.current = pendingReplies;
   const pendingCommittersRef = useRef<
-    Map<CharacterId, { timer: number | null; flush: () => void; cancel: () => void }>
+    Map<string, { timer: number | null; flush: () => void; cancel: () => void }>
   >(new Map());
   const dockPulseTimerRef = useRef<number | null>(null);
   const modalOpenRef = useRef(false);
   modalOpenRef.current = Boolean(game.dailyModal || game.activeEvent || game.activeMonologue);
 
   const active = panels.filter((p) => !p.min).at(-1);
-  activePanelRef.current = active?.name ?? null;
+  const mailRecipient =
+    mailView.recipient ?? game.contactsOn(mailLine(mailView.alias))[0] ?? null;
+  // The conversation on screen right now, whichever app it's in.
+  const viewingRef = useRef<string | null>(null);
+  viewingRef.current =
+    active?.name === "Mensagens"
+      ? threadKey("detetive", selectedContactId)
+      : active?.name === "Acesso Remoto" && remoteView.device && remoteView.contact
+        ? threadKey(remoteView.device, remoteView.contact)
+        : active?.name === "Correio" && mailRecipient
+          ? threadKey(mailLine(mailView.alias), mailRecipient)
+          : null;
 
   function triggerDockPulse() {
     setDockPulse(true);
@@ -178,7 +193,7 @@ function Desktop() {
   function pushToasts(items: DesktopNotification[]) {
     if (!items.length) return;
     sound.playNotification(items[0]);
-    if (items.some((item) => item.targetApp === "Mensagens" || Boolean(item.characterId))) {
+    if (items.some((item) => item.targetApp === "Mensagens")) {
       triggerDockPulse();
     }
     setToasts((prev) => {
@@ -190,7 +205,9 @@ function Desktop() {
           paused: false,
         };
         if (toast.characterId) {
-          const existingIdx = next.findIndex((t) => t.characterId === toast.characterId);
+          const existingIdx = next.findIndex(
+            (t) => t.characterId === toast.characterId && t.line === toast.line,
+          );
           if (existingIdx >= 0) {
             next.splice(existingIdx, 1);
           }
@@ -209,30 +226,38 @@ function Desktop() {
     setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, paused } : t)));
   }
 
-  function openCommsContact(characterId: CharacterId) {
-    setSelectedContactId(characterId);
-    if (gameRef.current.npcs[characterId]) {
-      gameRef.current.npcs[characterId].unread = false;
-    }
-    action("Mensagens");
-    render((n) => n + 1);
+  function openThread(line: LineId, characterId: CharacterId) {
+    gameRef.current.thread(line, characterId).unread = false;
+    const device = deviceOf(line);
+    const alias = aliasOf(line);
+    if (device) setRemoteView({ device: device.id, contact: characterId });
+    else if (alias) setMailView({ alias: alias.id, recipient: characterId });
+    else setSelectedContactId(characterId);
+    action(device ? "Acesso Remoto" : alias ? "Correio" : "Mensagens");
+  }
+
+  function openDevice(id: RemoteDeviceId) {
+    openThread(id, deviceOf(id)!.contacts[0].character);
+  }
+
+  function resetWorkspace() {
+    setHost("estacao-local");
+    setRemoteView({ device: null, contact: null });
+    setMailView({ alias: "compliance", recipient: null });
   }
 
   function openToast(toast: ActiveToast) {
     dismissToast(toast.id);
-    if (toast.characterId) {
-      openCommsContact(toast.characterId);
-    } else if (toast.targetApp) {
-      action(toast.targetApp);
-    }
+    if (toast.characterId) openThread(toast.line ?? "detetive", toast.characterId);
+    else if (toast.targetApp) action(toast.targetApp);
   }
 
-  function clearPendingReply(characterId: CharacterId) {
-    pendingCommittersRef.current.delete(characterId);
+  function clearPendingReply(key: string) {
+    pendingCommittersRef.current.delete(key);
     setPendingReplies((prev) => {
-      if (!(characterId in prev)) return prev;
+      if (!(key in prev)) return prev;
       const next = { ...prev };
-      delete next[characterId];
+      delete next[key];
       return next;
     });
   }
@@ -322,13 +347,11 @@ function Desktop() {
       const g = gameRef.current;
       if (!g.started || g.ending || modalOpenRef.current) return;
 
-      const busy = new Set(Object.keys(pendingRepliesRef.current) as CharacterId[]);
+      const busy = new Set(Object.keys(pendingRepliesRef.current));
       const scheduledBefore = g.scheduledComms.length;
-      const commsActive = activePanelRef.current === "Mensagens";
       const notifs = g.tickDynamicComms(deltaMs, {
-        activeContactId: selectedContactRef.current,
-        commsActive,
-        busyCharacters: busy,
+        viewing: viewingRef.current,
+        busyThreads: busy,
       });
 
       if (notifs.length > 0) {
@@ -397,184 +420,109 @@ function Desktop() {
     render((n) => n + 1);
   }
 
-  function handleSendFreeMessage(
-    characterId: CharacterId,
-    text: string,
-    spoofedSender?: string,
+  // Holds a reply back for as long as the contact takes to answer. Changing
+  // phase or saving flushes it; loading another game cancels it.
+  function queueReply<T>(
+    key: string,
+    kind: ReplyKind,
+    timing: ReplyTimingResult,
+    commit: (result: T, viewing: boolean) => void,
+    fallback: T,
+    result?: Promise<T>,
   ) {
-    const g = gameRef.current;
-    if (pendingCommittersRef.current.has(characterId)) return;
-    const prep = g.prepareFreeMessage(characterId, text, { spoofedSender });
-    if (!prep) return;
+    const startedAt = Date.now();
+    let done = false;
+    let resolved = fallback;
+    const stop = () => {
+      done = true;
+      if (entry.timer !== null) window.clearTimeout(entry.timer);
+      entry.timer = null;
+    };
+    const flush = () => {
+      if (done) return;
+      stop();
+      const viewing = viewingRef.current === key;
+      commit(resolved, viewing);
+      if (viewing) sound.playSubtleReceive();
+      clearPendingReply(key);
+      update();
+    };
+    const schedule = () => {
+      if (done) return;
+      entry.timer = window.setTimeout(
+        flush,
+        Math.max(0, timing.delayMs - (Date.now() - startedAt)),
+      );
+    };
+    const entry: { timer: number | null; flush: () => void; cancel: () => void } = {
+      timer: null,
+      flush,
+      cancel: stop,
+    };
+    pendingCommittersRef.current.set(key, entry);
+    const { statusText, shortStatus, onShift } = timing;
+    setPendingReplies((prev) => ({ ...prev, [key]: { statusText, shortStatus, onShift, kind } }));
+    update();
+    if (!result) return schedule();
+    void result.then((value) => {
+      resolved = value;
+      schedule();
+    }, schedule);
+  }
 
+  function handleSend(line: LineId, characterId: CharacterId, text: string, subject?: string) {
+    const g = gameRef.current;
+    const key = threadKey(line, characterId);
+    if (pendingCommittersRef.current.has(key)) return;
+    const prep = g.prepareFreeMessage(characterId, text, { line, subject });
+    if (!prep) return;
     const engine = g.aiConfig.enabled
       ? getNativeNpcBridge()?.engineFor(g.aiConfig.model.trim() || undefined)
       : undefined;
-
-    let done = false;
-    let resolvedRes = respondOffline(prep.req);
-    const startedAt = Date.now();
-
-    const commit = (replyRes = resolvedRes) => {
-      if (done) return;
-      done = true;
-      if (entry.timer !== null) {
-        window.clearTimeout(entry.timer);
-        entry.timer = null;
-      }
-      const viewingNow =
-        activePanelRef.current === "Mensagens" &&
-        selectedContactRef.current === characterId;
-      g.commitFreeMessageReply(characterId, prep.req, replyRes, {
-        suppressNotification: viewingNow,
-      });
-      if (viewingNow) sound.playSubtleReceive();
-      clearPendingReply(characterId);
-      update();
-    };
-
-    const entry: { timer: number | null; flush: () => void; cancel: () => void } = {
-      timer: null,
-      flush: () => commit(resolvedRes),
-      cancel: () => {
-        if (done) return;
-        done = true;
-        if (entry.timer !== null) {
-          window.clearTimeout(entry.timer);
-          entry.timer = null;
-        }
-      },
-    };
-
-    pendingCommittersRef.current.set(characterId, entry);
-    setPendingReplies((prev) => ({
-      ...prev,
-      [characterId]: {
-        statusText: prep.timing.statusText,
-        shortStatus: prep.timing.shortStatus,
-        onShift: prep.timing.onShift,
-        kind: "free",
-      },
-    }));
-    update();
-
-    const replyPromise = engine
-      ? engine.respond(prep.req).catch(() => ({
-          ...respondOffline(prep.req),
-          fallback: "unavailable" as const,
-        }))
-      : Promise.resolve(respondOffline(prep.req));
-
-    void replyPromise.then((res) => {
-      if (done) return;
-      resolvedRes = res;
-      const elapsed = Date.now() - startedAt;
-      const waitMs = Math.max(0, prep.timing.delayMs - elapsed);
-      entry.timer = window.setTimeout(() => commit(res), waitMs);
-    });
+    queueReply<NpcTurnResponse>(
+      key,
+      "free",
+      prep.timing,
+      (res, viewing) =>
+        g.commitFreeMessageReply(characterId, prep.req, res, { suppressNotification: viewing }),
+      respondOffline(prep.req),
+      engine?.respond(prep.req),
+    );
   }
 
   function handleAskQuickTopic(topicId: string) {
     const g = gameRef.current;
     const topic = quickTopicsCatalog.find((t) => t.id === topicId);
-    if (!topic || pendingCommittersRef.current.has(topic.character)) return;
+    if (!topic) return;
+    const key = threadKey("detetive", topic.character);
+    if (pendingCommittersRef.current.has(key)) return;
     const started = g.startQuickTopic(topicId);
     if (!started.ok) return;
-    const characterId = started.topic.character;
-
-    let done = false;
-    const commit = () => {
-      if (done) return;
-      done = true;
-      if (entry.timer !== null) {
-        window.clearTimeout(entry.timer);
-        entry.timer = null;
-      }
-      const viewingNow =
-        activePanelRef.current === "Mensagens" &&
-        selectedContactRef.current === characterId;
-      g.finishQuickTopic(topicId, { suppressNotification: viewingNow });
-      if (viewingNow) sound.playSubtleReceive();
-      clearPendingReply(characterId);
-      update();
-    };
-
-    const entry: { timer: number | null; flush: () => void; cancel: () => void } = {
-      timer: window.setTimeout(commit, started.timing.delayMs),
-      flush: commit,
-      cancel: () => {
-        if (done) return;
-        done = true;
-        if (entry.timer !== null) {
-          window.clearTimeout(entry.timer);
-          entry.timer = null;
-        }
-      },
-    };
-
-    pendingCommittersRef.current.set(characterId, entry);
-    setPendingReplies((prev) => ({
-      ...prev,
-      [characterId]: {
-        statusText: started.timing.statusText,
-        shortStatus: started.timing.shortStatus,
-        onShift: started.timing.onShift,
-        kind: "quick_topic",
-      },
-    }));
-    update();
+    queueReply(
+      key,
+      "quick_topic",
+      started.timing,
+      (_, viewing) => g.finishQuickTopic(topicId, { suppressNotification: viewing }),
+      null,
+    );
   }
 
-  function handleAttemptCheck(checkId: string, spoofActive: boolean) {
+  function handleAttemptCheck(checkId: string, line: LineId) {
     const g = gameRef.current;
     const chk = checkMap[checkId];
-    if (!chk || pendingCommittersRef.current.has(chk.character)) return;
-    const started = g.startDialogueCheck(checkId, spoofActive);
+    if (!chk) return;
+    const key = threadKey(line, chk.character);
+    if (pendingCommittersRef.current.has(key)) return;
+    const started = g.startDialogueCheck(checkId, line);
     if (!started.ok) return;
-    const characterId = started.pending.characterId;
-
     setActiveRoll(started.roll);
-    let done = false;
-    const commit = () => {
-      if (done) return;
-      done = true;
-      if (entry.timer !== null) {
-        window.clearTimeout(entry.timer);
-        entry.timer = null;
-      }
-      const viewingNow =
-        activePanelRef.current === "Mensagens" &&
-        selectedContactRef.current === characterId;
-      g.finishDialogueCheck(started.pending, { suppressNotification: viewingNow });
-      if (viewingNow) sound.playSubtleReceive();
-      clearPendingReply(characterId);
-      update();
-    };
-
-    const entry: { timer: number | null; flush: () => void; cancel: () => void } = {
-      timer: window.setTimeout(commit, started.timing.delayMs),
-      flush: commit,
-      cancel: () => {
-        if (done) return;
-        done = true;
-        if (entry.timer !== null) {
-          window.clearTimeout(entry.timer);
-          entry.timer = null;
-        }
-      },
-    };
-
-    pendingCommittersRef.current.set(characterId, entry);
-    setPendingReplies((prev) => ({
-      ...prev,
-      [characterId]: {
-        statusText: started.timing.statusText,
-        shortStatus: started.timing.shortStatus,
-        onShift: started.timing.onShift,
-        kind: "check",
-      },
-    }));
-    update();
+    queueReply(
+      key,
+      "check",
+      started.timing,
+      (_, viewing) => g.finishDialogueCheck(started.pending, { suppressNotification: viewing }),
+      null,
+    );
   }
 
   function saveToSlot(slot: SaveSlotId) {
@@ -614,10 +562,10 @@ function Desktop() {
       lastPhaseKey.current = `${loaded.day}:${loaded.phaseIndex}`;
       sound.setVolumes(loaded.settings.sfxVol, loaded.settings.rainVol);
       setGame(loaded);
-      if (!loaded.unlockedNpcs.has(selectedContactRef.current)) {
+      if (!loaded.unlockedNpcs.has(selectedContactId)) {
         setSelectedContactId("helena");
       }
-      setHost("estacao-local");
+      resetWorkspace();
       setPanels([{ name: loaded.ending ? "Mural" : "Contrato", min: false, max: false }]);
       const label = slot === "autosave" ? "Autosave" : `Slot ${slot.slice(-1)}`;
       setFeedback(`Campanha carregada de ${label} (Dia ${loaded.day}).`);
@@ -640,10 +588,10 @@ function Desktop() {
     lastPhaseKey.current = `${saved.day}:${saved.phaseIndex}`;
     sound.setVolumes(saved.settings.sfxVol, saved.settings.rainVol);
     setGame(saved);
-    if (!saved.unlockedNpcs.has(selectedContactRef.current)) {
+    if (!saved.unlockedNpcs.has(selectedContactId)) {
       setSelectedContactId("helena");
     }
-    setHost("estacao-local");
+    resetWorkspace();
     setPanels([{ name: saved.ending ? "Mural" : "Contrato", min: false, max: false }]);
     setFeedback("Campanha retomada.");
     render((n) => n + 1);
@@ -663,7 +611,7 @@ function Desktop() {
     setSelectedContactId("helena");
     setShopTab("tools");
     refreshSlots();
-    setHost("estacao-local");
+    resetWorkspace();
     setActiveRoll(null);
     setEventResult("");
     setPanels([{ name: "Contrato", min: false, max: false }]);
@@ -739,6 +687,15 @@ function Desktop() {
   );
   const aiLive = Boolean(game.aiConfig.enabled && bridge && aiKeyReady && aiModelOk);
 
+  const conversations: ConversationHost = {
+    game,
+    update,
+    showPin,
+    pendingReplies,
+    send: handleSend,
+    attempt: handleAttemptCheck,
+  };
+
   function renderApp(name: App) {
     switch (name) {
       case "Contrato":
@@ -766,17 +723,32 @@ function Desktop() {
       case "Mensagens":
         return (
           <CommsApp
-            showPin={showPin}
-            game={game}
-            update={update}
+            host={conversations}
             selectedId={selectedContactId}
             onSelectContact={setSelectedContactId}
             isWindowActive={active?.name === "Mensagens"}
-            pendingReplies={pendingReplies}
-            onSendFreeMessage={handleSendFreeMessage}
             onAskQuickTopic={handleAskQuickTopic}
-            onAttemptCheck={handleAttemptCheck}
             openConfig={() => setConfigOpen(true)}
+            openApp={(a) => action(a)}
+          />
+        );
+      case "Acesso Remoto":
+        return (
+          <RemoteApp
+            host={conversations}
+            view={remoteView}
+            setView={setRemoteView}
+            isWindowActive={active?.name === "Acesso Remoto"}
+            openApp={(a) => action(a)}
+          />
+        );
+      case "Correio":
+        return (
+          <MailApp
+            host={conversations}
+            view={mailView}
+            setView={setMailView}
+            isWindowActive={active?.name === "Correio"}
           />
         );
       case "Navegador":
@@ -819,7 +791,14 @@ function Desktop() {
       case "Traço":
         return <TracoApp game={game} update={update} />;
       case "Clonador":
-        return <ClonadorApp game={game} update={update} openApp={(a) => action(a)} />;
+        return (
+          <ClonadorApp
+            game={game}
+            update={update}
+            openApp={(a) => action(a)}
+            openDevice={openDevice}
+          />
+        );
       case "Bicos":
         return <GigsApp game={game} update={update} />;
       case "Loja":
@@ -845,6 +824,10 @@ function Desktop() {
     const badge =
       name === "Mensagens" && unreadCount > 0
         ? String(unreadCount)
+        : name === "Acesso Remoto" && game.started && game.remoteUnread > 0
+          ? String(game.remoteUnread)
+          : name === "Correio" && game.mailUnread > 0
+            ? String(game.mailUnread)
         : name === "Ficha RPG" && game.skillPoints > 0
           ? `+${game.skillPoints}`
           : name === "Mural" && game.solvedChapters.size > 0
@@ -996,7 +979,7 @@ function Desktop() {
             <button key={name} type="button" role="menuitem" onClick={() => action(name)}>
               <AppIcon app={name} />
               <span>{name}</span>
-              <small>Alt+{idx === 9 ? 0 : idx + 1}</small>
+              {idx < 10 && <small>Alt+{(idx + 1) % 10}</small>}
             </button>
           ))}
           {ownedToolApps.length > 0 && <hr />}
@@ -1342,7 +1325,7 @@ function Desktop() {
 
       <nav className="dock-bar" aria-label="Aplicativos">
         {baseApps.map((name, idx) =>
-          renderDockButton(name, `Alt+${idx === 9 ? 0 : idx + 1}`),
+          renderDockButton(name, idx < 10 ? `Alt+${(idx + 1) % 10}` : undefined),
         )}
         {ownedToolApps.length > 0 && <span className="dock-sep" aria-hidden="true" />}
         {ownedToolApps.map((name) => renderDockButton(name))}

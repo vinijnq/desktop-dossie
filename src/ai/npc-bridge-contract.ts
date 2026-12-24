@@ -6,6 +6,11 @@ export const npcBridgeTurn = "dossie:npc-turn";
 export const npcBridgeConfig = "dossie:npc-config";
 export const npcBridgeTest = "dossie:npc-test";
 
+// How many earlier messages of the open conversation reach the model.
+export const maxNpcHistory = 60;
+// And from each of the character's other conversations.
+export const maxNpcElsewhere = 14;
+
 export const defaultOpenRouterModel = "mistralai/mistral-5-nano";
 
 export type OpenRouterModelPreset = Readonly<{

@@ -29,6 +29,13 @@ Num dispositivo fictício da vítima, o jogador pode responder a uma conversa j�
 
 Isso vira escolha narrativa, não manual de manipulação: revelar quem você é preserva confiança, mas pode fechar uma porta; manter a identidade ambígua pode render um depoimento cuja credibilidade o dossiê depois questiona.
 
+### Linhas separadas
+
+- **Mensagens** é sempre a linha do investigador. Não existe seletor de identidade ali.
+- **Acesso Remoto** abre a máquina de outra pessoa: contatos, histórico, notas e atividade são os do dono. O Celular de Lia vem pareado; as outras máquinas dependem de uma sessão gravada no **Clonador**.
+- **Correio** forja remetentes. Cada par remetente/destinatário tem a própria caixa, com assunto e respostas.
+- Cada linha guarda histórico, confiança, suspeita e bloqueio próprios. Com suspeita em 100 o disfarce cai e só aquela linha se fecha.
+
 ## Avaliação
 
 Separe **exatidão**, **força das provas** e **dano a terceiros**. Nada de nota alta só porque o modelo gostou do texto. O jogador escolhe alegações e anexa fontes. Um registro sozinho pode provar que uma conta publicou algo, mas não quem estava no teclado. A tela final mostra quais ligações ficaram sólidas, por que outras não fecharam e o que ainda é desconhecido.

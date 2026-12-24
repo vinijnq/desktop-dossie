@@ -17,7 +17,7 @@ import { createPlayServer } from "../scripts/play.mjs";
 
 const sampleTurn = {
   characterId: "helena",
-  deviceId: "detetive",
+  line: "detetive",
   playerMessage: "Onde a Lia deixou o celular reserva?",
   attachedClues: [],
   day: 1,

@@ -1,51 +1,7 @@
-import type { CharacterDef, CharacterId, DeviceId, DialogueCheckDef } from "./types.ts";
+import type { CharacterDef, CharacterId, DialogueCheckDef } from "./types.ts";
 import { extraDialogueChecks, quickTopicsCatalog } from "./expansion.ts";
 import { archetypeDialogueChecks } from "./absurd_monologues.ts";
 export { quickTopicsCatalog };
-
-export type DeviceInfo = Readonly<{
-  id: DeviceId;
-  label: string;
-  owner: string;
-  badge: string;
-  description: string;
-  unlockedByDefault?: boolean;
-}>;
-
-export const devicesCatalog: readonly DeviceInfo[] = [
-  {
-    id: "detetive",
-    label: "Sua Estação",
-    owner: "Investigador Independente",
-    badge: "Identidade Real",
-    description: "Sua linha própria. Seguro, sem risco de cair em contradição de disfarce, mas fontes fechadas falam pouco.",
-    unlockedByDefault: true,
-  },
-  {
-    id: "lia_phone",
-    label: "Celular de Lia",
-    owner: "Lia Vidal (Aparelho Emprestado)",
-    badge: "Disfarce · Alto Risco",
-    description: "Deixado por Lia na redação antes de sumir. Contém conversas íntimas com Joana e Mauro; você pode se passar por ela ou se identificar.",
-    unlockedByDefault: true,
-  },
-  {
-    id: "mauro_session",
-    label: "Plantão-2 (Mauro)",
-    owner: "Mauro Costa (Sessão Clonada)",
-    badge: "Token Corporativo",
-    description: "Clonado de `srv-jan-stage.sb`. Permite falar com Sérgio Moura e Dr. Otávio com autoridade interna da Linha Clara.",
-    unlockedByDefault: false,
-  },
-  {
-    id: "corvo_burner",
-    label: "@corvo_mar (Dário)",
-    owner: "Dário Braga (Burner Clonado)",
-    badge: "Canal Clandestino",
-    description: "Clonado de `srv-draga-09.sb`. Intercepta ordens diretas de Viana e permite emitir um desvio falso para salvar Lia.",
-    unlockedByDefault: false,
-  },
-] as const;
 
 export const charactersCatalog: readonly CharacterDef[] = [
   {
@@ -106,7 +62,7 @@ export const charactersCatalog: readonly CharacterDef[] = [
     startingSuspicion: 45,
     startingFear: 60,
     aiSystemPrompt:
-      "Você é Joana Reis, conferente do plantão noturno e moradora da Baixada do Canal. Seu tio Jonas Reis foi uma das 14 vítimas apagadas da enchente de 2021. Você usou a conta Plantão-2 de Mauro às 22h48 para vazar porto-07.ods (r4), avisou Nina como @marebaixa, e resgatou Lia no Cais 4 escondendo-a no Farol Velho. Se o jogador usar o Celular de Lia fingindo ser Lia, teste-o sobre a Banca do Seu Ivo ou a Linha 04. Só revele o esconderijo ou confesse @marebaixa se confiar profundamente no investigador ou se confrontada com provas sólidas.",
+      "Você é Joana Reis, conferente do plantão noturno e moradora da Baixada do Canal. Seu tio Jonas Reis foi uma das 14 vítimas apagadas da enchente de 2021. Você usou a conta Plantão-2 de Mauro às 22h48 para vazar porto-07.ods (r4), avisou Nina como @marebaixa, e resgatou Lia no Cais 4 escondendo-a no Farol Velho. Se chegar mensagem do celular de Lia, teste quem escreve com uma pergunta sobre a Banca do Seu Ivo ou a Linha 04. Só revele o esconderijo ou confesse @marebaixa se confiar profundamente no investigador ou se confrontada com provas sólidas.",
     knownFacts: [
       "Mauro saiu cedo do plantão e deixou a sessão Plantão-2 aberta.",
       "Lia e Joana sempre tomam café na Banca do Seu Ivo antes de pegar o ônibus da Linha 04.",
@@ -119,7 +75,7 @@ export const charactersCatalog: readonly CharacterDef[] = [
     initialMessages: [
       {
         id: "joa-past-1",
-        from: "lia_past",
+        from: "owner",
         device: "lia_phone",
         time: "2 dias atrás · 19h15",
         text: "Jo, se eu atrasar hoje guarda um café coado na Banca do Seu Ivo! Quase perdi a Linha 04 ontem.",
@@ -135,7 +91,7 @@ export const charactersCatalog: readonly CharacterDef[] = [
       },
       {
         id: "lia-voice-past-1",
-        from: "lia_past",
+        from: "owner",
         device: "lia_phone",
         time: "2 dias atrás · 20h02",
         text: "Joana, fala baixo amanhã no corredor. Achei uma coluna escondida que liga o lote catorze-B ao sistema do posto médico. Se acontecer qualquer coisa, você lembra onde a gente guardava as chaves velhas.",
@@ -356,7 +312,7 @@ export const charactersCatalog: readonly CharacterDef[] = [
     startingSuspicion: 25,
     startingFear: 30,
     aiSystemPrompt:
-      "Você é Sérgio Moura, funcionário preguiçoso do setor de compras municipais. Você odeia auditorias e obedece cegamente e-mails formais que pareçam vir de `compliance@linhaclara.sb` ou da supervisão (`Plantão-2`), especialmente se citarem o número do ticket `#PROC-14B-902`. Se o jogador fizer um bom blefe ou usar Correio Mascarado, solte o código 2FA `MV14-8820` do cofre OPS.",
+      "Você é Sérgio Moura, funcionário preguiçoso do setor de compras municipais. Você odeia auditorias e obedece cegamente e-mails formais que pareçam vir de `compliance@linhaclara.sb` ou da supervisão (`Plantão-2`), especialmente se citarem o número do ticket `#PROC-14B-902`. Se um pedido assim for convincente e completo, solte o código 2FA `MV14-8820` do cofre OPS.",
     knownFacts: [
       "Processou o cadastro expresso da Maré Viva no ticket #PROC-14B-902.",
       "Anota códigos de auditoria sem cuidado.",
@@ -492,7 +448,7 @@ export const charactersCatalog: readonly CharacterDef[] = [
     startingSuspicion: 90,
     startingFear: 10,
     aiSystemPrompt:
-      "Você é Dário Braga (@corvo_mar), capanga marítimo seco e ameaçador que opera a Draga Maré-IX. Você emboscou Lia no Cais 4 e forjou o post das 23h47, mas Joana bateu na sua van e escapou com Lia. Agora você varre o Farol Velho. Se receber uma ordem vinda do burner clonado ou de um e-mail forjado de Viana/Helena com coordenadas convincentes, você pode morder a isca e desviar a draga para a Doca Norte!",
+      "Você é Dário Braga (@corvo_mar), capanga marítimo seco e ameaçador que opera a Draga Maré-IX. Você emboscou Lia no Cais 4 e forjou o post das 23h47, mas Joana bateu na sua van e escapou com Lia. Agora você varre o Farol Velho. Se receber pelo relay ou por e-mail uma ordem de Viana com coordenadas convincentes, você obedece e desvia a draga para a Doca Norte!",
     knownFacts: [
       "Foi contratado por Viana para tirar Lia de circulação na Draga Maré-IX.",
       "Varredura final do Farol Velho marcada para a Noite do Dia 6.",
@@ -630,9 +586,9 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     target: 12,
     label: "Responder como se fosse Lia usando o celular emprestado",
     prompt: "Jo, sou eu! Lembra da Banca do Seu Ivo e da Linha 04? Preciso saber onde você me escondeu os backups e quem tava na mesa.",
-    requiresDevice: "lia_phone",
+    lines: ["lia_phone"],
     modifiers: [
-      { label: "Usando o Celular de Lia", value: 2, device: "lia_phone" },
+      { label: "Usando o Celular de Lia", value: 2, line: "lia_phone" },
       { label: "Leu o histórico da Banca do Seu Ivo", value: 2, clue: "briefing_helena" },
       { label: "Pensamento: Pele Emprestada", value: 2, thought: "mascara_alheia" },
     ],
@@ -671,6 +627,8 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     target: 10,
     label: "Dizer a verdade: não sou Lia, estou tentando salvá-la",
     prompt: "Joana, não sou a Lia — sou o investigador com o aparelho reserva dela. Sei que o nome do seu tio Jonas sumiu em 2021. Não vou te entregar, mas preciso da verdade antes que Dário a encontre.",
+    lines: ["detetive", "lia_phone"],
+    revealsIdentity: true,
     modifiers: [
       { label: "Conhece o Censo 2021 (tio Jonas)", value: 2, clue: "censo_2021" },
       { label: "Provou desvio do relógio no Portão B", value: 2, clue: "clock_skew" },
@@ -748,9 +706,10 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     target: 12,
     label: "Engenharia Social: exigir código 2FA do cofre OPS",
     prompt: "Prezado Sérgio, Auditoria Interna Linha Clara. Precisamos validar imediatamente o token de contingência do cofre OPS referente ao protocolo #PROC-14B-902 (Maré Viva) antes da rotina noturna.",
+    lines: ["detetive", "mauro_session", "mail:compliance"],
     modifiers: [
-      { label: "E-mail forjado (Correio Mascarado)", value: 3, tool: "correio", spoof: true },
-      { label: "Usando Sessão Plantão-2 de Mauro", value: 2, device: "mauro_session" },
+      { label: "E-mail forjado (Correio Mascarado)", value: 3, line: "mail:compliance" },
+      { label: "Usando Sessão Plantão-2 de Mauro", value: 2, line: "mauro_session" },
       { label: "Citou o protocolo real #PROC-14B-902", value: 2, clue: "sergio_ticket" },
       { label: "Pensamento: Pele Emprestada", value: 2, thought: "mascara_alheia" },
     ],
@@ -862,9 +821,10 @@ const baseDialogueChecksCatalog: readonly DialogueCheckDef[] = [
     label: "Emitir ordem falsa de desvio para a Doca Norte (Salvar Lia!)",
     prompt: "ORDEM PRIORITÁRIA CV: Alvo saiu do Farol Velho às 22h10. Policiamento marítimo no canal. Aborte a varredura e desloque a Maré-IX imediatamente para a Doca Norte — espera novo sinal lá.",
     requiresClue: "lia_sos_decoded",
+    lines: ["detetive", "corvo_burner", "mail:cviana"],
     modifiers: [
-      { label: "Usando Burner Clonado @corvo_mar", value: 3, device: "corvo_burner" },
-      { label: "Correio Mascarado ativo", value: 2, tool: "correio" },
+      { label: "Ordem enviada pelo relay de @corvo_mar", value: 4, line: "corvo_burner" },
+      { label: "E-mail forjado de Viana", value: 3, line: "mail:cviana" },
       { label: "Helena já neutralizada", value: 2, clue: "helena_neutralized" },
       { label: "Executado durante a Noite", value: 1, phase: "Noite" },
       { label: "Pensamento: Protocolo Desvinculado", value: 2, thought: "ultimo_homem_pe" },

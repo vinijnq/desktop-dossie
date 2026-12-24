@@ -21,10 +21,22 @@ import {
   characterMap,
   charactersCatalog,
   checkMap,
-  devicesCatalog,
   dialogueChecksCatalog,
   quickTopicsCatalog,
 } from "./case/characters.ts";
+import {
+  aliasOf,
+  deviceOf,
+  isLineId,
+  lineContact,
+  lineLabel,
+  mailAliasesCatalog,
+  mailLine,
+  parseThreadKey,
+  remoteDevicesCatalog,
+  threadKey,
+  type RemoteDeviceId,
+} from "./case/devices.ts";
 import {
   dayBeats,
   deductionChaptersCatalog,
@@ -63,7 +75,9 @@ import {
   phases,
   type CharacterId,
   type DeviceId,
+  type DialogueCheckDef,
   type EndingId,
+  type LineId,
   type Phase,
   type QuickTopicDef,
   type ServerFileDef,
@@ -80,14 +94,17 @@ import {
   type ReplyKind,
   type ReplyTimingResult,
 } from "./case/live_comms.ts";
+import { worldEvents } from "./ai/world-context.ts";
 import {
   respondOffline,
   type NpcEngine,
+  type NpcHistoryEntry,
   type NpcTurnRequest,
   type NpcTurnResponse,
 } from "./ai/npc-contracts.ts";
 
 export { phases };
+export type { AliasId } from "./case/types.ts";
 export type {
   ArchetypeId,
   CharacterId,
@@ -96,6 +113,7 @@ export type {
   EndingId,
   GearId,
   IntelBuyerId,
+  LineId,
   OfficeUpgradeId,
   Phase,
   RandomEventDef,
@@ -173,9 +191,8 @@ export type FluxEntry = {
 export type ChatMessage = {
   clueId?: string;
   id: string;
-  from: "npc" | "player" | "lia_past" | "system";
-  device: DeviceId;
-  spoofedSender?: string;
+  from: "npc" | "player" | "owner" | "system";
+  subject?: string;
   time: string;
   text: string;
   moodCue?: string;
@@ -192,6 +209,8 @@ export type NpcRuntime = {
   fear: number;
   blocked: boolean;
   unread: boolean;
+  // A borrowed line where the contact learned who is really writing.
+  revealed?: boolean;
   messages: ChatMessage[];
 };
 
@@ -225,7 +244,8 @@ export type DesktopNotification = {
   preview: string;
   characterId?: CharacterId;
   channel?: string;
-  targetApp?: "Mensagens" | "Bicos" | "Ficha RPG" | "Terminal" | "Loja";
+  line?: LineId;
+  targetApp?: "Mensagens" | "Acesso Remoto" | "Correio" | "Bicos" | "Ficha RPG" | "Terminal" | "Loja";
   urgent?: boolean;
 };
 
@@ -236,6 +256,7 @@ export type PreparedFreeMessage = {
 
 export type PendingDialogueCheck = {
   checkId: string;
+  line: LineId;
   characterId: CharacterId;
   roll: RollResult;
   stamp: string;
@@ -533,10 +554,11 @@ export class Game {
   visitedWebsites = new Set<string>();
   discoveredClues = new Set<string>();
   unlockedDevices = new Set<DeviceId>();
-  activeDevice: DeviceId = "detetive";
 
-  // Characters & Checks
+  // Characters & Checks. `npcs` is the player's own line. Every borrowed
+  // machine or forged address keeps a separate relationship in `threads`.
   npcs: Record<CharacterId, NpcRuntime>;
+  threads: Record<string, NpcRuntime> = {};
   unlockedNpcs = new Set<CharacterId>();
   completedChecks = new Set<string>();
   failedRedChecks = new Set<string>();
@@ -622,9 +644,12 @@ export class Game {
             suspicion: c.startingSuspicion,
             fear: c.startingFear,
             blocked: false,
-            unread: isImmediate,
+            unread:
+              isImmediate && c.initialMessages.some((m) => m.device === "detetive"),
             messages: isImmediate
-              ? c.initialMessages.map((m) => this.cloneInitialMessage(m))
+              ? c.initialMessages
+                  .filter((m) => m.device === "detetive")
+                  .map((m) => this.cloneInitialMessage(m))
               : [],
           },
         ];
@@ -638,9 +663,8 @@ export class Game {
     for (const w of websitesCatalog) {
       if (w.discoveredByDefault) this.discoveredWebsites.add(w.domain);
     }
-    for (const d of devicesCatalog) {
-      if (d.unlockedByDefault) this.unlockedDevices.add(d.id);
-    }
+    this.unlockedDevices.add("detetive");
+    this.unlockedDevices.add("lia_phone");
     for (const c of charactersCatalog) {
       if (immediateSet.has(c.id)) this.unlockedNpcs.add(c.id);
     }
@@ -656,7 +680,6 @@ export class Game {
     return {
       id: m.id,
       from: m.from,
-      device: m.device,
       time: m.time,
       text: m.text,
       ...(m.audioId ? { audioId: m.audioId } : {}),
@@ -664,6 +687,98 @@ export class Game {
       ...(m.audioLabel ? { audioLabel: m.audioLabel } : {}),
       ...(m.audioDuration ? { audioDuration: m.audioDuration } : {}),
     };
+  }
+
+  canUseLine(line: LineId): boolean {
+    return aliasOf(line)
+      ? this.ownedTools.has("correio")
+      : this.unlockedDevices.has(line as DeviceId);
+  }
+
+  // A forged address can only write to people the investigator has met. A
+  // borrowed machine brings its own address book.
+  contactsOn(line: LineId): CharacterId[] {
+    if (line === "detetive") return [...this.unlockedNpcs];
+    return (deviceOf(line)?.contacts ??
+      aliasOf(line)?.recipients.filter((c) => this.unlockedNpcs.has(c.character)) ??
+      []
+    ).map((c) => c.character);
+  }
+
+  thread(line: LineId, characterId: CharacterId): NpcRuntime {
+    if (line === "detetive") return this.npcs[characterId];
+    const key = threadKey(line, characterId);
+    const existing = this.threads[key];
+    if (existing) return existing;
+    const contact = lineContact(line, characterId);
+    if (!contact) throw new Error(`${characterId} is not reachable from ${line}`);
+    const char = characterMap[characterId];
+    const messages: ChatMessage[] = [
+      ...char.initialMessages
+        .filter((m) => m.device === line)
+        .map((m) => this.cloneInitialMessage(m)),
+      ...(contact.history ?? []).map((m) => ({ ...m })),
+    ];
+    const last = messages.at(-1);
+    return (this.threads[key] = {
+      trust: contact.stance?.trust ?? char.startingTrust,
+      suspicion: contact.stance?.suspicion ?? char.startingSuspicion,
+      fear: contact.stance?.fear ?? char.startingFear,
+      blocked: false,
+      unread: last?.from === "npc" && last.time.startsWith("Dia 1"),
+      messages,
+    });
+  }
+
+  unreadOn(line: LineId): number {
+    if (!this.canUseLine(line)) return 0;
+    return this.contactsOn(line).filter((id) => this.thread(line, id).unread).length;
+  }
+
+  get remoteUnread(): number {
+    return remoteDevicesCatalog.reduce((n, d) => n + this.unreadOn(d.id), 0);
+  }
+
+  get mailUnread(): number {
+    return mailAliasesCatalog.reduce((n, a) => n + this.unreadOn(mailLine(a.id)), 0);
+  }
+
+  checksOn(line: LineId, characterId: CharacterId): DialogueCheckDef[] {
+    return dialogueChecksCatalog.filter(
+      (chk) => chk.character === characterId && this.isCheckOffered(chk, line),
+    );
+  }
+
+  private isCheckOffered(chk: DialogueCheckDef, line: LineId): boolean {
+    return (
+      (chk.lines ?? ["detetive"]).includes(line) &&
+      (!chk.archetypeOnly || chk.archetypeOnly === this.archetype) &&
+      (!chk.requiresClue || this.discoveredClues.has(chk.requiresClue)) &&
+      (line === "detetive" ||
+        !this.thread(line, chk.character).revealed ||
+        Boolean(chk.revealsIdentity))
+    );
+  }
+
+  // The contact stops answering this line only. Other lines are unaffected.
+  private burnDisguise(line: LineId, characterId: CharacterId) {
+    const state = this.thread(line, characterId);
+    if (line === "detetive" || state.revealed || state.blocked) return;
+    state.blocked = true;
+    const name = characterMap[characterId].name.split(" ")[0];
+    const speaker = lineContact(line, characterId)!.speakAs;
+    state.messages.push({
+      id: `burn-${Date.now()}-${Math.random()}`,
+      from: "system",
+      time: `Dia ${this.day} · ${this.phase}`,
+      text: `${name} não acredita mais que você é ${speaker} e parou de responder.`,
+    });
+    this.pushFlux({
+      kind: "system",
+      skill: "camaleao",
+      title: `Disfarce queimado · ${name}`,
+      text: `${name} não responde mais a ${lineLabel(line)}. As outras linhas continuam abertas.`,
+    });
   }
 
   get phase(): Phase {
@@ -777,7 +892,7 @@ export class Game {
       kind: "passive",
       skill: "paranoia",
       title: "Retainer recebido (R$ 300)",
-      text: "Helena Prado pagou adiantado e colocou o celular de uma mulher desaparecida na sua mesa. Abra os arquivos locais, o Navegador e o Celular de Lia em Mensagens.",
+      text: "Helena Prado pagou adiantado e colocou o celular de uma mulher desaparecida na sua mesa. Abra os arquivos locais, o Navegador e o Celular de Lia no Acesso Remoto.",
     });
     this.queueMonologue(`mono_awake_${this.archetype}`);
     this.queueMonologue("mono_dinheiro_dignidade");
@@ -957,9 +1072,9 @@ export class Game {
   tickDynamicComms(
     deltaMs: number,
     opts?: {
-      activeContactId?: CharacterId | null;
-      commsActive?: boolean;
-      busyCharacters?: ReadonlySet<CharacterId>;
+      // Conversation on screen, and those with a reply on the way (thread keys).
+      viewing?: string | null;
+      busyThreads?: ReadonlySet<string>;
       rng?: () => number;
     },
   ): DesktopNotification[] {
@@ -997,9 +1112,7 @@ export class Game {
         const runtime = this.npcs[item.character];
         if (runtime.messages.some((m) => m.id === msg.id)) continue;
         runtime.messages.push(this.cloneInitialMessage(msg));
-        const viewingNow = Boolean(
-          opts?.commsActive && opts?.activeContactId === item.character,
-        );
+        const viewingNow = opts?.viewing === threadKey("detetive", item.character);
         if (!viewingNow) {
           runtime.unread = true;
           this.pushNotification({
@@ -1022,13 +1135,14 @@ export class Game {
       if (item.kind === "proactive_ping") {
         const ping = proactivePingsCatalog.find((p) => p.id === item.pingId);
         if (!ping) continue;
-        if (opts?.busyCharacters?.has(item.character)) {
+        const line = this.pingLine(item.character);
+        if (opts?.busyThreads?.has(threadKey(line, item.character))) {
           item.remainingMs = 4_000;
           this.scheduledComms.push(item);
           continue;
         }
         const char = characterMap[item.character];
-        const runtime = this.npcs[item.character];
+        const runtime = this.thread(line, item.character);
         if (
           !char ||
           !runtime ||
@@ -1042,7 +1156,6 @@ export class Game {
         runtime.messages.push({
           id: `ping-${ping.id}`,
           from: "npc",
-          device: "detetive",
           time: `Dia ${this.day} · ${this.phase}`,
           text: ping.text,
           ...(ping.moodCue ? { moodCue: ping.moodCue } : {}),
@@ -1055,9 +1168,7 @@ export class Game {
             text: ping.text,
           });
         }
-        const viewingNow = Boolean(
-          opts?.commsActive && opts?.activeContactId === item.character,
-        );
+        const viewingNow = opts?.viewing === threadKey(line, item.character);
         if (!viewingNow) {
           runtime.unread = true;
           this.pushNotification({
@@ -1075,7 +1186,8 @@ export class Game {
             preview: ping.text.slice(0, 120),
             characterId: item.character,
             channel: char.channel,
-            targetApp: "Mensagens",
+            line,
+            targetApp: line === "detetive" ? "Mensagens" : "Acesso Remoto",
             urgent: ping.urgent,
           });
         }
@@ -1100,8 +1212,8 @@ export class Game {
         (p) =>
           !this.triggeredPings.has(p.id) &&
           this.unlockedNpcs.has(p.character) &&
-          !this.npcs[p.character].blocked &&
-          !opts?.busyCharacters?.has(p.character) &&
+          !this.thread(this.pingLine(p.character), p.character).blocked &&
+          !opts?.busyThreads?.has(threadKey(this.pingLine(p.character), p.character)) &&
           p.condition(snap),
       );
       if (eligible.length > 0) {
@@ -1119,6 +1231,13 @@ export class Game {
     }
 
     return this.drainNotifications();
+  }
+
+  // Joana only knows Lia's phone until the player talks to her directly.
+  private pingLine(characterId: CharacterId): LineId {
+    return characterId === "joana" && !this.npcs.joana.messages.length
+      ? "lia_phone"
+      : "detetive";
   }
 
   pushFlux(entry: Omit<FluxEntry, "id" | "day" | "phase">) {
@@ -1824,7 +1943,6 @@ export class Game {
         this.npcs.viana.messages.push({
           id: "via-voice-bribe",
           from: "npc",
-          device: "detetive",
           time: "Dia 5 · 08h05",
           text: "Investigador, vamos economizar energia nós dois. Quatro mil reais limpos na sua conta hoje antes das seis. Você fecha o relatório como incidente isolado, paga o aluguel da Sala 304 e nunca mais precisa olhar pro canal quando chove. O relógio está correndo.",
           audioId: "via_voice_bribe",
@@ -2524,7 +2642,7 @@ export class Game {
     return { ok: false, message: "Esta linha do cabeçalho não foi adulterada — clique na linha onde os números de 2021 sumiram." };
   }
 
-  cloneDevice(target: "mauro_session" | "corvo_burner"): { ok: boolean; message: string } {
+  cloneDevice(target: Exclude<RemoteDeviceId, "lia_phone">): { ok: boolean; message: string } {
     if (!this.ownedTools.has("clonador")) {
       return { ok: false, message: "Compre `Clonador` na Loja do Cais Escuro." };
     }
@@ -2532,20 +2650,20 @@ export class Game {
       if (!this.unlockedServers.has("srv-jan-stage.sb")) {
         return { ok: false, message: "Invada `srv-jan-stage.sb` primeiro para capturar `sessao-plantao2.tok`." };
       }
+      if (this.unlockedDevices.has(target)) return { ok: true, message: "Esta sessão já está no Acesso Remoto." };
       this.unlockedDevices.add("mauro_session");
-      this.activeDevice = "mauro_session";
       this.unlockClue("mauro_session_cloned");
       this.gainXp(35);
-      return { ok: true, message: "Sessão Plantão-2 de Mauro clonada! Seletor de dispositivos atualizado." };
+      return { ok: true, message: "Sessão Plantão-2 gravada. A estação de Mauro já abre no Acesso Remoto." };
     }
     if (!this.unlockedServers.has("srv-draga-09.sb")) {
       return { ok: false, message: "Invada `srv-draga-09.sb` primeiro para capturar `burner-corvo.key`." };
     }
+    if (this.unlockedDevices.has(target)) return { ok: true, message: "Esta chave já está no Acesso Remoto." };
     this.unlockedDevices.add("corvo_burner");
-    this.activeDevice = "corvo_burner";
     this.unlockClue("corvo_burner_cloned");
     this.gainXp(45);
-    return { ok: true, message: "Burner @corvo_mar de Dário Braga clonado! Agora você pode desviá-lo da rota do Farol." };
+    return { ok: true, message: "Chave de @corvo_mar gravada. O rádio de Dário já abre no Acesso Remoto." };
   }
 
   runGhostTrace(host?: ServerId): { ok: boolean; message: string } {
@@ -2904,7 +3022,7 @@ export class Game {
 
   // --- Characters, Borrowed Devices & 2d6 Checks ---
 
-  getCheckModifiers(checkId: string, spoofActive = false): { modifiers: CheckModifier[]; totalBonus: number; chance: number; locked: boolean; completed: boolean } {
+  getCheckModifiers(checkId: string, line: LineId = "detetive"): { modifiers: CheckModifier[]; totalBonus: number; chance: number; locked: boolean; completed: boolean } {
     const chk = checkMap[checkId];
     const skillVal = this.getSkill(chk.skill);
     const mods: CheckModifier[] = [];
@@ -2913,12 +3031,11 @@ export class Game {
       if (rule.clue && !this.discoveredClues.has(rule.clue)) ok = false;
       if (rule.tool && !this.ownedTools.has(rule.tool)) ok = false;
       if (rule.thought && this.thoughts[rule.thought].status !== "completed") ok = false;
-      if (rule.device && this.activeDevice !== rule.device) ok = false;
-      if (rule.spoof && !spoofActive) ok = false;
+      if (rule.line && line !== rule.line) ok = false;
       if (rule.phase && this.phase !== rule.phase) ok = false;
       if (ok) mods.push({ label: rule.label, value: rule.value });
     }
-    if (this.archetype === "camaleao" && (this.activeDevice !== "detetive" || spoofActive)) {
+    if (this.archetype === "camaleao" && line !== "detetive" && !chk.revealsIdentity) {
       mods.push({ label: "Palco de Mil Rostos (Disfarce)", value: 2 });
     }
     const modSum = mods.reduce((s, m) => s + m.value, 0);
@@ -2952,41 +3069,50 @@ export class Game {
     );
   }
 
-  private emitReplyNotification(characterId: CharacterId, preview: string, subtitle?: string) {
+  private emitReplyNotification(
+    characterId: CharacterId,
+    preview: string,
+    line: LineId = "detetive",
+  ) {
     const char = characterMap[characterId];
     if (!char) return;
-    this.npcs[characterId].unread = true;
+    this.thread(line, characterId).unread = true;
     this.pushNotification({
-      kind: char.channel === "email" ? "email" : "message",
+      kind: char.channel === "email" || aliasOf(line) ? "email" : "message",
       title: char.name,
       subtitle:
-        subtitle ??
-        (char.channel === "email"
-          ? "Respondeu por e-mail"
-          : char.channel === "farol"
-            ? "Rajada VHF"
-            : char.channel === "cais"
-              ? "Cais Escuro"
-              : "Respondeu"),
+        line !== "detetive"
+          ? `Para ${lineLabel(line)}`
+          : char.channel === "email"
+            ? "Respondeu por e-mail"
+            : char.channel === "farol"
+              ? "Rajada VHF"
+              : char.channel === "cais"
+                ? "Cais Escuro"
+                : "Respondeu",
       preview: preview.slice(0, 120),
       characterId,
       channel: char.channel,
-      targetApp: "Mensagens",
+      line,
+      targetApp: aliasOf(line) ? "Correio" : deviceOf(line) ? "Acesso Remoto" : "Mensagens",
     });
   }
 
   startDialogueCheck(
     checkId: string,
-    spoofActive = false,
+    line: LineId = "detetive",
     rng: () => number = Math.random,
   ):
     | { ok: false; message: string }
     | { ok: true; pending: PendingDialogueCheck; roll: RollResult; timing: ReplyTimingResult } {
     const chk = checkMap[checkId];
     if (!chk) return { ok: false, message: "Teste inválido." };
-    const npcState = this.npcs[chk.character];
+    if (!this.canUseLine(line) || !this.isCheckOffered(chk, line)) {
+      return { ok: false, message: "Esta abordagem não funciona por esta linha." };
+    }
+    const npcState = this.thread(line, chk.character);
     if (npcState.blocked) return { ok: false, message: "Este contato encerrou a conversa." };
-    const info = this.getCheckModifiers(checkId, spoofActive);
+    const info = this.getCheckModifiers(checkId, line);
     if (info.completed) return { ok: false, message: "Teste já vencido." };
     if (info.locked) {
       return {
@@ -3011,17 +3137,17 @@ export class Game {
     npcState.messages.push({
       id: `chk-ask-${Date.now()}-${Math.random()}`,
       from: "player",
-      device: this.activeDevice,
-      spoofedSender: spoofActive ? "compliance@linhaclara.sb" : undefined,
       time: stamp,
       text: chk.prompt,
       roll,
     });
 
+    if (chk.revealsIdentity && line !== "detetive") npcState.revealed = true;
+
     const timing = this.getReplyTiming(chk.character, "check", rng);
     return {
       ok: true,
-      pending: { checkId, characterId: chk.character, roll, stamp },
+      pending: { checkId, line, characterId: chk.character, roll, stamp },
       roll,
       timing,
     };
@@ -3031,9 +3157,9 @@ export class Game {
     pending: PendingDialogueCheck,
     opts?: { suppressNotification?: boolean },
   ): { ok: boolean; roll: RollResult; message: string } {
-    const { checkId, roll, stamp } = pending;
+    const { checkId, line, roll, stamp } = pending;
     const chk = checkMap[checkId];
-    const npcState = this.npcs[pending.characterId];
+    const npcState = this.thread(line, pending.characterId);
     if (!chk || !npcState) {
       return { ok: false, roll, message: "Teste inválido." };
     }
@@ -3044,7 +3170,6 @@ export class Game {
       npcState.messages.push({
         id: `chk-ans-${Date.now()}-${Math.random()}`,
         from: "npc",
-        device: this.activeDevice,
         time: stamp,
         text: s.reply,
         clueId: s.unlocksClue,
@@ -3076,7 +3201,7 @@ export class Game {
         roll,
       });
       if (!opts?.suppressNotification) {
-        this.emitReplyNotification(pending.characterId, s.reply);
+        this.emitReplyNotification(pending.characterId, s.reply, line);
       }
       return { ok: true, roll, message: s.reply };
     }
@@ -3095,7 +3220,6 @@ export class Game {
     npcState.messages.push({
       id: `chk-fail-${Date.now()}-${Math.random()}`,
       from: "npc",
-      device: this.activeDevice,
       time: stamp,
       text: f.reply,
       moodCue: f.moodCue,
@@ -3118,7 +3242,10 @@ export class Game {
         text: "A plateia percebeu o texto ensaiado! Meu ego teatral está sangrando no linóleo da Sala 304!",
       });
     }
-    if (f.blocksOnRedFail) npcState.blocked = true;
+    if (f.blocksOnRedFail && line === "detetive") npcState.blocked = true;
+    else if (f.blocksOnRedFail || npcState.suspicion >= 100) {
+      this.burnDisguise(line, pending.characterId);
+    }
     this.pushFlux({
       kind: "roll",
       skill: f.innerVoice.skill,
@@ -3127,17 +3254,17 @@ export class Game {
       roll,
     });
     if (!opts?.suppressNotification) {
-      this.emitReplyNotification(pending.characterId, f.reply);
+      this.emitReplyNotification(pending.characterId, f.reply, line);
     }
     return { ok: false, roll, message: f.reply };
   }
 
   attemptDialogueCheck(
     checkId: string,
-    spoofActive = false,
+    line: LineId = "detetive",
     rng: () => number = Math.random,
   ): { ok: boolean; roll?: RollResult; message: string } {
-    const started = this.startDialogueCheck(checkId, spoofActive, rng);
+    const started = this.startDialogueCheck(checkId, line, rng);
     if (!started.ok) return started;
     return this.finishDialogueCheck(started.pending, { suppressNotification: true });
   }
@@ -3148,7 +3275,6 @@ export class Game {
       if (this.askedTopics.has(t.id)) return false;
       if (t.minDay && this.day < t.minDay) return false;
       if (t.requiresClue && !this.discoveredClues.has(t.requiresClue)) return false;
-      if (t.deviceOnly && this.activeDevice !== t.deviceOnly) return false;
       return true;
     });
   }
@@ -3171,7 +3297,6 @@ export class Game {
     npcState.messages.push({
       id: `qt-ask-${topicId}-${Date.now()}`,
       from: "player",
-      device: this.activeDevice,
       time: stamp,
       text: topic.prompt,
     });
@@ -3193,7 +3318,6 @@ export class Game {
     npcState.messages.push({
       id: `qt-ans-${topicId}-${Date.now()}`,
       from: "npc",
-      device: this.activeDevice,
       time: stamp,
       text: topic.reply,
       moodCue: topic.moodCue,
@@ -3229,48 +3353,93 @@ export class Game {
     return this.finishQuickTopic(topicId, { suppressNotification: true });
   }
 
+  private spokenHistory(messages: readonly ChatMessage[]): NpcHistoryEntry[] {
+    return messages.flatMap((m) =>
+      m.from === "system" ? [] : [{ from: m.from, text: m.text, time: m.time }],
+    );
+  }
+
+  // A character remembers everyone they talked to, including talks on machines
+  // the player hasn't reached. Unopened ones are read from the catalog so that
+  // no thread is created for them.
+  private conversationsElsewhere(line: LineId, characterId: CharacterId) {
+    const lines: LineId[] = [
+      "detetive",
+      ...remoteDevicesCatalog.map((d) => d.id),
+      ...mailAliasesCatalog.map((a) => mailLine(a.id)),
+    ];
+    return lines.flatMap((other) => {
+      const contact = lineContact(other, characterId);
+      if (other === line || (other !== "detetive" && !contact)) return [];
+      const state =
+        other === "detetive" ? this.npcs[characterId] : this.threads[threadKey(other, characterId)];
+      const history = state
+        ? this.spokenHistory(state.messages)
+        : (contact?.history ?? []).map(({ from, text, time }) => ({ from, text, time }));
+      if (!history.length) return [];
+      return [{ line: other, ...(state?.revealed ? { identityRevealed: true } : {}), history }];
+    });
+  }
+
+  private livedEvents(): string[] {
+    return Object.keys(worldEvents).filter(
+      (id) =>
+        this.flags.has(id) ||
+        this.completedChecks.has(id) ||
+        (id === "expurgo_active" && this.expurgoActive),
+    );
+  }
+
   prepareFreeMessage(
     characterId: CharacterId,
     text: string,
     opts?: {
       attachedClues?: readonly string[];
-      spoofedSender?: string;
+      line?: LineId;
+      subject?: string;
       rng?: () => number;
     },
   ): PreparedFreeMessage | null {
     const clean = text.trim();
     if (!clean) return null;
-    const npcState = this.npcs[characterId];
+    const line = opts?.line ?? "detetive";
+    if (line !== "detetive" && (!this.canUseLine(line) || !this.contactsOn(line).includes(characterId))) {
+      return null;
+    }
+    const npcState = this.thread(line, characterId);
     if (npcState.blocked) return null;
 
-    if (this.activeDevice === "lia_phone") {
+    if (line === "lia_phone") {
       this.queueMonologue("mono_celular_lia");
     }
 
     const stamp = `Dia ${this.day} · ${this.phase}`;
     npcState.unread = false;
+    const subject = opts?.subject?.trim().slice(0, 90);
+    const history = this.spokenHistory(npcState.messages);
     npcState.messages.push({
       id: `usr-${Date.now()}-${Math.random()}`,
       from: "player",
-      device: this.activeDevice,
-      spoofedSender: opts?.spoofedSender,
+      ...(subject ? { subject } : {}),
       time: stamp,
       text: clean,
     });
 
     const req: NpcTurnRequest = {
       characterId,
-      deviceId: this.activeDevice,
+      line,
+      ...(npcState.revealed ? { identityRevealed: true } : {}),
       archetype: this.archetype,
-      spoofedSender: opts?.spoofedSender,
-      playerMessage: clean,
+      playerMessage: subject ? `Assunto: ${subject}\n\n${clean}` : clean,
       attachedClues: opts?.attachedClues ?? [...this.discoveredClues],
       day: this.day,
       phase: this.phase,
       trust: npcState.trust,
       suspicion: npcState.suspicion,
       fear: npcState.fear,
-      history: npcState.messages.map((m) => ({ from: m.from, text: m.text })),
+      history,
+      elsewhere: this.conversationsElsewhere(line, characterId),
+      events: this.livedEvents(),
     };
 
     const timing = this.getReplyTiming(characterId, "free", opts?.rng);
@@ -3283,7 +3452,8 @@ export class Game {
     res: NpcTurnResponse,
     opts?: { suppressNotification?: boolean },
   ): NpcTurnResponse {
-    const npcState = this.npcs[characterId];
+    const npcState = this.thread(req.line, characterId);
+    const lastSubject = npcState.messages.findLast((m) => m.from === "player")?.subject;
     const stamp = `Dia ${req.day} · ${req.phase}`;
     const forenseSmallTalkPenalty =
       this.archetype === "forense" && req.attachedClues.length < 2 ? 3 : 0;
@@ -3297,7 +3467,7 @@ export class Game {
     npcState.messages.push({
       id: `npc-${Date.now()}-${Math.random()}`,
       from: "npc",
-      device: req.deviceId,
+      ...(lastSubject ? { subject: `Re: ${lastSubject.replace(/^Re:\s*/i, "")}` } : {}),
       time: stamp,
       text: res.reply,
       moodCue: res.moodCue,
@@ -3323,10 +3493,13 @@ export class Game {
 
     // Engine-validated action execution
     if (res.proposedAction && characterMap[characterId].allowedActions.includes(res.proposedAction)) {
-      this.applyValidatedNpcAction(res.proposedAction);
+      if (res.proposedAction === "block_user") {
+        if (npcState.suspicion >= 75) this.burnDisguise(req.line, characterId);
+      } else this.applyValidatedNpcAction(res.proposedAction, req.line);
     }
+    if (npcState.suspicion >= 100) this.burnDisguise(req.line, characterId);
     if (!opts?.suppressNotification) {
-      this.emitReplyNotification(characterId, res.reply);
+      this.emitReplyNotification(characterId, res.reply, req.line);
     }
     return res;
   }
@@ -3336,13 +3509,15 @@ export class Game {
     text: string,
     opts?: {
       attachedClues?: readonly string[];
-      spoofedSender?: string;
+      line?: LineId;
+      subject?: string;
       engine?: NpcEngine;
     },
   ): Promise<NpcTurnResponse | null> {
     const prep = this.prepareFreeMessage(characterId, text, {
       attachedClues: opts?.attachedClues,
-      spoofedSender: opts?.spoofedSender,
+      line: opts?.line,
+      subject: opts?.subject,
     });
     if (!prep) return null;
 
@@ -3357,7 +3532,9 @@ export class Game {
     });
   }
 
-  private applyValidatedNpcAction(action: string) {
+  private applyValidatedNpcAction(action: string, line: LineId) {
+    // Money is offered to the investigator, never to the person being impersonated.
+    if (line !== "detetive" && (action === "pay_advance" || action === "offer_bribe")) return;
     switch (action) {
       case "pay_advance":
         if (!this.flags.has("helena_bonus_paid") && this.discoveredClues.has("copia_ch07")) {
@@ -3508,9 +3685,14 @@ export class Game {
     let id = sourceClues.get(card.id);
     if (card.id.startsWith("clue:")) id = card.id.slice(5);
     if (card.category === "chat") {
-      for (const [npc, state] of Object.entries(this.npcs)) {
+      for (const npc of Object.keys(this.npcs)) {
         if (!card.id.startsWith(`chat_${npc}_`)) continue;
-        id = state.messages.find((m) => card.id === `chat_${npc}_${m.id}`)?.clueId;
+        const borrowed = Object.entries(this.threads).flatMap(([key, state]) =>
+          key.endsWith(`/${npc}`) ? [state] : [],
+        );
+        id = [this.npcs[npc as CharacterId], ...borrowed]
+          .flatMap((state) => state.messages)
+          .find((m) => card.id === `chat_${npc}_${m.id}`)?.clueId;
         break;
       }
     }
@@ -3698,8 +3880,8 @@ export class Game {
       visitedWebsites: [...this.visitedWebsites],
       discoveredClues: [...this.discoveredClues],
       unlockedDevices: [...this.unlockedDevices],
-      activeDevice: this.activeDevice,
       npcs: this.npcs,
+      threads: this.threads,
       unlockedNpcs: [...this.unlockedNpcs],
       scheduledComms: this.scheduledComms.map((item) => ({ ...item })),
       triggeredPings: [...this.triggeredPings],
@@ -3715,6 +3897,42 @@ export class Game {
         serversCatalog.map((s) => [s.id, this.machines[s.id].state.work]),
       ),
     });
+  }
+
+  // Saves from before borrowed lines had their own history kept every device
+  // and forged sender in one conversation per character.
+  private splitSharedThreads() {
+    type OldMessage = ChatMessage & { device?: DeviceId; spoofedSender?: string };
+    for (const char of charactersCatalog) {
+      const own = this.npcs[char.id];
+      const kept: ChatMessage[] = [];
+      let last: { device?: DeviceId; line: LineId } = { line: "detetive" };
+      for (const old of own.messages as OldMessage[]) {
+        const { device, spoofedSender, ...rest } = old;
+        const message: ChatMessage =
+          (rest.from as string) === "lia_past" ? { ...rest, from: "owner" } : rest;
+        const alias = mailAliasesCatalog.find((a) => a.address === spoofedSender);
+        let line: LineId = alias ? mailLine(alias.id) : (device ?? "detetive");
+        if (message.from === "player") last = { device, line };
+        else if (device === last.device) line = last.line;
+        if (!isLineId(line) || !lineContact(line, char.id)) {
+          kept.push(message);
+          continue;
+        }
+        const isNew = !this.threads[threadKey(line, char.id)];
+        const moved = this.thread(line, char.id);
+        if (isNew) {
+          moved.trust = own.trust;
+          moved.suspicion = own.suspicion;
+          moved.fear = own.fear;
+          moved.blocked = own.blocked;
+          moved.unread = own.unread;
+        }
+        if (!moved.messages.some((m) => m.id === message.id)) moved.messages.push(message);
+      }
+      own.messages = kept;
+      if (!kept.length) Object.assign(own, { blocked: false, unread: false });
+    }
   }
 
   static resume(raw: string): Game | null {
@@ -3795,8 +4013,13 @@ export class Game {
       g.visitedWebsites = new Set(data.visitedWebsites ?? []);
       g.discoveredClues = new Set(data.discoveredClues ?? g.discoveredClues);
       g.unlockedDevices = new Set(data.unlockedDevices ?? g.unlockedDevices);
-      g.activeDevice = data.activeDevice ?? "detetive";
       if (data.npcs) Object.assign(g.npcs, data.npcs);
+      if (data.threads) {
+        for (const [key, state] of Object.entries(data.threads)) {
+          const saved = state as NpcRuntime | null;
+          if (parseThreadKey(key) && Array.isArray(saved?.messages)) g.threads[key] = saved!;
+        }
+      } else g.splitSharedThreads();
       g.unlockedNpcs = new Set(data.unlockedNpcs ?? g.unlockedNpcs);
       g.scheduledComms = Array.isArray(data.scheduledComms)
         ? data.scheduledComms.filter((item: unknown): item is ScheduledCommsItem => {
