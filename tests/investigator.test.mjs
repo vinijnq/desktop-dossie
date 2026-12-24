@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Game } from "../src/kernel.ts";
+import { readNpcTurnRequest } from "../src/main/npc-bridge.ts";
+import { createOpenRouterNpcEngine } from "../src/main/ai.ts";
+
+const revision = "file_estacao-local_revisao.txt";
+const publication = "file_estacao-local_publicacao.txt";
+const statement = "Lia revisou a planilha às 22h36.";
+
+test("Browsing never awards evidence, and Íris only checks examined sources", async () => {
+  const g = new Game("forense");
+  g.startCampaign();
+  const xp = g.xp;
+  const before = [...g.discoveredClues];
+  g.visitWebsite("nautica-dantas.sb");
+  g.visitWebsite("clima-farol.sb");
+  g.execute("estacao-local", "cat revisao.txt");
+  g.readServerFile("estacao-local", "post-despedida-2347.eml");
+  assert.deepEqual([...g.discoveredClues], before);
+  assert.equal(g.xp, xp);
+  for (const text of ["Lia revisou a planilha?", "Lia não revisou a planilha", "Lia", "Plantão-2 publicou a nota"]) {
+    assert.deepEqual(await g.discuss(text, [revision, publication]), []);
+  }
+  assert.deepEqual(await g.discuss(statement, [revision]), ["revisao.txt"]);
+  const after = g.xp;
+  assert.deepEqual(await g.discuss(statement, [revision]), []);
+  assert.equal(g.xp, after);
+  const restored = Game.resume(g.checkpoint());
+  assert.deepEqual(restored.investigatorHistory, g.investigatorHistory);
+  assert.deepEqual(restored.examined, g.examined);
+});
+
+test("The AI sees selected public text only. Quotes and indices must belong to this turn", async () => {
+  const g = new Game("forense");
+  g.startCampaign();
+  g.readServerFile("estacao-local", "revisao.txt");
+  g.readServerFile("estacao-local", "publicacao.txt");
+  const requests = [];
+  const engine = createOpenRouterNpcEngine({
+    model: "openai/gpt-4o-mini", apiKey: "sk-test",
+    fetcher: async (input, init) => {
+      const req = input instanceof Request ? input : new Request(input, init);
+      requests.push(await req.json());
+      return Response.json({
+        id: "test", system_fingerprint: null, object: "chat.completion", created: 1700000000, model: "openai/gpt-4o-mini",
+        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({
+          tone: "reflect", focus: "Lia revisou", findings: [
+            { index: 0, quote: statement }, { index: 1, quote: "texto inventado pelo modelo" },
+            { index: 99, quote: statement },
+          ],
+        }) } }],
+      });
+    },
+  });
+  assert.equal(readNpcTurnRequest({kind:"investigator", playerMessage: statement, history: [], sources: ["fake"]}), null);
+  assert.deepEqual(await g.discuss(statement, [revision, publication], engine), ["revisao.txt"]);
+  assert.equal(requests.length, 1);
+  assert.doesNotMatch(JSON.stringify(requests[0]), /BAIXADA14|ComentarioOculto|lia_sos_decoded/);
+  assert.doesNotMatch(g.investigatorHistory.at(-1).text, /Modo local|texto inventado/);
+  assert.equal(g.discoveredClues.has("pub_plantao2"), false);
+});
+
+test("Unpinning cuts attached wires, preserves notes and allows restoring even the original cards", () => {
+  const g = new Game();
+  g.startCampaign();
+  g.pinCard({ id: "memo", category: "nota", title: "Teoria", source: "Eu", excerpt: "Uma ideia" });
+  g.addPinLink("memo", "card_client");
+  g.unpinCard("card_client");
+  g.unpinCard("memo");
+  const saved = Game.resume(g.checkpoint());
+  assert.ok(saved.pinLinks.every(l => ![l.from,l.to].includes("card_client")));
+  assert.ok(!saved.pinCards.some(c => c.id === "card_client"));
+  assert.equal(saved.archivedCards.length, 2);
+  for (const card of saved.archivedCards) saved.pinCard(card);
+  assert.equal(saved.archivedCards.length, 0);
+  assert.equal(saved.pinCards.find(c => c.id === "memo").excerpt, "Uma ideia");
+  assert.equal(saved.pinLinks.length, 1);
+});

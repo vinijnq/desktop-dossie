@@ -502,8 +502,7 @@ export const passiveChecksCatalog: readonly PassiveCheckDef[] = [
     trigger: "file:post-despedida-2347.eml",
     skill: "forense",
     difficulty: 10,
-    text: "Sub-rede `10.14.8.44` com token `CLONED-SIM`. Isso não veio de torre de celular no Cais 4. Isso saiu de um cabo Ethernet dentro do Anexo da Linha Clara.",
-    unlocksClue: "spoofed_suicide",
+    text: "O nome no perfil identifica a conta. A origem da conexão é outra história.",
   },
   {
     id: "pc_ch07_espirito",

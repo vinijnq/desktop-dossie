@@ -1,3 +1,4 @@
+import { investigatorResponse, type InvestigatorTurn } from "./investigator.ts";
 import type { CharacterId, LineId, Phase } from "../case/types.ts";
 import { characterMap } from "../case/characters.ts";
 import { respondImpersonated } from "./impersonation-offline.ts";
@@ -30,7 +31,10 @@ export type NpcTurnRequest = Readonly<{
   events?: readonly string[];
 }>;
 
+export type EngineTurn = NpcTurnRequest | InvestigatorTurn;
+
 export type NpcTurnResponse = Readonly<{
+  accepted?: string[];
   source: "offline" | "openrouter";
   reply: string;
   moodCue: string;
@@ -43,7 +47,7 @@ export type NpcTurnResponse = Readonly<{
 }>;
 
 export interface NpcEngine {
-  respond(request: NpcTurnRequest): Promise<NpcTurnResponse>;
+  respond(request: EngineTurn): Promise<NpcTurnResponse>;
 }
 
 const norm = (s: string) =>
@@ -56,7 +60,8 @@ const norm = (s: string) =>
  * Rich, handcrafted deterministic fallback engine for free-text emails, chats,
  * impersonations, and 2d6 roll reactions when OpenRouter is not configured or offline.
  */
-export function respondOffline(request: NpcTurnRequest): NpcTurnResponse {
+export function respondOffline(request: EngineTurn): NpcTurnResponse {
+  if ("kind" in request) return investigatorResponse(request);
   const npc = characterMap[request.characterId];
   const q = norm(request.playerMessage);
   const clues = new Set(request.attachedClues);

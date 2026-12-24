@@ -1,5 +1,5 @@
 import { BrowserWindow } from "electrobun/main";
-import type { NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
+import type { EngineTurn, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
   defaultOpenRouterModel,
   isNpcModel,
@@ -32,7 +32,7 @@ export const activeNpcEngine =
     : desktopNpcEngine;
 
 export async function handleNativeNpcTurn(
-  req: NpcTurnRequest,
+  req: EngineTurn,
   modelOverride?: string,
 ): Promise<NpcTurnResponse> {
   const apiKey = effectiveApiKey();

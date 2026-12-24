@@ -4,80 +4,35 @@ import { Game } from "../src/kernel.ts";
 import { respondOffline } from "../src/ai/npc-contracts.ts";
 import { proactivePingsCatalog } from "../src/case/live_comms.ts";
 
-test("Staggered Day 1 arrivals unlock only Helena and Joana immediately, randomize delays, and schedule voice follow-ups", () => {
-  const gLow = new Game("forense");
-  gLow.startCampaign("forense", () => 0.0);
-  const gHigh = new Game("forense");
-  gHigh.startCampaign("forense", () => 0.99);
-
-  // Only Helena and Joana start unlocked with full opening messages
-  assert.deepEqual([...gLow.unlockedNpcs].sort(), ["helena", "joana"]);
-  assert.equal(gLow.npcs.helena.unread, true);
-  assert.equal(gLow.thread("lia_phone", "joana").unread, true);
-  assert.equal(gLow.npcs.nina.messages.length, 0);
-  assert.equal(gLow.npcs.mauro.messages.length, 0);
-  assert.equal(gLow.npcs.rui.messages.length, 0);
-  assert.equal(gLow.npcs.tereza.messages.length, 0);
-
-  // Different RNG values produce different randomized arrival timings
-  const lowNina = gLow.scheduledComms.find((i) => i.kind === "unlock_contact" && i.character === "nina");
-  const highNina = gHigh.scheduledComms.find((i) => i.kind === "unlock_contact" && i.character === "nina");
-  assert.ok(lowNina && highNina);
-  assert.ok(highNina.remainingMs > lowNina.remainingMs);
-
-  // Tick until Nina unlocks (with her first message + scheduled voice follow-up)
-  const ninaNotifs = gLow.tickDynamicComms(lowNina.remainingMs, { rng: () => 0.0 });
-  assert.ok(gLow.unlockedNpcs.has("nina"));
-  assert.equal(gLow.npcs.nina.messages.length, 1);
-  assert.equal(gLow.hasPendingVoiceFollowUp("nina"), true);
-  assert.ok(ninaNotifs.some((n) => n.characterId === "nina"));
-
-  // Tick until Nina's voice note arrives
-  const ninaFollow = gLow.scheduledComms.find((i) => i.kind === "initial_followup" && i.character === "nina");
-  assert.ok(ninaFollow);
-  const voiceNotifs = gLow.tickDynamicComms(ninaFollow.remainingMs, { rng: () => 0.0 });
-  assert.equal(gLow.npcs.nina.messages.length, 2);
-  assert.ok(voiceNotifs.some((n) => n.characterId === "nina" && n.subtitle.includes("Nota de Voz")));
-
-  // Tick sequentially through Mauro, Rui, Tereza
-  for (const cid of ["mauro", "rui", "tereza"]) {
-    const item = gLow.scheduledComms.find((i) => i.kind === "unlock_contact" && i.character === cid);
-    assert.ok(item, `${cid} should be scheduled`);
-    const notifs = gLow.tickDynamicComms(item.remainingMs, { rng: () => 0.0 });
-    assert.ok(gLow.unlockedNpcs.has(cid), `${cid} should unlock`);
-    assert.ok(notifs.some((n) => n.characterId === cid), `${cid} should emit notification`);
-  }
+test("The opening stays quiet until a lead, and introductions wait for each other", () => {
+  const g = new Game("forense");
+  g.startCampaign("forense");
+  g.tickDynamicComms(600_000);
+  assert.deepEqual([...g.unlockedNpcs].sort(), ["helena", "joana"]);
+  g.visitWebsite("chuva.arq.sb");
+  g.unlockClue("pub_plantao2");
+  g.tickDynamicComms(60_000, { viewing: "detetive/helena" });
+  assert.equal(g.unlockedNpcs.size, 2);
+  const resumed = Game.resume(g.checkpoint());
+  const notices = resumed.tickDynamicComms(60_000);
+  assert.equal(notices.filter(n => n.characterId === "nina").length, 1);
+  assert.equal(resumed.npcs.nina.messages.length, 2);
+  resumed.tickDynamicComms(60_000);
+  assert.equal(resumed.unlockedNpcs.has("mauro"), false);
+  resumed.npcs.nina.unread = false;
+  resumed.tickDynamicComms(60_000);
+  assert.ok(resumed.unlockedNpcs.has("mauro"));
 });
 
-test("Activity acceleration and phase/day advance guarantees keep staggered contacts flowing", () => {
+test("Phase changes introduce one missing contact at a time", () => {
   const g = new Game("forense");
-  g.startCampaign("forense", () => 0.99);
-
-  const ninaBefore = g.scheduledComms.find((i) => i.kind === "unlock_contact" && i.character === "nina");
-  assert.ok(ninaBefore.remainingMs > 3_200);
-  g.visitWebsite("chuva.arq.sb");
-  const ninaAfter = g.scheduledComms.find((i) => i.kind === "unlock_contact" && i.character === "nina");
-  assert.ok(ninaAfter.remainingMs <= 3_200, "Visiting chuva.arq.sb should accelerate Nina");
-
-  // Manhã -> Tarde flushes Nina and accelerates Mauro
-  g.advancePhase("Tarde", false);
-  assert.ok(g.unlockedNpcs.has("nina"));
-  assert.equal(g.npcs.nina.messages.length, 2);
-  const mauroTarde = g.scheduledComms.find((i) => i.kind === "unlock_contact" && i.character === "mauro");
-  assert.ok(mauroTarde && mauroTarde.remainingMs <= 2_200);
-
-  // Tarde -> Noite flushes Mauro and accelerates Rui
-  g.advancePhase("Noite", false);
-  assert.ok(g.unlockedNpcs.has("mauro"));
-  const ruiNoite = g.scheduledComms.find((i) => i.kind === "unlock_contact" && i.character === "rui");
-  assert.ok(ruiNoite && ruiNoite.remainingMs <= 2_200);
-
-  // Day 2 morning flushes Rui and caps Tereza <= 4500ms
-  g.advancePhase("Dia 2", false);
-  assert.equal(g.day, 2);
-  assert.ok(g.unlockedNpcs.has("rui"));
-  const terezaD2 = g.scheduledComms.find((i) => i.kind === "unlock_contact" && i.character === "tereza");
-  assert.ok(terezaD2 && terezaD2.remainingMs <= 4_500);
+  g.startCampaign("forense");
+  for (const id of ["nina", "mauro", "rui", "tereza"]) {
+    const before = g.unlockedNpcs.size;
+    g.advancePhase("Avançar", false);
+    assert.ok(g.unlockedNpcs.has(id));
+    assert.equal(g.unlockedNpcs.size, before + 1);
+  }
 });
 
 test("Clue-unlocked contacts open immediately with opening message, urgent alert, and staggered voice note", () => {
@@ -184,7 +139,11 @@ test("Reactive & ambient pings respect cooldowns, busy postponement, and single-
   const g = new Game("forense");
   g.startCampaign("forense", () => 0.0);
   // Bring Rui and Nina online quickly
-  g.tickDynamicComms(60_000, { rng: () => 0.0 });
+  for (const [site, id] of [["chuva.arq.sb", "nina"], ["cais-escuro.onion.sb", "rui"]]) {
+    g.visitWebsite(site);
+    g.tickDynamicComms(60_000, { rng: () => 0.0 });
+    g.npcs[id].unread = false;
+  }
   g.drainNotifications();
 
   // Trigger diff_r4_r5 and heat >= 30 and clear cooldown

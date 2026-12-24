@@ -173,7 +173,7 @@ export const hashTargets: readonly HashTargetDef[] = [
     acceptedKeywords: ["baixada14", "tabela_zero", "lote14b", "mv14-8820", "8820"],
     unlocksClue: "tabela_zero_decrypted",
     unlocksServer: "srv-clara-ops.sb",
-    decryptedPreview: "COFRE ABERTO: `tabela_zero.db` descriptografado — lista completa dos 14 moradores apagados da Baixada do Canal e assinatura dupla Viana/Dantas.",
+    decryptedPreview: "COFRE ABERTO. Examine `tabela_zero.db` em Arquivos para identificar os registros apagados.",
   },
 ] as const;
 

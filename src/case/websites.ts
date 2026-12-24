@@ -78,7 +78,6 @@ const rawWebsitesCatalog: readonly WebsiteDef[] = [
     searchable: true,
     searchPlaceholder: "Buscar capturas (ex.: 2021, enchente, comporta, nota 07, baixa, marebaixa)",
     discoveredByDefault: true,
-    clueOnVisit: "chuva_visited",
     liveBody:
       "ARQUIVO DA CHUVA · MANIFESTO\n" +
       "Mantido por Nina Barros. Se o portal Janela reescrever uma página hoje, procure o espelho aqui. A enchente de 2021 nos ensinou a nunca confiar em uma única cópia.",
@@ -303,7 +302,6 @@ const rawWebsitesCatalog: readonly WebsiteDef[] = [
       Casco: "SB-409",
       Cao: "Netuno",
     },
-    clueOnVisit: "renato_osint",
     clueOnInspect: "viana_dantas_kinship",
     liveBody:
       "DIÁRIO NÁUTICO · RENATO DANTAS\n" +
@@ -362,7 +360,6 @@ const rawWebsitesCatalog: readonly WebsiteDef[] = [
     tagline: "Telemetria horária de vento, maré e pressão atmosférica na barra de Santa Bruma.",
     searchable: false,
     discoveredByDefault: false,
-    clueOnVisit: "farol_discovered",
     liveBody:
       "FAROL VELHO · FEED AUTOMÁTICO (`farol-tx.sb`)\n" +
       "Status: Operando em bateria de emergência.\n" +

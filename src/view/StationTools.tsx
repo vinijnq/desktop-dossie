@@ -1,3 +1,4 @@
+import { Investigator } from "./Investigator";
 import React, { useEffect, useRef, useState } from "react";
 import { folders, terminalCommands, type Game, type ServerId } from "../kernel";
 import { hashTargets, serversCatalog, toolsCatalog } from "../case/servers";
@@ -387,6 +388,13 @@ function AccessibleFilesApp({ game, host, setHost, update, showPin, openApp }: F
                     />
                   )}
                   <pre className="doc-pre">{current.body || "(vazio)"}</pre>
+                  {source && <Investigator key={pinId} game={game} source={pinId} update={update} />}
+                  {source?.clueId && game.discoveredClues.has(source.clueId) && (
+                    <small role="status"> Pista registrada</small>
+                  )}
+                  {source?.clueId === "briefing_helena" && (
+                    <p>Abra os documentos e conte a Íris o que você deduziu. Fixar no Mural guarda uma cópia para consultar depois.</p>
+                  )}
                 </>
               )}
               {extraOut && <pre className="tool-console">{extraOut}</pre>}

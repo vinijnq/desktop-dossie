@@ -148,7 +148,7 @@ export function BrowserApp({
 
   function handlePin(rec: WebsiteRecord) {
     if (!site) return;
-    if (rec.clueId) game.unlockClue(rec.clueId);
+    game.examine(`site_${site.domain}_${rec.id}`);
     game.pinCard({
       id: `site_${site.domain}_${rec.id}`,
       title: rec.title,
@@ -157,12 +157,6 @@ export function BrowserApp({
       category: "site",
     });
     setNotice(`'${rec.title}' fixado no Mural.`);
-    update();
-  }
-
-  function handleUnlockClue(clueId: string) {
-    game.unlockClue(clueId);
-    setNotice("Pista registrada na investigação (+15 XP).");
     update();
   }
 
@@ -423,7 +417,7 @@ export function BrowserApp({
               query,
               setQuery,
               onPin: handlePin,
-              onUnlockClue: handleUnlockClue,
+              update,
               onNavigate: go,
               openApp,
               onToggleArchive: toggleArchive,

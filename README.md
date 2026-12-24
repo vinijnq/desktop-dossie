@@ -59,6 +59,16 @@ Abre **Santa Bruma** em janela nativa desktop com Electrobun e a mesma tela de c
 
 ---
 
+## Investigar com Íris
+
+Abra um documento e escolha **Conversar com Íris**. No navegador, use o botão do recorte que quer discutir. O **Mural** também dá acesso à mesma conversa. Em **Fontes da conversa**, revise as quatro fontes mais recentes que vêm marcadas por padrão. Você pode combinar até doze.
+
+Conte com suas palavras o que os registros demonstram. Íris pode reconhecer mais de uma pista na mesma fala. Uma pergunta ou uma hipótese sem respaldo continua no histórico da conversa. Abrir uma fonte ou fixá-la no Mural não rende a pista nem XP.
+
+No modo local, Íris reconhece combinações de palavras em português e pode ter dificuldade com paráfrases. Com a OpenRouter ativada, o modelo recebe a mensagem, as oito últimas falas e os trechos das fontes selecionadas. O jogo limita as respostas de Íris a observações sobre o raciocínio e citações da sua fala.
+
+Para guardar um cartão, abra-o e escolha **Desafixar do Mural**. Os fios ligados a ele são cortados. O cartão, inclusive uma nota pessoal, pode ser fixado novamente pelo **Acervo**.
+
 ## O Dossiê em Números
 
 | Dimensão | Escala do Caso |

@@ -1,8 +1,9 @@
+import { sources } from "../ai/investigator.ts";
 import { characterMap } from "../case/characters.ts";
 import { isLineId, lineContact } from "../case/devices.ts";
 import { phases } from "../case/types.ts";
 import { worldEvents } from "../ai/world-context.ts";
-import type { NpcHistoryEntry, NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
+import type { EngineTurn, NpcHistoryEntry, NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
   isNpcModel,
   isOpenRouterApiKey,
@@ -42,7 +43,14 @@ function readHistory(raw: unknown, limit: number): NpcHistoryEntry[] | null {
 
 // Only the free-text message shape crosses from the sandboxed view. Structured
 // dialogue checks run in the local game engine and never cross this bridge.
-export function readNpcTurnRequest(raw: unknown): NpcTurnRequest | null {
+export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
+  if (isRecord(raw) && raw.kind === "investigator") {
+    const history = readHistory(raw.history, 8);
+    if (!history || typeof raw.playerMessage !== "string" || !raw.playerMessage.trim() ||
+        !Array.isArray(raw.sources) || raw.sources.length > 12 ||
+        !raw.sources.every(key => typeof key === "string" && sources.has(key))) return null;
+    return { kind: "investigator", playerMessage: raw.playerMessage.slice(0, 600), sources: raw.sources, history };
+  }
   if (
     !isRecord(raw) ||
     typeof raw.characterId !== "string" ||
@@ -118,7 +126,7 @@ export function readNpcTurnRequest(raw: unknown): NpcTurnRequest | null {
   };
 }
 
-type Respond = (request: NpcTurnRequest, model?: string) => Promise<NpcTurnResponse>;
+type Respond = (request: EngineTurn, model?: string) => Promise<NpcTurnResponse>;
 
 export type NpcHostOptions = {
   getStatus: () => { model: string; hasApiKey: boolean; hasEnvKey: boolean };
