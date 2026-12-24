@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import {
+  defaultMistralModel,
+  defaultOpenRouterModel,
   isAiProvider,
   isApiKeyForProvider,
   isMistralApiKey,
@@ -43,6 +45,11 @@ test("AI provider presets and key validators enforce safe shapes", () => {
     assert.match(preset.id, /^[a-z0-9_-]+$/i);
   }
 
+  assert.equal(defaultOpenRouterModel, "mistralai/mistral-5-flash");
+  assert.equal(defaultMistralModel, "mistral-5-flash");
+  assert.equal(openRouterModelPresets[0].id, defaultOpenRouterModel);
+  assert.equal(mistralModelPresets[0].id, defaultMistralModel);
+
   assert.equal(isAiProvider("openrouter"), true);
   assert.equal(isAiProvider("mistral"), true);
   assert.equal(isAiProvider("invalid"), false);
@@ -60,8 +67,8 @@ test("AI provider presets and key validators enforce safe shapes", () => {
   assert.equal(isApiKeyForProvider("mistral-valid-key", "mistral"), true);
 
   assert.equal(isNpcModel("mistralai/mistral-5-nano", "openrouter"), true);
-  assert.equal(isNpcModel("mistral-small-latest", "openrouter"), false);
-  assert.equal(isNpcModel("mistral-small-latest", "mistral"), true);
+  assert.equal(isNpcModel("mistral-5-flash", "openrouter"), false);
+  assert.equal(isNpcModel("mistral-5-flash", "mistral"), true);
   assert.equal(isNpcModel("mistralai/mistral-5-nano", "mistral"), false);
 });
 
@@ -112,13 +119,13 @@ test("testMistralConnection reports latency on success and clear errors without 
   const secretKey = "mistral-super-secret-do-not-leak-9999";
   const okResult = await testMistralConnection({
     apiKey: secretKey,
-    model: "mistral-small-latest",
+    model: "mistral-5-flash",
     fetcher: async () =>
       Response.json({
         id: "chatcmpl-ping-1",
         object: "chat.completion",
         created: 1700000000,
-        model: "mistral-small-latest",
+        model: "mistral-5-flash",
         usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
         choices: [
           {
@@ -130,13 +137,13 @@ test("testMistralConnection reports latency on success and clear errors without 
       }),
   });
   assert.equal(okResult.ok, true);
-  assert.equal(okResult.model, "mistral-small-latest");
+  assert.equal(okResult.model, "mistral-5-flash");
   assert.ok(typeof okResult.latencyMs === "number" && okResult.latencyMs >= 1);
   assert.equal(okResult.message.includes(secretKey), false);
 
   const authFail = await testMistralConnection({
     apiKey: secretKey,
-    model: "mistral-small-latest",
+    model: "mistral-5-flash",
     fetcher: async () => new Response("Unauthorized: " + secretKey, { status: 401 }),
   });
   assert.equal(authFail.ok, false);
@@ -169,13 +176,13 @@ test("testConnection factory dispatches to the correct provider", async () => {
 
   const mistralResult = await testConnection("mistral", {
     apiKey: "mistral-test-key",
-    model: "mistral-small-latest",
+    model: "mistral-5-flash",
     fetcher: async () =>
       Response.json({
         id: "test",
         object: "chat.completion",
         created: 1700000000,
-        model: "mistral-small-latest",
+        model: "mistral-5-flash",
         usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
         choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "OK" } }],
       }),
@@ -258,7 +265,7 @@ test("configurable native NPC host updates runtime config and tests connection w
 
 test("configurable native NPC host supports Mistral provider switching", async () => {
   let storedKey = null;
-  let storedModel = "mistral-small-latest";
+  let storedModel = "mistral-5-flash";
   let storedProvider = "mistral";
   const emitted = [];
 
@@ -299,7 +306,7 @@ test("configurable native NPC host supports Mistral provider switching", async (
   await send({ type: npcBridgeStatus });
   const initStatus = emitted.pop();
   assert.equal(initStatus.provider, "mistral");
-  assert.equal(initStatus.model, "mistral-small-latest");
+  assert.equal(initStatus.model, "mistral-5-flash");
 
   await send({
     type: npcBridgeConfig,
@@ -392,7 +399,7 @@ test("scripts/play.mjs local server serves assets, patches CSP safely, guards or
     const statusJson = await statusRes.json();
     assert.equal(statusJson.mode, "local-server");
     assert.equal(statusJson.hasEnvKey, false);
-    assert.equal(statusJson.defaultModel, "mistralai/mistral-5-nano");
+    assert.equal(statusJson.defaultModel, defaultOpenRouterModel);
     assert.equal(statusJson.defaultProvider, "openrouter");
 
     // 3b. Legacy status endpoint still works
@@ -431,12 +438,12 @@ test("scripts/play.mjs local server serves assets, patches CSP safely, guards or
         "Content-Type": "application/json",
         "X-AI-Key": "mistral-browser-test-key",
       },
-      body: JSON.stringify({ model: "mistral-small-latest", provider: "mistral" }),
+      body: JSON.stringify({ model: "mistral-5-flash", provider: "mistral" }),
     });
     assert.equal(mistralTestRes.status, 200);
     const mistralTestJson = await mistralTestRes.json();
     assert.equal(mistralTestJson.ok, true);
-    assert.equal(mistralTestJson.model, "mistral-small-latest");
+    assert.equal(mistralTestJson.model, "mistral-5-flash");
 
     // 6. NPC endpoint bridges OpenRouter when key provided, and falls back offline without key
     const npcLiveRes = await fetch(baseUrl + "/api/npc", {
@@ -465,7 +472,7 @@ test("scripts/play.mjs local server serves assets, patches CSP safely, guards or
         "X-AI-Key": "mistral-browser-test-key",
       },
       body: JSON.stringify({
-        model: "mistral-small-latest",
+        model: "mistral-5-flash",
         provider: "mistral",
         request: sampleTurn,
       }),

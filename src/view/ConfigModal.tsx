@@ -1,6 +1,7 @@
 import React, { useState, useSyncExternalStore } from "react";
 import type { Game } from "../kernel";
 import {
+  defaultAiProvider,
   defaultModelForProvider,
   isAiProvider,
   isApiKeyForProvider,
@@ -79,7 +80,7 @@ export function ConfigModal({
   const prefs = useDeskPrefs();
   const [section, setSection] = useState<ConfigSection>(initial);
 
-  const activeProvider: AiProvider = game.aiConfig.provider ?? "openrouter";
+  const activeProvider: AiProvider = game.aiConfig.provider ?? defaultAiProvider;
   const activeModel = game.aiConfig.model.trim() || bridge?.model || defaultModelForProvider(activeProvider);
   const modelValid = isNpcModel(activeModel, activeProvider);
   const hasLocalKey = isApiKeyForProvider(savedKey, activeProvider);
@@ -185,7 +186,7 @@ export function ConfigModal({
       setTestResult({
         ok: false,
         message: activeProvider === "mistral"
-          ? "Corrija o nome do modelo (ex.: mistral-small-latest) antes de testar."
+          ? "Corrija o nome do modelo (ex.: mistral-5-flash) antes de testar."
           : "Corrija o formato do modelo (provedor/modelo) antes de testar.",
       });
       return;
@@ -490,8 +491,8 @@ export function ConfigModal({
                 {!modelValid && (
                   <small className="warn-text">
                     {activeProvider === "mistral"
-                      ? "Use o nome do modelo (ex.: mistral-small-latest)."
-                      : "Use o formato provedor/modelo (ex.: mistralai/mistral-5-nano)."}
+                      ? "Use o nome do modelo (ex.: mistral-5-flash)."
+                      : "Use o formato provedor/modelo (ex.: mistralai/mistral-5-flash)."}
                   </small>
                 )}
               </div>

@@ -5,7 +5,7 @@ import { AppMenu, WindowTitle } from "./WindowChrome";
 import type { CharacterId } from "../kernel";
 import { charactersCatalog } from "../case/characters";
 import { threadKey } from "../case/devices";
-import { defaultModelForProvider, isApiKeyForProvider, isNpcModel } from "../ai/npc-bridge-contract";
+import { defaultAiProvider, defaultModelForProvider, isApiKeyForProvider, isNpcModel } from "../ai/npc-bridge-contract";
 import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
 import { loadStoredAiKey } from "./openrouter-storage";
 import {
@@ -47,7 +47,7 @@ export function CommsApp({
   const online = npc.activePhases.includes(game.phase);
   const quickTopics = state.blocked ? [] : game.getQuickTopics(npc.id);
 
-  const provider = game.aiConfig.provider ?? "openrouter";
+  const provider = game.aiConfig.provider ?? defaultAiProvider;
   const model = game.aiConfig.model.trim() || bridge?.model || defaultModelForProvider(provider);
   const hasKey = Boolean(
     isApiKeyForProvider(loadStoredAiKey(), provider) || bridge?.hasApiKey || bridge?.hasEnvKey,

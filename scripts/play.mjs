@@ -6,18 +6,20 @@ import { homedir, tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import config from "../electrobun.config.ts";
 import {
+  defaultAiProvider,
   defaultModelForProvider,
   isAiProvider,
   isApiKeyForProvider,
   isNpcModel,
   isRecord,
+  maxAiRequestBodyBytes,
 } from "../src/ai/npc-bridge-contract.ts";
 import { respondOffline } from "../src/ai/npc-contracts.ts";
 import { createNpcEngine, testConnection } from "../src/main/ai.ts";
 import { readNpcTurnRequest } from "../src/main/npc-bridge.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const MAX_BODY_BYTES = 256 * 1024;
+const MAX_BODY_BYTES = maxAiRequestBodyBytes;
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -146,8 +148,8 @@ export function createPlayServer({
 
   const envOpenRouterKey = env.OPENROUTER_API_KEY?.trim() || "";
   const envMistralKey = env.MISTRAL_API_KEY?.trim() || "";
-  const envProviderRaw = env.DOSSIE_AI_PROVIDER?.trim() || "openrouter";
-  const defaultProvider = isAiProvider(envProviderRaw) ? envProviderRaw : "openrouter";
+  const envProviderRaw = env.DOSSIE_AI_PROVIDER?.trim() || defaultAiProvider;
+  const defaultProvider = isAiProvider(envProviderRaw) ? envProviderRaw : defaultAiProvider;
   const envModelRaw = env.DOSSIE_AI_MODEL?.trim() || defaultModelForProvider(defaultProvider);
   const defaultModel = isNpcModel(envModelRaw, defaultProvider) ? envModelRaw : defaultModelForProvider(defaultProvider);
 

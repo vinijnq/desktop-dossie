@@ -7,6 +7,17 @@ import {
   desktopNpcEngine,
 } from "../src/main/ai.ts";
 import { respondOffline } from "../src/ai/npc-contracts.ts";
+import {
+  maxNpcAttachedClues,
+  maxNpcElsewhere,
+  maxNpcElsewhereConversations,
+  maxNpcElsewhereEntryChars,
+  maxNpcHistory,
+  maxNpcHistoryEntryChars,
+  maxNpcMessageChars,
+  maxNpcReplyChars,
+  maxNpcReplyTokens,
+} from "../src/ai/npc-bridge-contract.ts";
 
 const sampleRequest = {
   characterId: "joana",
@@ -75,11 +86,11 @@ test("OpenRouter NPC adapter uses official SDK structured JSON output and valida
   assert.equal(requests.length, 1);
   assert.equal(requests[0].body.response_format.type, "json_schema");
   assert.equal(requests[0].body.provider.data_collection, "deny");
-  assert.equal(requests[0].body.max_completion_tokens, 8192);
+  assert.equal(requests[0].body.max_completion_tokens, maxNpcReplyTokens);
 
   // Íris answers through the same structured output and needs the same room.
   await engine.respond({ kind: "investigator", playerMessage: "Lia revisou a planilha.", history: [], sources: [] });
-  assert.equal(requests[1].body.max_completion_tokens, 8192);
+  assert.equal(requests[1].body.max_completion_tokens, maxNpcReplyTokens);
 });
 
 test("Mistral NPC adapter uses official SDK structured JSON output and validates allowedActions", async () => {
@@ -92,7 +103,7 @@ test("Mistral NPC adapter uses official SDK structured JSON output and validates
       id: "chatcmpl-mistral-test-1",
       object: "chat.completion",
       created: 1700000000,
-      model: "mistral-small-latest",
+      model: "mistral-5-flash",
       usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
       choices: [
         {
@@ -118,7 +129,7 @@ test("Mistral NPC adapter uses official SDK structured JSON output and validates
 
   const engine = createMistralNpcEngine({
     apiKey: "mistral-test-local",
-    model: "mistral-small-latest",
+    model: "mistral-5-flash",
     fetcher: fakeFetcher,
   });
 
@@ -128,11 +139,11 @@ test("Mistral NPC adapter uses official SDK structured JSON output and validates
   assert.equal(res.innerVoice?.skill, "empatia");
   assert.equal(requests.length, 1);
   assert.equal(requests[0].body.response_format.type, "json_schema");
-  assert.equal(requests[0].body.max_tokens, 8192);
+  assert.equal(requests[0].body.max_tokens, maxNpcReplyTokens);
 
   // Íris answers through the same structured output and needs the same room.
   await engine.respond({ kind: "investigator", playerMessage: "Lia revisou a planilha.", history: [], sources: [] });
-  assert.equal(requests[1].body.max_tokens, 8192);
+  assert.equal(requests[1].body.max_tokens, maxNpcReplyTokens);
 });
 
 test("createNpcEngine factory dispatches to the correct provider", async () => {
@@ -147,7 +158,7 @@ test("createNpcEngine factory dispatches to the correct provider", async () => {
 
   const mistralEngine = createNpcEngine("mistral", {
     apiKey: "mistral-test",
-    model: "mistral-small-latest",
+    model: "mistral-5-flash",
     fetcher: async () => {
       throw new Error("should not be called");
     },
@@ -171,7 +182,7 @@ test("A long but valid reply is trimmed instead of replaced by the offline line"
         message: {
           role: "assistant",
           content: JSON.stringify({
-            reply: "Fala baixo. ".repeat(600),
+            reply: "Fala baixo. ".repeat(maxNpcReplyChars),
             moodCue: "Tensa",
             proposedAction: "none",
             trustDelta: 0,
@@ -186,18 +197,18 @@ test("A long but valid reply is trimmed instead of replaced by the offline line"
   });
   const res = await engine.respond(sampleRequest);
   assert.equal(res.source, "openrouter");
-  assert.equal(res.reply.length, 900);
+  assert.equal(res.reply.length, maxNpcReplyChars);
 });
 
 test("Mistral adapter also trims long replies", async () => {
   const engine = createMistralNpcEngine({
     apiKey: "mistral-test-local",
-    model: "mistral-small-latest",
+    model: "mistral-5-flash",
     fetcher: async () => Response.json({
       id: "chatcmpl-mistral-long",
       object: "chat.completion",
       created: 1700000000,
-      model: "mistral-small-latest",
+      model: "mistral-5-flash",
       usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
       choices: [{
         index: 0,
@@ -205,7 +216,7 @@ test("Mistral adapter also trims long replies", async () => {
         message: {
           role: "assistant",
           content: JSON.stringify({
-            reply: "Fala baixo. ".repeat(600),
+            reply: "Fala baixo. ".repeat(maxNpcReplyChars),
             moodCue: "Tensa",
             proposedAction: "none",
             trustDelta: 0,
@@ -220,7 +231,7 @@ test("Mistral adapter also trims long replies", async () => {
   });
   const res = await engine.respond(sampleRequest);
   assert.equal(res.source, "mistral");
-  assert.equal(res.reply.length, 900);
+  assert.equal(res.reply.length, maxNpcReplyChars);
 });
 
 test("OpenRouter adapter rejects disallowed action IDs or provider errors and falls back safely to offline", async () => {
@@ -281,7 +292,7 @@ test("Mistral adapter rejects disallowed action IDs or provider errors and falls
       id: "chatcmpl-mistral-test-2",
       object: "chat.completion",
       created: 1700000000,
-      model: "mistral-small-latest",
+      model: "mistral-5-flash",
       usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
       choices: [
         {
@@ -306,7 +317,7 @@ test("Mistral adapter rejects disallowed action IDs or provider errors and falls
 
   const engine = createMistralNpcEngine({
     apiKey: "mistral-test-local",
-    model: "mistral-small-latest",
+    model: "mistral-5-flash",
     fetcher: badActionFetcher,
   });
 
@@ -317,7 +328,7 @@ test("Mistral adapter rejects disallowed action IDs or provider errors and falls
 
   const failEngine = createMistralNpcEngine({
     apiKey: "mistral-test-local",
-    model: "mistral-small-latest",
+    model: "mistral-5-flash",
     fetcher: async () => {
       throw new Error("network down");
     },
@@ -356,13 +367,13 @@ test("native NPC event validates local turn shape and falls back on errors witho
   }
   assert.equal(calls.length, 0);
 
-  const playerMessage = "oi".repeat(401);
+  const playerMessage = "oi".repeat(maxNpcMessageChars);
   await host(event({
     type: "dossie:npc-turn", id: "test-2", model,
     request: { ...sampleRequest, playerMessage, apiKey: "not forwarded" },
   }));
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].req.playerMessage.length, 600);
+  assert.equal(calls[0].req.playerMessage.length, maxNpcMessageChars);
   assert.equal(Object.hasOwn(calls[0].req, "apiKey"), false);
   assert.equal(calls[0].override, model);
 
@@ -378,6 +389,36 @@ test("native NPC event validates local turn shape and falls back on errors witho
     request: { ...sampleRequest, playerMessage: "falha simulada" },
   }));
   assert.deepEqual(emitted.pop(), { type: "dossie:npc-turn", id: "test-3", response: null });
+});
+
+test("AI bridge accepts very large contexts and enforces the shared higher caps", async () => {
+  const { readNpcTurnRequest } = await import("../src/main/npc-bridge.ts");
+  const longText = (size) => "x".repeat(size + 1);
+  const request = readNpcTurnRequest({
+    ...sampleRequest,
+    playerMessage: longText(maxNpcMessageChars),
+    attachedClues: Array.from({ length: maxNpcAttachedClues + 10 }, (_, i) => `clue_${i}`),
+    history: Array.from({ length: maxNpcHistory + 10 }, () => ({
+      from: "player",
+      text: longText(maxNpcHistoryEntryChars),
+    })),
+    elsewhere: Array.from({ length: maxNpcElsewhereConversations + 2 }, () => ({
+      line: "detetive",
+      history: Array.from({ length: maxNpcElsewhere + 2 }, () => ({
+        from: "npc",
+        text: longText(maxNpcElsewhereEntryChars),
+      })),
+    })),
+  });
+
+  assert.ok(request);
+  assert.equal(request.playerMessage.length, maxNpcMessageChars);
+  assert.equal(request.attachedClues.length, maxNpcAttachedClues);
+  assert.equal(request.history.length, maxNpcHistory);
+  assert.equal(request.history[0].text.length, maxNpcHistoryEntryChars);
+  assert.equal(request.elsewhere.length, maxNpcElsewhereConversations);
+  assert.equal(request.elsewhere[0].history.length, maxNpcElsewhere);
+  assert.equal(request.elsewhere[0].history[0].text.length, maxNpcElsewhereEntryChars);
 });
 
 test("a lost native turn falls back exactly once and does not freeze the campaign dialogue", async () => {

@@ -5,12 +5,21 @@ import { phases } from "../case/types.ts";
 import { worldEvents } from "../ai/world-context.ts";
 import type { EngineTurn, NpcHistoryEntry, NpcTurnRequest, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
+  defaultAiProvider,
   isAiProvider,
   isApiKeyForProvider,
   isNpcModel,
   isRecord,
+  maxInvestigatorHistory,
+  maxInvestigatorSources,
+  maxNpcAttachedClues,
   maxNpcElsewhere,
+  maxNpcElsewhereConversations,
+  maxNpcElsewhereEntryChars,
   maxNpcHistory,
+  maxNpcHistoryEntryChars,
+  maxNpcMessageChars,
+  maxNpcTimestampChars,
   npcBridgeConfig,
   npcBridgeEvent,
   npcBridgeStatus,
@@ -23,7 +32,7 @@ import {
 const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 
-function readHistory(raw: unknown, limit: number): NpcHistoryEntry[] | null {
+function readHistory(raw: unknown, limit: number, charLimit = maxNpcHistoryEntryChars): NpcHistoryEntry[] | null {
   if (!Array.isArray(raw)) return null;
   const history: NpcHistoryEntry[] = [];
   for (const entry of raw.slice(-limit)) {
@@ -36,8 +45,8 @@ function readHistory(raw: unknown, limit: number): NpcHistoryEntry[] | null {
     }
     history.push({
       from: entry.from,
-      text: entry.text.slice(0, 600),
-      ...(typeof entry.time === "string" ? { time: entry.time.slice(0, 60) } : {}),
+      text: entry.text.slice(0, charLimit),
+      ...(typeof entry.time === "string" ? { time: entry.time.slice(0, maxNpcTimestampChars) } : {}),
     });
   }
   return history;
@@ -47,11 +56,11 @@ function readHistory(raw: unknown, limit: number): NpcHistoryEntry[] | null {
 // dialogue checks run in the local game engine and never cross this bridge.
 export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
   if (isRecord(raw) && raw.kind === "investigator") {
-    const history = readHistory(raw.history, 8);
+    const history = readHistory(raw.history, maxInvestigatorHistory);
     if (!history || typeof raw.playerMessage !== "string" || !raw.playerMessage.trim() ||
-        !Array.isArray(raw.sources) || raw.sources.length > 12 ||
+        !Array.isArray(raw.sources) || raw.sources.length > maxInvestigatorSources ||
         !raw.sources.every(key => typeof key === "string" && sources.has(key))) return null;
-    return { kind: "investigator", playerMessage: raw.playerMessage.slice(0, 600), sources: raw.sources, history };
+    return { kind: "investigator", playerMessage: raw.playerMessage.slice(0, maxNpcMessageChars), sources: raw.sources, history };
   }
   if (
     !isRecord(raw) ||
@@ -73,7 +82,7 @@ export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
   }
 
   const attachedClues: string[] = [];
-  for (const clue of raw.attachedClues.slice(-120)) {
+  for (const clue of raw.attachedClues.slice(-maxNpcAttachedClues)) {
     if (typeof clue !== "string" || !/^[a-z0-9_-]{1,96}$/iu.test(clue)) return null;
     attachedClues.push(clue);
   }
@@ -82,8 +91,8 @@ export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
 
   const characterId = raw.characterId as NpcTurnRequest["characterId"];
   const elsewhere: NonNullable<NpcTurnRequest["elsewhere"]>[number][] = [];
-  for (const other of Array.isArray(raw.elsewhere) ? raw.elsewhere.slice(0, 12) : []) {
-    const past = isRecord(other) ? readHistory(other.history, maxNpcElsewhere) : null;
+  for (const other of Array.isArray(raw.elsewhere) ? raw.elsewhere.slice(0, maxNpcElsewhereConversations) : []) {
+    const past = isRecord(other) ? readHistory(other.history, maxNpcElsewhere, maxNpcElsewhereEntryChars) : null;
     if (
       !past ||
       !isLineId(other.line) ||
@@ -120,7 +129,7 @@ export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
     trust: raw.trust,
     suspicion: raw.suspicion,
     fear: raw.fear,
-    playerMessage: raw.playerMessage.slice(0, 600),
+    playerMessage: raw.playerMessage.slice(0, maxNpcMessageChars),
     attachedClues,
     history,
     elsewhere,
@@ -153,7 +162,7 @@ export function createNpcHostListener(
   respond: Respond,
   deliver: (message: NativeNpcMessage) => void,
   options?: NpcHostOptions,
-  defaultProvider: AiProvider = "openrouter",
+  defaultProvider: AiProvider = defaultAiProvider,
 ) {
   let busy = false;
 

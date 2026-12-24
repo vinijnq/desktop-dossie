@@ -18,7 +18,7 @@ import { respondOffline, type NpcTurnResponse } from "../ai/npc-contracts";
 import { checkMap, quickTopicsCatalog } from "../case/characters";
 import { toolsCatalog } from "../case/servers";
 import { attributeMap, skillMap } from "../rpg/skills";
-import { isApiKeyForProvider, isNpcModel } from "../ai/npc-bridge-contract";
+import { defaultAiProvider, isApiKeyForProvider, isNpcModel } from "../ai/npc-bridge-contract";
 import { Item } from "./Menu";
 import Frame, { calm, narrowScreen, type Action, type Panel } from "./Frame";
 import { StationContext, type Station } from "./WindowChrome";
@@ -799,7 +799,7 @@ function Desktop() {
     toolsCatalog.some((t) => t.appName === appName && game.ownedTools.has(t.id)),
   );
 
-  const aiProvider = game.aiConfig.provider ?? "openrouter";
+  const aiProvider = game.aiConfig.provider ?? defaultAiProvider;
   const aiModelOk = !game.aiConfig.model.trim() || isNpcModel(game.aiConfig.model.trim(), aiProvider);
   const aiKeyReady = Boolean(
     isApiKeyForProvider(loadStoredAiKey(), aiProvider) || bridge?.hasApiKey || bridge?.hasEnvKey,

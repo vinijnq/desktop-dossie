@@ -5,9 +5,25 @@ import { evidence, isEvidence } from "../case/board.ts";
 import { characterMap } from "../case/characters.ts";
 import { lineContact } from "../case/devices.ts";
 import {
+  aiTestTimeoutMs,
+  defaultMistralModel,
+  defaultOpenRouterModel,
+  maxInvestigatorHistory,
+  maxInvestigatorSourceChars,
+  maxInvestigatorSources,
+  maxNpcAttachedClues,
   maxNpcElsewhere,
+  maxNpcElsewhereConversations,
+  maxNpcElsewhereEntryChars,
   maxNpcHistory,
+  maxNpcHistoryEntryChars,
+  maxNpcInnerVoiceChars,
+  maxNpcMessageChars,
+  maxNpcMoodCueChars,
+  maxNpcReplyChars,
   maxNpcReplyTokens,
+  maxNpcTimestampChars,
+  maxAiTestTokens,
   npcReplyTimeoutMs,
   type AiProvider,
 } from "../ai/npc-bridge-contract.ts";
@@ -131,14 +147,15 @@ function buildUserPayload(request: NpcTurnRequest): string {
     history: readonly NpcHistoryEntry[],
     line: NpcTurnRequest["line"],
     revealed?: boolean,
+    charLimit = maxNpcHistoryEntryChars,
   ) =>
     history.map((m) => ({
       de:
         m.from === "npc"
           ? firstName
           : senderOn(line, m.from === "player" && revealed),
-      ...(m.time ? { quando: m.time } : {}),
-      texto: m.text,
+      ...(m.time ? { quando: m.time.slice(0, maxNpcTimestampChars) } : {}),
+      texto: m.text.slice(0, charLimit),
     }));
   const sender = senderOn(request.line, request.identityRevealed);
   return JSON.stringify({
@@ -153,6 +170,7 @@ function buildUserPayload(request: NpcTurnRequest): string {
     noticiasPublicas: newsUntil(request.characterId, request.day),
     acontecimentos: eventsFor(request.characterId, request.events ?? []),
     anotacoesDoInvestigador: request.attachedClues
+      .slice(-maxNpcAttachedClues)
       .filter(isEvidence)
       .map((id) => `${evidence[id].title}: ${evidence[id].excerpt}`),
     resultadoRolagem2d6: request.roll
@@ -164,12 +182,13 @@ function buildUserPayload(request: NpcTurnRequest): string {
           desfecho: request.roll.outcome,
         }
       : null,
-    outrasConversasSuas: (request.elsewhere ?? []).map((other) => ({
+    outrasConversasSuas: (request.elsewhere ?? []).slice(0, maxNpcElsewhereConversations).map((other) => ({
       com: senderOn(other.line, other.identityRevealed),
       mensagens: transcript(
         other.history.slice(-maxNpcElsewhere),
         other.line,
         other.identityRevealed,
+        maxNpcElsewhereEntryChars,
       ),
     })),
     historicoDaConversa: transcript(
@@ -177,7 +196,7 @@ function buildUserPayload(request: NpcTurnRequest): string {
       request.line,
       request.identityRevealed,
     ),
-    mensagemDoJogador: request.playerMessage.slice(0, 600),
+    mensagemDoJogador: request.playerMessage.slice(0, maxNpcMessageChars),
   });
 }
 
@@ -213,13 +232,13 @@ function parseNpcResponse(
         : undefined;
     const voiceText =
       typeof parsed.innerVoiceText === "string" && parsed.innerVoiceText.trim()
-        ? parsed.innerVoiceText.trim().slice(0, 260)
+        ? parsed.innerVoiceText.trim().slice(0, maxNpcInnerVoiceChars)
         : undefined;
 
     return {
       source,
-      reply: parsed.reply.trim().slice(0, 900),
-      moodCue: parsed.moodCue.trim().slice(0, 160),
+      reply: parsed.reply.trim().slice(0, maxNpcReplyChars),
+      moodCue: parsed.moodCue.trim().slice(0, maxNpcMoodCueChars),
       proposedAction:
         parsed.proposedAction === "none" ? undefined : parsed.proposedAction,
       trustDelta: clampDelta(parsed.trustDelta),
@@ -270,11 +289,14 @@ const investigatorSchemaMistral = {
 
 function buildInvestigatorUserPayload(request: EngineTurn & { kind: "investigator" }): string {
   return JSON.stringify({
-    history: request.history,
-    message: request.playerMessage,
-    sources: request.sources.map((key, index) => {
+    history: request.history.slice(-maxInvestigatorHistory).map((entry) => ({
+      ...entry,
+      text: entry.text.slice(0, maxNpcHistoryEntryChars),
+    })),
+    message: request.playerMessage.slice(0, maxNpcMessageChars),
+    sources: request.sources.slice(0, maxInvestigatorSources).map((key, index) => {
       const source = sources.get(key)!;
-      return { index, title: source.title, text: source.body.slice(0, 2000) };
+      return { index, title: source.title, text: source.body.slice(0, maxInvestigatorSourceChars) };
     }),
   });
 }
@@ -320,7 +342,7 @@ export function createOpenRouterNpcEngine({
 }: Options): NpcEngine {
   if (!apiKey.trim() || !/^[a-z0-9_.-]+\/[a-z0-9_.:-]+$/iu.test(model)) {
     throw new TypeError(
-      "Configure uma chave local e um modelo explícito da OpenRouter (ex.: mistralai/mistral-5-nano).",
+      `Configure uma chave local e um modelo explícito da OpenRouter (ex.: ${defaultOpenRouterModel}).`,
     );
   }
   const client = new OpenRouter({
@@ -417,7 +439,7 @@ export function createMistralNpcEngine({
 }: Options): NpcEngine {
   if (!apiKey.trim() || !/^[a-z0-9_-]+$/iu.test(model)) {
     throw new TypeError(
-      "Configure uma chave local e um modelo explícito da Mistral (ex.: mistral-small-latest).",
+      `Configure uma chave local e um modelo explícito da Mistral (ex.: ${defaultMistralModel}).`,
     );
   }
   const client = new Mistral({
@@ -519,14 +541,14 @@ export async function testOpenRouterConnection({
     return {
       ok: false,
       model: cleanModel,
-      message: "Modelo inválido. Use o formato provedor/modelo (ex.: mistralai/mistral-5-nano).",
+      message: `Modelo inválido. Use o formato provedor/modelo (ex.: ${defaultOpenRouterModel}).`,
     };
   }
 
   const client = new OpenRouter({
     apiKey: cleanKey,
     appTitle: "Desktop Dossie - Operacao Tabela Zero",
-    timeoutMs: 10_000,
+    timeoutMs: aiTestTimeoutMs,
     retryConfig: { strategy: "none" },
     ...(fetcher ? { httpClient: new OpenRouterHTTPClient({ fetcher }) } : {}),
   });
@@ -537,7 +559,7 @@ export async function testOpenRouterConnection({
       chatRequest: {
         model: cleanModel,
         stream: false,
-        maxCompletionTokens: 16,
+        maxCompletionTokens: maxAiTestTokens,
         provider: {
           dataCollection: "deny",
         },
@@ -629,13 +651,13 @@ export async function testMistralConnection({
     return {
       ok: false,
       model: cleanModel,
-      message: "Modelo inválido. Use o nome do modelo Mistral (ex.: mistral-small-latest).",
+      message: `Modelo inválido. Use o nome do modelo Mistral (ex.: ${defaultMistralModel}).`,
     };
   }
 
   const client = new Mistral({
     apiKey: cleanKey,
-    timeoutMs: 10_000,
+    timeoutMs: aiTestTimeoutMs,
     retryConfig: { strategy: "none" },
     ...(fetcher ? { httpClient: new MistralHTTPClient({ fetcher }) } : {}),
   });
@@ -644,7 +666,7 @@ export async function testMistralConnection({
   try {
     const result = await client.chat.complete({
       model: cleanModel,
-      maxTokens: 16,
+      maxTokens: maxAiTestTokens,
       messages: [
         {
           role: "user",

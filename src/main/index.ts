@@ -1,6 +1,7 @@
 import { BrowserWindow } from "electrobun/main";
 import type { EngineTurn, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
+  defaultAiProvider,
   defaultModelForProvider,
   isAiProvider,
   isApiKeyForProvider,
@@ -18,8 +19,8 @@ const desktopUrl = "views://desktop/index.html";
 
 const envOpenRouterKey = process.env.OPENROUTER_API_KEY?.trim() || "";
 const envMistralKey = process.env.MISTRAL_API_KEY?.trim() || "";
-const envProviderRaw = process.env.DOSSIE_AI_PROVIDER?.trim() || "openrouter";
-const envProvider: AiProvider = isAiProvider(envProviderRaw) ? envProviderRaw : "openrouter";
+const envProviderRaw = process.env.DOSSIE_AI_PROVIDER?.trim() || defaultAiProvider;
+const envProvider: AiProvider = isAiProvider(envProviderRaw) ? envProviderRaw : defaultAiProvider;
 const envModelRaw = process.env.DOSSIE_AI_MODEL?.trim() || defaultModelForProvider(envProvider);
 const envModel = isNpcModel(envModelRaw, envProvider) ? envModelRaw : defaultModelForProvider(envProvider);
 

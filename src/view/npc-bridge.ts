@@ -1,13 +1,23 @@
 import type { NpcEngine, NpcHistoryEntry, EngineTurn, NpcTurnResponse } from "../ai/npc-contracts.ts";
 import {
+  aiTestTimeoutMs,
+  defaultAiProvider,
   defaultModelForProvider,
   isAiProvider,
   isApiKeyForProvider,
   isNpcModel,
   isRecord,
+  maxInvestigatorHistory,
+  maxInvestigatorSources,
+  maxNpcAttachedClues,
   maxNpcElsewhere,
+  maxNpcElsewhereConversations,
+  maxNpcElsewhereEntryChars,
   maxNpcHistory,
+  maxNpcHistoryEntryChars,
+  maxNpcMessageChars,
   npcBridgeConfig,
+  npcBridgeGraceMs,
   npcBridgeEvent,
   npcBridgeStatus,
   npcBridgeTest,
@@ -54,19 +64,30 @@ export function subscribeNativeNpcBridge(listener: () => void) {
   };
 }
 
-const trimHistory = (history: readonly NpcHistoryEntry[], limit: number) =>
-  history.slice(-limit).map(({ from, text, time }) => ({ from, text: text.slice(0, 600), time }));
+const trimHistory = (history: readonly NpcHistoryEntry[], limit: number, charLimit = maxNpcHistoryEntryChars) =>
+  history.slice(-limit).map(({ from, text, time }) => ({
+    from,
+    text: text.slice(0, charLimit),
+    time,
+  }));
 
 function sanitizeRequest(request: EngineTurn): EngineTurn {
-  if ("kind" in request) return request;
+  if ("kind" in request) {
+    return {
+      ...request,
+      playerMessage: request.playerMessage.slice(0, maxNpcMessageChars),
+      history: trimHistory(request.history, maxInvestigatorHistory),
+      sources: request.sources.slice(0, maxInvestigatorSources),
+    };
+  }
   return {
     ...request,
-    playerMessage: request.playerMessage.slice(0, 600),
-    attachedClues: request.attachedClues.slice(-120),
+    playerMessage: request.playerMessage.slice(0, maxNpcMessageChars),
+    attachedClues: request.attachedClues.slice(-maxNpcAttachedClues),
     history: trimHistory(request.history, maxNpcHistory),
-    elsewhere: request.elsewhere?.map((other) => ({
+    elsewhere: request.elsewhere?.slice(0, maxNpcElsewhereConversations).map((other) => ({
       ...other,
-      history: trimHistory(other.history, maxNpcElsewhere),
+      history: trimHistory(other.history, maxNpcElsewhere, maxNpcElsewhereEntryChars),
     })),
   };
 }
@@ -75,8 +96,8 @@ function initLocalHttpBridge() {
   const meta = document.querySelector('meta[name="dossie-local-bridge"]');
   if (meta?.getAttribute("content") !== "1") return;
 
-  let currentModel = defaultModelForProvider("openrouter");
-  let currentProvider: AiProvider = "openrouter";
+  let currentModel = defaultModelForProvider(defaultAiProvider);
+  let currentProvider: AiProvider = defaultAiProvider;
   let hasEnvKey = false;
 
   const hasAnyKey = () => Boolean(hasEnvKey || isApiKeyForProvider(loadStoredAiKey(), currentProvider));
@@ -195,7 +216,7 @@ export function initNativeNpcBridge() {
   function respond(request: EngineTurn, model?: string, provider?: AiProvider): Promise<NpcTurnResponse> {
     return new Promise((resolve, reject) => {
       const id = `${sessionId}-${++nextId}`;
-      const timeout = setTimeout(() => pendingTurns.get(id)?.(null), npcReplyTimeoutMs + 2_000);
+      const timeout = setTimeout(() => pendingTurns.get(id)?.(null), npcReplyTimeoutMs + npcBridgeGraceMs);
       const message: NativeNpcTurn = {
         type: npcBridgeTurn,
         id,
@@ -239,7 +260,7 @@ export function initNativeNpcBridge() {
           ok: false,
           message: "Tempo esgotado aguardando resposta da IA.",
         });
-      }, 12_000);
+      }, aiTestTimeoutMs + npcBridgeGraceMs);
       const message: NativeNpcTestRequest = {
         type: npcBridgeTest,
         id,
@@ -268,7 +289,7 @@ export function initNativeNpcBridge() {
     if (!isRecord(msg)) return;
     if (msg.type === npcBridgeStatus && typeof msg.model === "string") {
       const model = msg.model;
-      const provider = isAiProvider(msg.provider) ? msg.provider : "openrouter";
+      const provider = isAiProvider(msg.provider) ? msg.provider : defaultAiProvider;
       const configurable = Boolean(msg.configurable);
       const hasApiKey = typeof msg.hasApiKey === "boolean" ? msg.hasApiKey : true;
       const hasEnvKey = Boolean(msg.hasEnvKey);

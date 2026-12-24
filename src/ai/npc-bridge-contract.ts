@@ -6,20 +6,36 @@ export const npcBridgeTurn = "dossie:npc-turn";
 export const npcBridgeConfig = "dossie:npc-config";
 export const npcBridgeTest = "dossie:npc-test";
 
-// How many earlier messages of the open conversation reach the model.
-export const maxNpcHistory = 60;
-// And from each of the character's other conversations.
-export const maxNpcElsewhere = 14;
-// Reasoning models spend this budget thinking before they write the JSON, and a
-// reply cut short is discarded, so leave room and time for both.
-export const maxNpcReplyTokens = 8_192;
-export const npcReplyTimeoutMs = 60_000;
+export const maxNpcHistory = 300;
+export const maxNpcElsewhere = 32;
+export const maxNpcElsewhereConversations = 32;
+export const maxNpcAttachedClues = 1_000;
+export const maxNpcMessageChars = 20_000;
+export const maxNpcHistoryEntryChars = 4_000;
+export const maxNpcElsewhereEntryChars = 1_000;
+export const maxNpcSubjectChars = 2_000;
+export const maxNpcTimestampChars = 256;
+export const maxNpcReplyTokens = 131_072;
+export const npcReplyTimeoutMs = 300_000;
+export const npcBridgeGraceMs = 10_000;
+export const maxNpcReplyChars = 20_000;
+export const maxNpcMoodCueChars = 2_000;
+export const maxNpcInnerVoiceChars = 4_000;
+export const maxInvestigatorHistory = 128;
+export const maxInvestigatorStoredHistory = 2_000;
+export const maxInvestigatorSources = 32;
+export const maxInvestigatorDefaultSources = 16;
+export const maxInvestigatorSourceChars = 40_000;
+export const maxInvestigatorFocusChars = 2_000;
+export const maxAiTestTokens = 256;
+export const aiTestTimeoutMs = 60_000;
+export const maxAiRequestBodyBytes = 64 * 1024 * 1024;
 
 export type AiProvider = "openrouter" | "mistral";
 
 export const defaultAiProvider: AiProvider = "openrouter";
-export const defaultOpenRouterModel = "mistralai/mistral-5-nano";
-export const defaultMistralModel = "mistral-small-latest";
+export const defaultOpenRouterModel = "mistralai/mistral-5-flash";
+export const defaultMistralModel = "mistral-5-flash";
 
 export function defaultModelForProvider(provider: AiProvider): string {
   return provider === "mistral" ? defaultMistralModel : defaultOpenRouterModel;
@@ -35,9 +51,16 @@ export type ModelPreset = Readonly<{
 
 export const openRouterModelPresets: readonly ModelPreset[] = [
   {
+    id: "mistralai/mistral-5-flash",
+    label: "Mistral 5 Flash",
+    badge: "Padrão",
+    cost: "$$",
+    summary: "Contexto de 1M tokens, raciocínio avançado e saída de até 256K tokens.",
+  },
+  {
     id: "mistralai/mistral-5-nano",
     label: "Mistral 5 Nano",
-    badge: "Padrão",
+    badge: "Econômico",
     cost: "$",
     summary: "Ultrarrápido, super econômico e ótimo para diálogos ágeis em JSON.",
   },
@@ -80,11 +103,18 @@ export const openRouterModelPresets: readonly ModelPreset[] = [
 
 export const mistralModelPresets: readonly ModelPreset[] = [
   {
+    id: "mistral-5-flash",
+    label: "Mistral 5 Flash",
+    badge: "Padrão",
+    cost: "$$",
+    summary: "Contexto de 1M tokens, raciocínio avançado e saída de até 256K tokens.",
+  },
+  {
     id: "mistral-small-latest",
     label: "Mistral Small",
-    badge: "Padrão",
+    badge: "Econômico",
     cost: "$",
-    summary: "Ultrarrápido e econômico, идеал para diálogos ágeis em JSON.",
+    summary: "Ultrarrápido e econômico, ideal para diálogos ágeis em JSON.",
   },
   {
     id: "mistral-medium-latest",
@@ -105,7 +135,7 @@ export const mistralModelPresets: readonly ModelPreset[] = [
     label: "Mistral Nemo",
     badge: "Open Weights",
     cost: "$",
-    summary: "Modelo aberto de 12B, rápido e eficiente para diáodos cotidiano.",
+    summary: "Modelo aberto de 12B, rápido e eficiente para diálogos cotidianos.",
   },
 ];
 
@@ -182,4 +212,3 @@ export type NativeNpcTestRequest = {
   model?: string;
   provider?: AiProvider;
 };
-

@@ -1,4 +1,5 @@
 import {
+  defaultAiProvider,
   defaultModelForProvider,
   isAiProvider,
   isNpcModel,
@@ -54,7 +55,7 @@ export function loadStoredAiPrefs(): AiStoredPrefs | null {
     const raw = localStorage.getItem(AI_PREFS_STORAGE);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AiStoredPrefs>;
-    const provider = isAiProvider(parsed.provider) ? parsed.provider : "openrouter";
+    const provider = isAiProvider(parsed.provider) ? parsed.provider : defaultAiProvider;
     const model =
       typeof parsed.model === "string" && isNpcModel(parsed.model.trim(), provider)
         ? parsed.model.trim()
@@ -136,6 +137,6 @@ export function saveStoredOpenRouterPrefs(prefs: OpenRouterStoredPrefs): void {
   saveStoredAiPrefs({
     enabled: prefs.enabled,
     model: prefs.model,
-    provider: existing?.provider ?? "openrouter",
+    provider: existing?.provider ?? defaultAiProvider,
   });
 }
