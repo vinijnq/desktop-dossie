@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/kernel.ts";
-import { readNpcTurnRequest } from "../src/main/npc-bridge.ts";
+import { createNpcHostListener, readNpcTurnRequest } from "../src/main/npc-bridge.ts";
 import { createOpenRouterNpcEngine } from "../src/main/ai.ts";
 import {
+  initiativeCooldownMs,
+  initiativeReadingMs,
   maxInvestigatorHistory,
   maxInvestigatorSources,
   maxNpcHistoryEntryChars,
@@ -100,4 +102,59 @@ test("Unpinning cuts attached wires, preserves notes and allows restoring even t
   assert.equal(saved.archivedCards.length, 0);
   assert.equal(saved.pinCards.find(c => c.id === "memo").excerpt, "Uma ideia");
   assert.equal(saved.pinLinks.length, 1);
+});
+
+function openTwoSources() {
+  const g = new Game("forense");
+  g.startCampaign();
+  g.readServerFile("estacao-local", "revisao.txt");
+  g.readServerFile("estacao-local", "publicacao.txt");
+  return g;
+}
+
+test("Íris speaks first after reading time, once, without awarding anything", async () => {
+  const g = openTwoSources();
+  const before = [g.xp, g.discoveredClues.size];
+  assert.equal(await g.takeInitiative(), false);
+  g.tickDynamicComms(initiativeReadingMs);
+  assert.equal(await g.takeInitiative(), true);
+  assert.match(g.investigatorHistory.at(-1).text, /“publicacao\.txt”/);
+  assert.deepEqual([g.xp, g.discoveredClues.size], before);
+  assert.equal(g.drainNotifications().filter((n) => n.targetApp === "Íris").length, 1);
+
+  const restored = Game.resume(g.checkpoint());
+  assert.equal(restored.irisUnread, true);
+  restored.irisUnread = false;
+  restored.tickDynamicComms(initiativeCooldownMs);
+  assert.equal(restored.initiativeReady, false, "the same documents never trigger a second call");
+});
+
+test("Talking to Íris cancels an initiative still in flight", async () => {
+  const g = openTwoSources();
+  g.tickDynamicComms(initiativeReadingMs);
+  let finish;
+  const pending = g.takeInitiative({ respond: () => new Promise((resolve) => { finish = resolve; }) });
+  assert.deepEqual(await g.discuss(statement, [revision, publication]), ["revisao.txt"]);
+  assert.match(g.investigatorHistory.at(-1).text, /Registrei no caso · revisao\.txt\n.*“publicacao\.txt”/);
+  const length = g.investigatorHistory.length;
+  finish({ source: "openrouter", reply: "", lead: { angle: "time", sources: [publication] } });
+  assert.equal(await pending, false);
+  assert.equal(g.investigatorHistory.length, length);
+  assert.equal(g.irisUnread, false);
+});
+
+test("A turn Íris starts crosses the bridge without blocking the player's", async () => {
+  const initiative = { kind: "investigator", initiative: true, playerMessage: "", history: [], sources: [revision], registered: [revision, "fake"] };
+  assert.deepEqual(readNpcTurnRequest(initiative).registered, [revision]);
+  assert.equal(readNpcTurnRequest({ ...initiative, initiative: false }), null);
+  const delivered = [];
+  const waiting = [];
+  const host = createNpcHostListener("a/b", () => new Promise((resolve) => waiting.push(resolve)), (m) => delivered.push(m));
+  const send = (id, request) => host({ data: { detail: { type: "dossie:npc-turn", id, request } } });
+  const turns = [send("iris", initiative), send("player", { ...initiative, initiative: false, playerMessage: statement })];
+  assert.equal(waiting.length, 2);
+  await send("again", initiative);
+  assert.deepEqual(delivered, [{ type: "dossie:npc-turn", id: "again", response: null }]);
+  waiting.forEach((resolve) => resolve({ source: "offline", reply: "" }));
+  await Promise.all(turns);
 });

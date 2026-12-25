@@ -71,6 +71,8 @@ No modo local, Íris reconhece combinações de palavras em português e pode te
 
 A Íris também suporta **tool calling** nos dois provedores: ela pode listar, pesquisar e ler as fontes selecionadas por meio de `iris_list_sources`, `iris_search_sources` e `iris_read_source`. São ferramentas somente leitura, limitadas às fontes da conversa, com no máximo 8 rodadas e 24 chamadas por turno.
 
+Íris também toma a iniciativa. Ela termina a resposta com um próximo passo e, quando você abre duas ou mais fontes sem comentar nenhuma, espera um tempo de leitura e puxa a conversa por uma notificação. Ela só aponta documentos que você já abriu e nunca diz o que eles provam. Com a IA ativada, cada conversa que ela puxa faz chamadas ao provedor com a sua chave.
+
 Para guardar um cartão, abra-o e escolha **Desafixar do Mural**. Os fios ligados a ele são cortados. O cartão, inclusive uma nota pessoal, pode ser fixado novamente pelo **Acervo**.
 
 ## O Dossiê em Números

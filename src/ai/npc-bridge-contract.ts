@@ -32,6 +32,10 @@ export const maxInvestigatorToolCalls = 24;
 export const maxInvestigatorSearchResults = 16;
 export const maxInvestigatorToolQueryChars = 500;
 export const maxInvestigatorToolExcerptChars = 4_000;
+// Íris speaks first once this many opened sources are waiting for a reading.
+export const minInitiativeSources = 2;
+export const initiativeReadingMs = 20_000;
+export const initiativeCooldownMs = 150_000;
 export const maxAiTestTokens = 256;
 export const aiTestTimeoutMs = 60_000;
 export const maxAiRequestBodyBytes = 64 * 1024 * 1024;

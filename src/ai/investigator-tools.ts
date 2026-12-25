@@ -86,6 +86,7 @@ export function listInvestigatorSourceMetadata(request: InvestigatorTurn) {
       ...(source.host ? { host: source.host } : {}),
       ...(source.file ? { file: source.file } : {}),
       ...(source.day !== undefined ? { day: source.day } : {}),
+      ...(request.registered?.includes(key) ? { registered: true } : {}),
     };
   });
 }

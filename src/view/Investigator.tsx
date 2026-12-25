@@ -7,7 +7,7 @@ import {
   maxNpcMessageChars,
 } from "../ai/npc-bridge-contract";
 import type { Game } from "../kernel";
-import { getNativeNpcBridge } from "./npc-bridge";
+import { liveEngine } from "./npc-bridge";
 import { DialogWindow } from "./Dialog";
 import { Icon } from "./icons";
 
@@ -17,45 +17,59 @@ export function Investigator({ game, update, source }: {
   source?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  return <>
+    <button type="button" className="btn-ghost iris-open" onClick={() => {
+      if (source) game.examine(source);
+      setOpen(true);
+      update();
+    }}>
+      <Icon app="Mensagens" /> {source ? "Conversar com Íris" : "Íris"}
+      {!source && game.irisUnread && <b>1</b>}
+    </button>
+    {open && <InvestigatorDialog game={game} update={update} close={() => setOpen(false)} />}
+  </>;
+}
+
+export function InvestigatorDialog({ game, update, close }: {
+  game: Game;
+  update: () => void;
+  close: () => void;
+}) {
+  const [selected, setSelected] = useState(() => [...game.examined].reverse().slice(0, maxInvestigatorDefaultSources));
   const [draft, setDraft] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const conversation = useRef<HTMLDivElement>(null);
-  const bridge = getNativeNpcBridge();
-  const online = game.aiConfig.enabled && bridge?.hasApiKey;
+  const engine = liveEngine(game.aiConfig);
+  const online = Boolean(engine);
   const providerLabel = game.aiConfig.provider === "mistral" ? "Mistral" : "OpenRouter";
   const recent = [...game.examined].reverse();
 
   useLayoutEffect(() => {
-    if (open) input.current?.focus();
-  }, [open]);
+    input.current?.focus();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!game.irisUnread) return;
+    game.irisUnread = false;
+    update();
+  }, [game.irisUnread]);
 
   useLayoutEffect(() => {
     const el = conversation.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [open, game.investigating, game.investigatorHistory.length]);
+  }, [game.investigating, game.investigatorHistory.length]);
 
   function send() {
     if (!draft.trim() || game.investigating) return;
-    const engine = online ? bridge.engineFor(game.aiConfig.model.trim() || undefined, undefined, game.aiConfig.provider) : undefined;
     const pending = game.discuss(draft, selected, engine);
     setDraft("");
     update();
     void pending.finally(update);
   }
 
-  return <>
-    <button type="button" className="btn-ghost iris-open" onClick={() => {
-      if (source) game.examine(source);
-      setSelected([...game.examined].reverse().slice(0, maxInvestigatorDefaultSources));
-      setOpen(true);
-      update();
-    }}>
-      <Icon app="Mensagens" /> {source ? "Conversar com Íris" : "Íris"}
-    </button>
-    {open && createPortal(
+  return createPortal(
       <DialogWindow title={`Íris – ${online ? providerLabel : "Modo local"}`} label="Íris"
-        icon={<Icon app="Mensagens" />} className="iris-dialog" close={() => setOpen(false)}>
+        icon={<Icon app="Mensagens" />} className="iris-dialog" close={close}>
         <div className="iris-history" ref={conversation} role="log">
           <p>O que você acha que aconteceu? Vou conferir sua leitura com as fontes que você escolher. Se faltar respaldo, a ideia continua como hipótese.</p>
           {game.investigatorHistory.map((entry, i) => (
@@ -88,10 +102,9 @@ export function Investigator({ game, update, source }: {
               }
             }} />
           <footer className="dialog-foot">
-            <small>{online ? `O histórico e as fontes marcadas vão para a ${providerLabel}; Íris pode consultá-las por tool calling.` : "Análise local por palavras e relações. Use detalhes concretos."}</small>
+            <small>{online ? `O histórico e as fontes marcadas vão para a ${providerLabel}; Íris também pode consultar por conta própria as que você abrir.` : "Análise local por palavras e relações. Use detalhes concretos."}</small>
             <button type="submit" className="btn-accent" disabled={game.investigating || !draft.trim() || !!game.ending}>Enviar</button>
           </footer>
         </form>
-      </DialogWindow>, document.querySelector(".desktop")!)}
-  </>;
+      </DialogWindow>, document.querySelector(".desktop")!);
 }

@@ -1,4 +1,4 @@
-import { sources, type InvestigatorTurn } from "./ai/investigator.ts";
+import { leadText, sources, type InvestigatorTurn } from "./ai/investigator.ts";
 import { evidence, isEvidence, type Finding } from "./case/board.ts";
 import {
   archetypeMap,
@@ -98,9 +98,13 @@ import {
 import { worldEvents } from "./ai/world-context.ts";
 import {
   defaultAiProvider,
+  initiativeCooldownMs,
+  initiativeReadingMs,
+  maxInvestigatorDefaultSources,
   maxInvestigatorHistory,
   maxInvestigatorSources,
   maxInvestigatorStoredHistory,
+  minInitiativeSources,
   maxNpcAttachedClues,
   maxNpcElsewhere,
   maxNpcElsewhereConversations,
@@ -261,7 +265,7 @@ export type DesktopNotification = {
   characterId?: CharacterId;
   channel?: string;
   line?: LineId;
-  targetApp?: "Mensagens" | "Acesso Remoto" | "Correio" | "Bicos" | "Ficha RPG" | "Terminal" | "Loja";
+  targetApp?: "Mensagens" | "Acesso Remoto" | "Correio" | "Bicos" | "Ficha RPG" | "Terminal" | "Loja" | "Íris";
   urgent?: boolean;
 };
 
@@ -586,6 +590,12 @@ export class Game {
   examined = new Set<string>();
   investigatorHistory: NpcHistoryEntry[] = [];
   investigating = false;
+  // Sources Íris already raised or discussed, so she never nags about them.
+  irisRaised = new Set<string>();
+  irisUnread = false;
+  private irisCooldownMs = 0;
+  private irisThinking = false;
+  private initiativeRun = 0;
   pinLinks: PinLink[] = [];
   solvedChapters = new Set<string>();
   finalDelivery: {
@@ -1105,6 +1115,7 @@ export class Game {
     }
     const rng = opts?.rng ?? Math.random;
     this.pingCooldownMs = Math.max(0, this.pingCooldownMs - deltaMs);
+    this.irisCooldownMs = Math.max(0, this.irisCooldownMs - deltaMs);
 
     const queue = this.scheduledComms;
     this.scheduledComms = [];
@@ -2376,19 +2387,87 @@ export class Game {
     }
     this.examined.delete(key);
     this.examined.add(key);
+    // Leave time to read before Íris says anything about it.
+    this.irisCooldownMs = Math.max(this.irisCooldownMs, initiativeReadingMs);
+  }
+
+  private isRegistered(key: string) {
+    const clue = sources.get(key)?.clue;
+    return !!clue && this.discoveredClues.has(clue);
+  }
+
+  // Opened, relevant, and not yet talked about. Most recent first.
+  private unraisedSources() {
+    return [...this.examined].reverse().filter(
+      (key) => sources.get(key)?.clue && !this.isRegistered(key) && !this.irisRaised.has(key),
+    );
+  }
+
+  get initiativeReady() {
+    return this.started && !this.ending && !this.investigating && !this.irisThinking &&
+      !this.irisUnread && this.irisCooldownMs <= 0 &&
+      this.unraisedSources().length >= minInitiativeSources;
+  }
+
+  // Íris starts the conversation. She only points at opened documents: nothing
+  // is registered and no XP is given here. Resolves to whether she spoke.
+  async takeInitiative(engine?: NpcEngine, viewing = () => false): Promise<boolean> {
+    if (!this.initiativeReady) return false;
+    const unraised = this.unraisedSources();
+    const others = [...this.examined].reverse().filter((key) => !unraised.includes(key));
+    const keys = [...unraised, ...others].slice(0, maxInvestigatorDefaultSources);
+    const turn = this.investigatorTurn("", keys, true);
+    const run = ++this.initiativeRun;
+    this.irisThinking = true;
+    try {
+      let result: NpcTurnResponse;
+      try {
+        result = engine ? await engine.respond(turn) : respondOffline(turn);
+      } catch {
+        result = respondOffline(turn);
+      }
+      // The player spoke first, or the case closed, while she was reading.
+      if (run !== this.initiativeRun || this.ending) return false;
+      for (const key of turn.sources) this.irisRaised.add(key);
+      this.irisCooldownMs = initiativeCooldownMs;
+      if (!result.lead || result.lead.sources.every((key) => this.isRegistered(key))) return false;
+      const text = leadText(result.lead);
+      this.addInvestigatorReply(text, engine, result);
+      if (!viewing()) {
+        this.irisUnread = true;
+        this.pushNotification({ kind: "message", title: "Íris", subtitle: "Mural", preview: text, targetApp: "Íris" });
+      }
+      return true;
+    } finally {
+      this.irisThinking = false;
+    }
+  }
+
+  private investigatorTurn(playerMessage: string, keys: string[], initiative = false): InvestigatorTurn {
+    const selected = keys.filter(key => this.examined.has(key) && sources.has(key)).slice(0, maxInvestigatorSources);
+    return {
+      kind: "investigator", playerMessage,
+      ...(initiative ? { initiative } : {}),
+      history: this.investigatorHistory.slice(-maxInvestigatorHistory).map((entry) => ({
+        ...entry,
+        text: entry.text.slice(0, maxNpcHistoryEntryChars),
+      })),
+      sources: selected,
+      registered: selected.filter((key) => this.isRegistered(key)),
+    };
+  }
+
+  private addInvestigatorReply(text: string, engine: NpcEngine | undefined, result: NpcTurnResponse) {
+    this.investigatorHistory.push({ from: "npc", text: (engine && result.source === "offline" ? "Modo local · " : "") + text });
+    this.investigatorHistory = this.investigatorHistory.slice(-maxInvestigatorStoredHistory);
   }
 
   async discuss(text: string, keys: string[], engine?: NpcEngine) {
     const playerMessage = text.trim().slice(0, maxNpcMessageChars);
     if (this.investigating || !playerMessage || this.ending) return;
-    const turn: InvestigatorTurn = {
-      kind: "investigator", playerMessage,
-      history: this.investigatorHistory.slice(-maxInvestigatorHistory).map((entry) => ({
-        ...entry,
-        text: entry.text.slice(0, maxNpcHistoryEntryChars),
-      })),
-      sources: keys.filter(key => this.examined.has(key) && sources.has(key)).slice(0, maxInvestigatorSources),
-    };
+    const turn = this.investigatorTurn(playerMessage, keys);
+    this.initiativeRun++;
+    for (const key of turn.sources) this.irisRaised.add(key);
     this.investigating = true;
     this.investigatorHistory.push({ from: "player", text: playerMessage });
     try {
@@ -2408,9 +2487,12 @@ export class Game {
         if (source.file) this.triggerPassiveChecks(`file:${source.file}`);
         registered.push(source.title);
       }
-      const message = registered.length ? result.reply + "\nRegistrei no caso · " + registered.join(" · ") : result.reply;
-      this.investigatorHistory.push({ from: "npc", text: (engine && result.source === "offline" ? "Modo local · " : "") + message });
-      this.investigatorHistory = this.investigatorHistory.slice(-maxInvestigatorStoredHistory);
+      const message = [
+        result.reply,
+        ...(registered.length ? ["Registrei no caso · " + registered.join(" · ")] : []),
+        ...(result.lead && !this.ending ? [leadText(result.lead)] : []),
+      ].join("\n");
+      this.addInvestigatorReply(message, engine, result);
       return registered;
     } finally {
       this.investigating = false;
@@ -3953,6 +4035,8 @@ export class Game {
       archivedCards: this.archivedCards,
       examined: [...this.examined],
       investigatorHistory: this.investigatorHistory,
+      irisRaised: [...this.irisRaised],
+      irisUnread: this.irisUnread,
       pinLinks: this.pinLinks,
       solvedChapters: [...this.solvedChapters],
       finalDelivery: this.finalDelivery,
@@ -4117,6 +4201,8 @@ export class Game {
       else g.seedBoard(true);
       if (Array.isArray(data.examined)) for (const key of data.examined) g.examine(key);
       if (Array.isArray(data.investigatorHistory)) g.investigatorHistory = data.investigatorHistory.slice(-maxInvestigatorStoredHistory);
+      g.irisRaised = new Set(Array.isArray(data.irisRaised) ? data.irisRaised : []);
+      g.irisUnread = data.irisUnread === true;
       g.solvedChapters = new Set(data.solvedChapters ?? []);
       g.finalDelivery = data.finalDelivery ?? null;
       if (data.workFiles) {

@@ -60,7 +60,8 @@ import { DiceOverlay } from "./DiceOverlay";
 import { ConfigModal, type ConfigSection } from "./ConfigModal";
 import { NotificationStack, type ActiveToast } from "./NotificationStack";
 import { loadStoredAiKey, loadStoredAiPrefs } from "./openrouter-storage";
-import { getNativeNpcBridge, subscribeNativeNpcBridge } from "./npc-bridge";
+import { getNativeNpcBridge, liveEngine, subscribeNativeNpcBridge } from "./npc-bridge";
+import { InvestigatorDialog } from "./Investigator";
 import { RichText } from "./RichText";
 import { sound } from "./sound";
 import { useVoiceSnapshot, VoicePlayButton } from "./VoiceControls";
@@ -126,6 +127,7 @@ function Desktop() {
   const [config, setConfig] = useState<ConfigSection | null>(null);
   const [dialog, setDialog] = useState<"about" | "shortcuts" | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
+  const [irisOpen, setIrisOpen] = useState(false);
   const [startOpen, setStartOpen] = useState(false);
   const [flyout, setFlyout] = useState<FlyoutName | null>(null);
   const [locked, setLocked] = useState(false);
@@ -283,6 +285,7 @@ function Desktop() {
   function openToast(toast: ActiveToast) {
     dismissToast(toast.id);
     if (toast.characterId) openThread(toast.line ?? "detetive", toast.characterId);
+    else if (toast.targetApp === "Íris") setIrisOpen(true);
     else if (toast.targetApp) action(toast.targetApp);
   }
 
@@ -396,6 +399,13 @@ function Desktop() {
           sound.playSubtleReceive();
         }
         render((n) => n + 1);
+      }
+
+      if (g.initiativeReady) {
+        const viewing = () => Boolean(document.querySelector(".iris-dialog[open]"));
+        void g.takeInitiative(liveEngine(g.aiConfig), viewing).then((spoke) => {
+          if (spoke) render((n) => n + 1);
+        });
       }
 
       setToasts((prev) => {
@@ -1332,6 +1342,8 @@ function Desktop() {
           onPause={pauseToast}
         />
       )}
+
+      {irisOpen && <InvestigatorDialog game={game} update={update} close={() => setIrisOpen(false)} />}
 
       {startOpen && (
         <StartMenu
