@@ -3,6 +3,11 @@
  * Zero external audio files — works 100% offline inside Electrobun CSP.
  */
 
+// Peak gain with the "Chuva e porto" slider at 100%. It's a bed under the
+// voices, so it stays far below them.
+const rainLevel = 0.035;
+const hornLevel = 0.022;
+
 class Soundscape {
   private ctx: AudioContext | null = null;
   private rainNode: AudioNode | null = null;
@@ -19,7 +24,7 @@ class Soundscape {
     this.sfxOn = this.sfxVol > 0.01;
     if (this.rainGain) {
       try {
-        this.rainGain.gain.value = 0.14 * this.rainVol;
+        this.rainGain.gain.value = rainLevel * this.rainVol;
       } catch {}
     }
   }
@@ -74,7 +79,7 @@ class Soundscape {
       filter.Q.value = 0.65;
 
       const gain = ctx.createGain();
-      gain.gain.value = 0.14 * this.rainVol;
+      gain.gain.value = rainLevel * this.rainVol;
 
       src.connect(filter);
       filter.connect(gain);
@@ -129,7 +134,7 @@ class Soundscape {
       filter.frequency.value = 260;
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.09 * this.rainVol), now + 0.7);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, hornLevel * this.rainVol), now + 0.7);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
 
       osc.connect(filter);
