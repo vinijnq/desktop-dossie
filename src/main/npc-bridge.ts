@@ -57,10 +57,19 @@ function readHistory(raw: unknown, limit: number, charLimit = maxNpcHistoryEntry
 export function readNpcTurnRequest(raw: unknown): EngineTurn | null {
   if (isRecord(raw) && raw.kind === "investigator") {
     const history = readHistory(raw.history, maxInvestigatorHistory);
-    if (!history || typeof raw.playerMessage !== "string" || !raw.playerMessage.trim() ||
+    const initiative = raw.initiative === true;
+    if (!history || typeof raw.playerMessage !== "string" || !(initiative || raw.playerMessage.trim()) ||
         !Array.isArray(raw.sources) || raw.sources.length > maxInvestigatorSources ||
         !raw.sources.every(key => typeof key === "string" && sources.has(key))) return null;
-    return { kind: "investigator", playerMessage: raw.playerMessage.slice(0, maxNpcMessageChars), sources: raw.sources, history };
+    const registered = Array.isArray(raw.registered) ? raw.registered : [];
+    return {
+      kind: "investigator",
+      ...(initiative ? { initiative } : {}),
+      playerMessage: initiative ? "" : raw.playerMessage.slice(0, maxNpcMessageChars),
+      sources: raw.sources,
+      registered: raw.sources.filter(key => registered.includes(key)),
+      history,
+    };
   }
   if (
     !isRecord(raw) ||
@@ -156,7 +165,8 @@ export type NpcHostOptions = {
 };
 
 // This is not a general RPC endpoint. It accepts a single validated turn at a
-// time from the bundled view; no file reads or arbitrary host actions.
+// time from the bundled view; no file reads or arbitrary host actions. A turn
+// Íris starts by herself has its own slot, so it never blocks the player's.
 export function createNpcHostListener(
   model: string,
   respond: Respond,
@@ -164,7 +174,7 @@ export function createNpcHostListener(
   options?: NpcHostOptions,
   defaultProvider: AiProvider = defaultAiProvider,
 ) {
-  let busy = false;
+  const busy = new Set<"player" | "initiative">();
 
   return async (event: unknown) => {
     if (!isRecord(event) || !isRecord(event.data) || !isRecord(event.data.detail)) return;
@@ -258,19 +268,20 @@ export function createNpcHostListener(
     const id = data.id;
     const provider = isAiProvider(data.provider) ? data.provider : defaultProvider;
     const request = readNpcTurnRequest(data.request);
-    if (busy || !request || (data.model !== undefined && !isNpcModel(data.model, provider))) {
+    const slot = request && "kind" in request && request.initiative ? "initiative" : "player";
+    if (busy.has(slot) || !request || (data.model !== undefined && !isNpcModel(data.model, provider))) {
       deliver({ type: npcBridgeTurn, id, response: null });
       return;
     }
 
-    busy = true;
+    busy.add(slot);
     let response: NpcTurnResponse | null = null;
     try {
       response = await respond(request, data.model, provider);
     } catch {
       // The renderer will use the offline engine when native transport or SDK fails.
     } finally {
-      busy = false;
+      busy.delete(slot);
     }
     deliver({ type: npcBridgeTurn, id, response });
   };

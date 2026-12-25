@@ -1,4 +1,4 @@
-import { investigatorResponse, type InvestigatorTurn } from "./investigator.ts";
+import { investigatorResponse, type InvestigatorLead, type InvestigatorTurn } from "./investigator.ts";
 import type { CharacterId, LineId, Phase } from "../case/types.ts";
 import { characterMap } from "../case/characters.ts";
 import { respondImpersonated } from "./impersonation-offline.ts";
@@ -35,6 +35,7 @@ export type EngineTurn = NpcTurnRequest | InvestigatorTurn;
 
 export type NpcTurnResponse = Readonly<{
   accepted?: string[];
+  lead?: InvestigatorLead;
   source: "offline" | "openrouter" | "mistral";
   reply: string;
   moodCue: string;

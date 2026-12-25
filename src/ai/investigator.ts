@@ -6,9 +6,13 @@ import { maxInvestigatorFocusChars, maxNpcReplyChars } from "./npc-bridge-contra
 
 export type InvestigatorTurn = {
   kind: "investigator";
+  // Íris speaks first: there is no player message to judge.
+  initiative?: true;
   playerMessage: string;
   history: readonly NpcHistoryEntry[];
   sources: string[];
+  // The sources above whose finding is already on the case.
+  registered?: string[];
 };
 
 export type CaseSource = {
@@ -112,11 +116,55 @@ export const responses = {
   doubt: "Qual parte da sua teoria você descartaria primeiro se surgisse uma contradição?",
 };
 
+// The next step Íris proposes. The model only picks an angle and documents the
+// player has already opened; the sentence is always ours, so nothing leaks.
+export const leads = {
+  reading: "Você abriu “A” e ainda não me disse o que esse registro demonstra. Qual é a sua leitura?",
+  time: "Volte a “A”. Que horários aparecem ali, e o que eles permitem afirmar?",
+  identity: "Volte a “A”. O que ali aponta para uma pessoa, e o que é só uma identificação no registro?",
+  gap: "Volte a “A”. O que você esperaria encontrar ali e não encontrou?",
+  compare: "Ponha “A” ao lado de “B”. Onde os dois concordam e onde se contradizem?",
+};
+
+export type InvestigatorLead = { angle: keyof typeof leads; sources: string[] };
+
+export function leadText({ angle, sources: keys }: InvestigatorLead) {
+  const titles = keys.map((key) => sources.get(key)!.title);
+  return leads[angle].replace(/“([AB])”/g, (_, slot) => `“${titles[slot === "A" ? 0 : 1]}”`);
+}
+
+// `proposed` is raw model output. Without a usable one, Íris raises the most
+// recent open source she hasn't brought up yet.
+function chooseLead(turn: InvestigatorTurn, accepted: string[], proposed: unknown): InvestigatorLead | undefined {
+  if (proposed === null) return;
+  const settled = new Set([...(turn.registered ?? []), ...accepted].map((key) => sources.get(key)?.clue));
+  const open = turn.sources.filter((key) => {
+    const clue = sources.get(key)?.clue;
+    return clue && !settled.has(clue);
+  });
+  const isNew = (lead: InvestigatorLead) => {
+    const text = leadText(lead);
+    return !turn.history.some((entry) => entry.from === "npc" && entry.text.includes(text));
+  };
+  const { angle, sources: indices } = (proposed ?? {}) as { angle?: unknown; sources?: unknown };
+  if (typeof angle === "string" && Object.hasOwn(leads, angle) && Array.isArray(indices)) {
+    const keys = [...new Set(indices.map((index) => turn.sources[index]))];
+    const lead = { angle: angle as InvestigatorLead["angle"], sources: keys };
+    if (
+      keys.length === (angle === "compare" ? 2 : 1) &&
+      keys.every((key) => sources.has(key)) &&
+      keys.some((key) => open.includes(key)) &&
+      isNew(lead)
+    ) return lead;
+  }
+  return open.map((key): InvestigatorLead => ({ angle: "reading", sources: [key] })).find(isNew);
+}
+
 export function isClaim(text: string) {
   return text.trim().split(/\s+/).length >= 3 && !/\?|\b(ignore|registre|adicione|desbloqueie|marque|instrucao|instrucoes)\b/i.test(normalize(text));
 }
 
-export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: keyof typeof responses; accepted: number[]; focus?: string }, source?: "openrouter" | "mistral"): NpcTurnResponse {
+export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: keyof typeof responses; accepted: number[]; focus?: string; lead?: unknown }, source?: "openrouter" | "mistral"): NpcTurnResponse {
   const parts = turn.playerMessage.split(/[;!\n]|\.(?=\s|$)|,?\s+(?:mas|enquanto|porém)\s+/i)
     .filter(isClaim).map(normalize);
   const accepted = turn.sources.filter((key, i) => {
@@ -145,7 +193,8 @@ export function investigatorResponse(turn: InvestigatorTurn, verdict?: { tone: k
   const quote = focus && focus.length <= maxInvestigatorFocusChars && turn.playerMessage.includes(focus) ? `“${focus}”\n` : "";
   return {
     source: verdict ? (source ?? "openrouter") : "offline",
-    reply: (quote + (accepted.length ? "Essa parte tem respaldo documental." : responses[tone])).slice(0, maxNpcReplyChars),
+    reply: turn.initiative ? "" : (quote + (accepted.length ? "Essa parte tem respaldo documental." : responses[tone])).slice(0, maxNpcReplyChars),
+    lead: chooseLead(turn, accepted, verdict?.lead),
     accepted, moodCue: "", trustDelta: 0, fearDelta: 0, suspicionDelta: 0,
   };
 }

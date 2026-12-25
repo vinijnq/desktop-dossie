@@ -57,6 +57,14 @@ function notify() {
 }
 
 export const getNativeNpcBridge = () => nativeBridge;
+
+// The live engine for this game's settings, or undefined to play offline.
+export function liveEngine({ enabled, model, provider }: { enabled: boolean; model: string; provider: AiProvider }) {
+  return enabled && nativeBridge?.hasApiKey
+    ? nativeBridge.engineFor(model.trim() || undefined, undefined, provider)
+    : undefined;
+}
+
 export function subscribeNativeNpcBridge(listener: () => void) {
   subscribers.add(listener);
   return () => {
